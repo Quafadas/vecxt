@@ -500,12 +500,7 @@ object floatarrays:
         i += step
       end while
 
-      val bound = sp.loopBound(n)
-      while i < bound do
-        a0 = a0.lanewise(op, FloatVector.fromArray(sp, vec, i))
-        i += l
-      end while
-
+      // No single-vector loop: see the `doublearrays` twin. The scalar tail covers at most `4 * l - 1` elements.
       var result =
         a0.lanewise(op, a1).lanewise(op, a2.lanewise(op, a3)).reduceLanes(op.asInstanceOf[VectorOperators.Associative])
 

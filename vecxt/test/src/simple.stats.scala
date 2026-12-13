@@ -109,4 +109,22 @@ class StatsSuite extends munit.FunSuite:
     assertEqualsDouble(cosineSimilarity(v1, v2), 0.44721, 0.0001)
   }
 
+  // Lengths 1..40 span every vector-body / scalar-tail split for 2-, 4- and 8-lane species with 4 accumulators.
+  test("max and min find the extremum at every position, Double and Float") {
+    for
+      n <- 1 to 40
+      k <- 0 until n
+    do
+      val base = Array.tabulate(n)(i => ((i * 37) % 23 - 11).toDouble)
+      val hi = base.clone()
+      hi(k) = 1000.0
+      val lo = base.clone()
+      lo(k) = -1000.0
+      assertEquals(hi.max, 1000.0, s"Double max n=$n k=$k")
+      assertEquals(lo.min, -1000.0, s"Double min n=$n k=$k")
+      assertEquals(hi.map(_.toFloat).max, 1000.0f, s"Float max n=$n k=$k")
+      assertEquals(lo.map(_.toFloat).min, -1000.0f, s"Float min n=$n k=$k")
+    end for
+  }
+
 end StatsSuite

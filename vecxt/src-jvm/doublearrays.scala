@@ -924,12 +924,9 @@ object doublearrays:
         i += step
       end while
 
-      val bound = sp.loopBound(n)
-      while i < bound do
-        a0 = a0.lanewise(op, DoubleVector.fromArray(sp, vec, i))
-        i += l
-      end while
-
+      // No single-vector loop here (unlike `sumSIMD`): a second loop writing `a0` gives C2 a phi it fails to
+      // scalarise in the OSR-compiled steady state, so every iteration boxed a DoubleVector (double max at 64k ran at a
+      // sixth of its non-OSR speed, with ~20x the young GCs). The scalar tail covers at most `4 * l - 1` elements.
       var result =
         a0.lanewise(op, a1).lanewise(op, a2.lanewise(op, a3)).reduceLanes(op.asInstanceOf[VectorOperators.Associative])
 
