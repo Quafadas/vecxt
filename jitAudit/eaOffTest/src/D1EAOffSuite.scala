@@ -9,8 +9,8 @@ import vecxt.all.{*, given}
   * flag itself. This is a check D1Suite cannot make, for the reason set out below.
   *
   * <p>Coverage is every {@code @AllocFree} kernel. The flag canary uses {@code meanAndVariance(mode).variance} rather
-  * than a kernel — see its comment. The two suites cannot be factored into a shared collection: the assertion helpers have to
-  * stay {@code inline} so each call site gets a monomorphic measurement loop, and driving the kernels from a
+  * than a kernel — see its comment. The two suites cannot be factored into a shared collection: the assertion helpers
+  * have to stay {@code inline} so each call site gets a monomorphic measurement loop, and driving the kernels from a
   * {@code List[() => Unit]} would reintroduce the megamorphic {@code Function0.apply()} dispatch that stops C2 inlining
   * through to the Vector API calls. So the two lists are kept in step by hand, and drifting apart is a real hazard:
   * this suite sat at fourteen kernels while D1Suite grew to twenty-nine.
