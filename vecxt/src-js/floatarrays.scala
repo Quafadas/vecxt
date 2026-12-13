@@ -158,29 +158,9 @@ object floatarrays:
       end if
     end argmin
 
-    def minSIMD: Float =
-      var i = 0
-      var acc = Float.PositiveInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v < acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end minSIMD
+    def minSIMD: Float = JsNativeReductions.minF(vec)
 
-    def maxSIMD: Float =
-      var i = 0
-      var acc = Float.NegativeInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v > acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end maxSIMD
+    def maxSIMD: Float = JsNativeReductions.maxF(vec)
 
     def min: Float = minSIMD
 
@@ -739,26 +719,7 @@ object floatarrays:
 
     def pearsonCorrelationCoefficient(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
-      val n = vec.length
-      var i = 0
-
-      var sum_x = 0.0
-      var sum_y = 0.0
-      var sum_xy = 0.0
-      var sum_x2 = 0.0
-      var sum_y2 = 0.0
-
-      while i < n do
-        sum_x = sum_x + vec(i)
-        sum_y = sum_y + thatVector(i)
-        sum_xy = sum_xy + vec(i) * thatVector(i)
-        sum_x2 = sum_x2 + vec(i) * vec(i)
-        sum_y2 = sum_y2 + thatVector(i) * thatVector(i)
-        i = i + 1
-      end while
-      ((n * sum_xy - (sum_x * sum_y)) / Math.sqrt(
-        (sum_x2 * n - sum_x * sum_x) * (sum_y2 * n - sum_y * sum_y)
-      )).toFloat
+      JsNativeReductions.pearsonF(vec, thatVector).toFloat
     end pearsonCorrelationCoefficient
 
     def spearmansRankCorrelation(thatVector: Array[Float]): Float =

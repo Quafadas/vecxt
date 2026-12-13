@@ -479,18 +479,37 @@ object floatarrays:
       end if
     end argmin
 
+    /** MAX / MIN over four independent vector accumulators; see the `doublearrays` twin. */
     private inline def reduceFloatOp(inline op: VectorOperators.Binary, inline initial: Float): Float =
+      val sp = spf
+      val l = spfl
+      val n = vec.length
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      var a0 = FloatVector.broadcast(sp, initial)
+      var a1 = FloatVector.broadcast(sp, initial)
+      var a2 = FloatVector.broadcast(sp, initial)
+      var a3 = FloatVector.broadcast(sp, initial)
       var i = 0
-      var vecAcc = FloatVector.broadcast(spf, initial)
 
-      while i < spf.loopBound(vec.length) do
-        vecAcc = vecAcc.lanewise(op, FloatVector.fromArray(spf, vec, i))
-        i += spfl
+      while i < bound4 do
+        a0 = a0.lanewise(op, FloatVector.fromArray(sp, vec, i))
+        a1 = a1.lanewise(op, FloatVector.fromArray(sp, vec, i + l))
+        a2 = a2.lanewise(op, FloatVector.fromArray(sp, vec, i + 2 * l))
+        a3 = a3.lanewise(op, FloatVector.fromArray(sp, vec, i + 3 * l))
+        i += step
       end while
 
-      var result = vecAcc.reduceLanes(op.asInstanceOf[VectorOperators.Associative])
+      val bound = sp.loopBound(n)
+      while i < bound do
+        a0 = a0.lanewise(op, FloatVector.fromArray(sp, vec, i))
+        i += l
+      end while
 
-      while i < vec.length do
+      var result =
+        a0.lanewise(op, a1).lanewise(op, a2.lanewise(op, a3)).reduceLanes(op.asInstanceOf[VectorOperators.Associative])
+
+      while i < n do
         result = inline op match
           case VectorOperators.MAX => Math.max(result, vec(i))
           case VectorOperators.MIN => Math.min(result, vec(i))
@@ -505,10 +524,11 @@ object floatarrays:
 
     inline def min: Float = minSIMD
 
-    inline def maxSIMD: Float =
+    // Not `inline`: see the `doublearrays` twin.
+    def maxSIMD: Float =
       reduceFloatOp(VectorOperators.MAX, Float.MinValue)
 
-    inline def minSIMD: Float =
+    def minSIMD: Float =
       reduceFloatOp(VectorOperators.MIN, Float.MaxValue)
 
     /** Four independent accumulators: with one, every add waits on the previous result and the loop runs at FP-add
@@ -1125,30 +1145,64 @@ object floatarrays:
       (cv / (n - 1)).toFloat
     end covariance
 
-    inline def pearsonCorrelationCoefficient(thatVector: Array[Float]): Float =
+    /** Pearson's r, two-pass, in `Double`; see the `doublearrays` twin for why two-pass.
+      *
+      * The means are accumulated in `Double` too: a `Float`-precision mean at an offset of 1e8 is off by more than the
+      * spread of the data, which would undo the centring. The deviation sums keep two independent sets of three
+      * accumulators (six chains).
+      */
+    def pearsonCorrelationCoefficient(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
       val n = vec.length
+      val bound2 = n - (n % 2)
+      var sx0 = 0.0
+      var sx1 = 0.0
+      var sy0 = 0.0
+      var sy1 = 0.0
       var i = 0
-
-      var sum_x = 0.0
-      var sum_y = 0.0
-      var sum_xy = 0.0
-      var sum_x2 = 0.0
-      var sum_y2 = 0.0
-
-      while i < n do
-        val x = vec(i).toDouble
-        val y = thatVector(i).toDouble
-        sum_x = sum_x + x
-        sum_y = sum_y + y
-        sum_xy = Math.fma(x, y, sum_xy)
-        sum_x2 = Math.fma(x, x, sum_x2)
-        sum_y2 = Math.fma(y, y, sum_y2)
-        i = i + 1
+      while i < bound2 do
+        sx0 += vec(i)
+        sx1 += vec(i + 1)
+        sy0 += thatVector(i)
+        sy1 += thatVector(i + 1)
+        i += 2
       end while
-      ((n * sum_xy - (sum_x * sum_y)) / Math.sqrt(
-        (sum_x2 * n - sum_x * sum_x) * (sum_y2 * n - sum_y * sum_y)
-      )).toFloat
+      if i < n then
+        sx0 += vec(i)
+        sy0 += thatVector(i)
+      end if
+      val μx = (sx0 + sx1) / n
+      val μy = (sy0 + sy1) / n
+
+      var xy0 = 0.0
+      var xx0 = 0.0
+      var yy0 = 0.0
+      var xy1 = 0.0
+      var xx1 = 0.0
+      var yy1 = 0.0
+      i = 0
+      while i < bound2 do
+        val dx0 = vec(i) - μx
+        val dy0 = thatVector(i) - μy
+        val dx1 = vec(i + 1) - μx
+        val dy1 = thatVector(i + 1) - μy
+        xy0 = Math.fma(dx0, dy0, xy0)
+        xx0 = Math.fma(dx0, dx0, xx0)
+        yy0 = Math.fma(dy0, dy0, yy0)
+        xy1 = Math.fma(dx1, dy1, xy1)
+        xx1 = Math.fma(dx1, dx1, xx1)
+        yy1 = Math.fma(dy1, dy1, yy1)
+        i += 2
+      end while
+      if i < n then
+        val dx = vec(i) - μx
+        val dy = thatVector(i) - μy
+        xy0 = Math.fma(dx, dy, xy0)
+        xx0 = Math.fma(dx, dx, xx0)
+        yy0 = Math.fma(dy, dy, yy0)
+      end if
+
+      ((xy0 + xy1) / Math.sqrt((xx0 + xx1) * (yy0 + yy1))).toFloat
     end pearsonCorrelationCoefficient
 
     inline def spearmansRankCorrelation(thatVector: Array[Float]): Float =

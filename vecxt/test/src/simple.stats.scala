@@ -57,6 +57,21 @@ class StatsSuite extends munit.FunSuite:
 
   }
 
+  test("pearson correlation coefficient is shift invariant") {
+    // r is unchanged by adding a constant. The one-pass `n·Σxy − Σx·Σy` form cancels catastrophically once the offset
+    // is large relative to the spread: on this data it gave 0.5231 at 1e8, and NaN on noisier data.
+    val v1 = Array[Double](43.0, 21.0, 25.0, 42.0, 57.0, 59.0)
+    val v2 = Array[Double](99.0, 65.0, 79.0, 75.0, 87.0, 81.0)
+    for offset <- Seq(1e6, 1e8, 1e10) do
+      assertEqualsDouble(
+        (v1 + offset).pearsonCorrelationCoefficient(v2 + offset),
+        0.529809,
+        0.0001,
+        clue = s"offset $offset"
+      )
+    end for
+  }
+
   test("element rank") {
     val v = Array[Double](1.0, 5.0, 3.0, 6.0, 1.0, 5.0)
     /*

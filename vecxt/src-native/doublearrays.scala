@@ -467,29 +467,9 @@ object doublearrays:
       newVec
     end apply
 
-    def minSIMD: Double =
-      var i = 0
-      var acc = Double.PositiveInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v < acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end minSIMD
+    def minSIMD: Double = JsNativeReductions.min(vec)
 
-    def maxSIMD: Double =
-      var i = 0
-      var acc = Double.NegativeInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v > acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end maxSIMD
+    def maxSIMD: Double = JsNativeReductions.max(vec)
 
     def product: Double = JsNativeReductions.product(vec)
 
@@ -508,26 +488,7 @@ object doublearrays:
 
     def pearsonCorrelationCoefficient(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
-      val n = vec.length
-      var i = 0
-
-      var sum_x = 0.0
-      var sum_y = 0.0
-      var sum_xy = 0.0
-      var sum_x2 = 0.0
-      var sum_y2 = 0.0
-
-      while i < n do
-        sum_x = sum_x + vec(i)
-        sum_y = sum_y + thatVector(i)
-        sum_xy = sum_xy + vec(i) * thatVector(i)
-        sum_x2 = sum_x2 + vec(i) * vec(i)
-        sum_y2 = sum_y2 + thatVector(i) * thatVector(i)
-        i = i + 1
-      end while
-      (n * sum_xy - (sum_x * sum_y)) / Math.sqrt(
-        (sum_x2 * n - sum_x * sum_x) * (sum_y2 * n - sum_y * sum_y)
-      )
+      JsNativeReductions.pearson(vec, thatVector)
     end pearsonCorrelationCoefficient
 
     def spearmansRankCorrelation(thatVector: Array[Double]): Double =

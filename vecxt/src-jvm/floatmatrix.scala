@@ -662,13 +662,52 @@ object JvmFloatMatrix:
         case _                       => throw InvalidDimensionException(whichDim)
 
       val newArr = Array.fill(newShape._1 * newShape._2)(initial)
-      m.layout.foreach2D { (i, j) =>
-        val idx = m.layout.linearIndex(i, j)
-        if whichDim == 0 then newArr(i) = op(newArr(i), m.raw(idx))
-        end if
-        if whichDim == 1 then newArr(j) = op(newArr(j), m.raw(idx))
-        end if
-      }
+      val l = m.layout
+      // Each output slot reduces along one axis. When that axis is the one `foreach2D` walks innermost, every element
+      // would read-modify-write the same `newArr` slot: one dependency chain, carried through memory. Reduce each slot
+      // locally instead, stepping along the reduced axis by its stride, with four independent accumulators. In the
+      // other direction consecutive elements already update different slots, so `foreach2D` is kept.
+      val chained = if whichDim == 0 then l.unitStrideAxis == 1 else l.unitStrideAxis != 1
+      if chained then
+        val raw = m.raw
+        val nRed: Int = if whichDim == 0 then l.cols else l.rows
+        val outStride = if whichDim == 0 then l.rowStride else l.colStride
+        val s = if whichDim == 0 then l.colStride else l.rowStride
+        val bound4 = nRed - (nRed % 4)
+        var k = 0
+        while k < newArr.length do
+          var p = l.offset + k * outStride
+          var a0 = initial
+          var a1 = initial
+          var a2 = initial
+          var a3 = initial
+          var t = 0
+          while t < bound4 do
+            a0 = op(a0, raw(p))
+            a1 = op(a1, raw(p + s))
+            a2 = op(a2, raw(p + 2 * s))
+            a3 = op(a3, raw(p + 3 * s))
+            p += 4 * s
+            t += 4
+          end while
+          var r = op(op(a0, a1), op(a2, a3))
+          while t < nRed do
+            r = op(r, raw(p))
+            p += s
+            t += 1
+          end while
+          newArr(k) = r
+          k += 1
+        end while
+      else
+        l.foreach2D { (i, j) =>
+          val idx = l.linearIndex(i, j)
+          if whichDim == 0 then newArr(i) = op(newArr(i), m.raw(idx))
+          end if
+          if whichDim == 1 then newArr(j) = op(newArr(j), m.raw(idx))
+          end if
+        }
+      end if
 
       Matrix[Float](newArr, newShape)
     end reduceAlongDimension

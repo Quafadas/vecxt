@@ -412,31 +412,59 @@ object doublearrays:
       out
     end increments
 
-    inline def pearsonCorrelationCoefficient(thatVector: Array[Double]): Double =
+    /** Pearson's r, two-pass: centre on the means, then sum the deviation products.
+      *
+      * This replaced the one-pass `n·Σxy − Σx·Σy` form, which subtracts two nearly equal large numbers whenever the
+      * mean is large relative to the spread: at an offset of 1e6 it was wrong in the third digit, and at 1e8 the
+      * variance term cancelled below zero and the result was NaN. The second pass keeps the three sums in two
+      * independent sets (six dependency chains), so it is also faster than the scalar one-pass loop.
+      */
+    def pearsonCorrelationCoefficient(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
+      val μx = vec.mean
+      val μy = thatVector.mean
+      val sp = spd
+      val l = spdl
       val n = vec.length
+      val mx = DoubleVector.broadcast(sp, μx)
+      val my = DoubleVector.broadcast(sp, μy)
+      var xy0 = DoubleVector.zero(sp)
+      var xx0 = DoubleVector.zero(sp)
+      var yy0 = DoubleVector.zero(sp)
+      var xy1 = DoubleVector.zero(sp)
+      var xx1 = DoubleVector.zero(sp)
+      var yy1 = DoubleVector.zero(sp)
       var i = 0
+      val step = 2 * l
+      val bound2 = n - (n % step)
 
-      var sum_x = 0.0
-      var sum_y = 0.0
-      var sum_xy = 0.0
-      var sum_x2 = 0.0
-      var sum_y2 = 0.0
-
-      while i < n do
-        val x = vec(i)
-        val y = thatVector(i)
-        // Use fma to optimize multiply-add operations for better performance
-        sum_x = sum_x + x
-        sum_y = sum_y + y
-        sum_xy = Math.fma(x, y, sum_xy) // x * y + sum_xy
-        sum_x2 = Math.fma(x, x, sum_x2) // x * x + sum_x2
-        sum_y2 = Math.fma(y, y, sum_y2) // y * y + sum_y2
-        i = i + 1
+      while i < bound2 do
+        val dx0 = DoubleVector.fromArray(sp, vec, i).sub(mx)
+        val dy0 = DoubleVector.fromArray(sp, thatVector, i).sub(my)
+        val dx1 = DoubleVector.fromArray(sp, vec, i + l).sub(mx)
+        val dy1 = DoubleVector.fromArray(sp, thatVector, i + l).sub(my)
+        xy0 = dx0.fma(dy0, xy0)
+        xx0 = dx0.fma(dx0, xx0)
+        yy0 = dy0.fma(dy0, yy0)
+        xy1 = dx1.fma(dy1, xy1)
+        xx1 = dx1.fma(dx1, xx1)
+        yy1 = dy1.fma(dy1, yy1)
+        i += step
       end while
-      (n * sum_xy - (sum_x * sum_y)) / Math.sqrt(
-        (sum_x2 * n - sum_x * sum_x) * (sum_y2 * n - sum_y * sum_y)
-      )
+
+      var sxy = xy0.add(xy1).reduceLanes(VectorOperators.ADD)
+      var sxx = xx0.add(xx1).reduceLanes(VectorOperators.ADD)
+      var syy = yy0.add(yy1).reduceLanes(VectorOperators.ADD)
+      while i < n do
+        val dx = vec(i) - μx
+        val dy = thatVector(i) - μy
+        sxy = Math.fma(dx, dy, sxy)
+        sxx = Math.fma(dx, dx, sxx)
+        syy = Math.fma(dy, dy, syy)
+        i += 1
+      end while
+
+      sxy / Math.sqrt(sxx * syy)
     end pearsonCorrelationCoefficient
 
     inline def spearmansRankCorrelation(thatVector: Array[Double]): Double =
@@ -872,19 +900,40 @@ object doublearrays:
       leftProducts
     end productExceptSelf
 
+    /** MAX / MIN over four independent vector accumulators, for the same latency reason as [[sumSIMD]]. Java's MAX /
+      * MIN must order NaN and -0.0, so each step is several instructions on the dependency chain. Neither rounds, so
+      * the result is identical to a single accumulator's.
+      */
     private inline def reduceOp(inline op: VectorOperators.Binary, inline initial: Double): Double =
+      val sp = spd
+      val l = spdl
+      val n = vec.length
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      var a0 = DoubleVector.broadcast(sp, initial)
+      var a1 = DoubleVector.broadcast(sp, initial)
+      var a2 = DoubleVector.broadcast(sp, initial)
+      var a3 = DoubleVector.broadcast(sp, initial)
       var i = 0
-      var vecAcc = DoubleVector.broadcast(spd, initial)
 
-      val bound = spd.loopBound(vec.length)
-      while i < bound do
-        vecAcc = vecAcc.lanewise(op, DoubleVector.fromArray(spd, vec, i))
-        i += spdl
+      while i < bound4 do
+        a0 = a0.lanewise(op, DoubleVector.fromArray(sp, vec, i))
+        a1 = a1.lanewise(op, DoubleVector.fromArray(sp, vec, i + l))
+        a2 = a2.lanewise(op, DoubleVector.fromArray(sp, vec, i + 2 * l))
+        a3 = a3.lanewise(op, DoubleVector.fromArray(sp, vec, i + 3 * l))
+        i += step
       end while
 
-      var result = vecAcc.reduceLanes(op.asInstanceOf[VectorOperators.Associative])
+      val bound = sp.loopBound(n)
+      while i < bound do
+        a0 = a0.lanewise(op, DoubleVector.fromArray(sp, vec, i))
+        i += l
+      end while
 
-      while i < vec.length do
+      var result =
+        a0.lanewise(op, a1).lanewise(op, a2.lanewise(op, a3)).reduceLanes(op.asInstanceOf[VectorOperators.Associative])
+
+      while i < n do
         result = inline op match
           case VectorOperators.MAX => Math.max(result, vec(i))
           case VectorOperators.MIN => Math.min(result, vec(i))
@@ -899,10 +948,12 @@ object doublearrays:
 
     inline def min: Double = minSIMD
 
-    inline def maxSIMD: Double =
+    // Not `inline`: the compile-time constant is the operator, which `reduceOp` takes inline; these two need not copy
+    // the whole loop into every caller.
+    def maxSIMD: Double =
       reduceOp(VectorOperators.MAX, Double.MinValue)
 
-    inline def minSIMD: Double =
+    def minSIMD: Double =
       reduceOp(VectorOperators.MIN, Double.MaxValue)
 
     private inline def `clampOp!`(inline op: VectorOperators.Comparison, inline initial: Double): Unit =
