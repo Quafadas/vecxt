@@ -170,10 +170,9 @@ class D1Suite extends FunSuite:
     assertAllocFree("doublearrays.abs!")(arr.`abs!`)
   }
 
-  // `variance(mode)` reads one field out of the `MeanAndVariance` that `meanAndVarianceTwoPass` returns and discards
-  // the other, so the result object is dead and escape analysis scalarizes it. Measured at 0.00 bytes/op while the
-  // return type was still a named tuple; this holds the line now that it is a `final class`, and would catch a
-  // restructuring that lets the result escape. The `intarrays` twin is deliberately absent — its copy of
+  // `variance(mode)` calls `sumSIMD` and `sumSqDev` directly and returns a primitive; it no longer builds a
+  // `MeanAndVariance` for escape analysis to remove (see the note on the method). Both passes are unrolled into
+  // independent accumulators, and this checks that composing them in one compilation still scalarizes every vector. The `intarrays` twin is deliberately absent — its copy of
   // `meanAndVarianceTwoPass` allocates a lane-widening scratch buffer per call.
   test("D1: doublearrays.variance(mode)") {
     val arr = Array.tabulate(N)(i => (i % 100).toDouble)

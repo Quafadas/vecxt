@@ -533,11 +533,20 @@ object doublearrays:
       * So if `meanAndVarianceTwoPass` grows past the limit, the pair starts escaping, and the symptom is D1 failing on
       * *this* method with a message about allocation rather than about inlining. That indirection is the accepted cost
       * of not building D2. If it happens, look at the callee's compiled size before looking at anything here.
+      *
+      * ==And then it happened==
+      *
+      * Giving `sumSIMD` and the squared-deviation pass four independent accumulators each (≈4x on a single thread, see
+      * `benchmark/src/SumBenchmark.scala`) made both unrolled loops large enough that `meanAndVarianceTwoPass`, with
+      * them inlined, no longer fit `InlineSmallCode`. D1 failed here at 32 bytes/op, as predicted above.
+      *
+      * Rather than shrink the kernels back to fit a budget nothing measures, this method no longer builds the pair: it
+      * calls the two passes directly and returns a primitive. The `@AllocFree` now holds without depending on any
+      * callee's compiled size.
       */
-    @Thin
     @AllocFree
     def variance(mode: VarianceMode): Double =
-      meanAndVariance(mode).variance
+      vec.sumSqDev(vec.mean) / VarianceMode.denominator(vec.length, mode)
     end variance
 
     inline def std: Double = std(VarianceMode.Population)
@@ -634,57 +643,103 @@ object doublearrays:
       end if
     end meanAndVarianceWelfordSIMD
 
-    /** Two-pass variance calculation (legacy, for comparison). First pass computes mean, second pass computes variance.
+    /** Two-pass variance: the first pass computes the mean, the second the sum of squared deviations ([[sumSqDev]]).
+      * This is the default behind [[meanAndVariance]]. `variance(mode)` calls the two passes itself rather than going
+      * through here; see the note there.
       */
     def meanAndVarianceTwoPass(mode: VarianceMode): MeanAndVariance =
       val μ = vec.mean
-      val l = spd.length()
-      var tmp = DoubleVector.zero(spd)
-      val μVec = DoubleVector.broadcast(spd, μ)
+      MeanAndVariance(μ, vec.sumSqDev(μ) / VarianceMode.denominator(vec.length, mode))
+    end meanAndVarianceTwoPass
+
+    /** Sum of squared deviations from `μ`, the second pass of [[meanAndVarianceTwoPass]].
+      *
+      * Four independent FMA accumulators: with one, every FMA waits on the previous result, so the loop runs at FMA
+      * latency (~4 cycles) rather than issue rate; four chains measured ~4x faster on a single thread (see
+      * `benchmark/src/VarianceBenchmark.scala`). The changed association order moves results by summation-order noise
+      * only.
+      *
+      * No single-vector loop between the unrolled body and the scalar tail, unlike `sumSIMD`: the tail takes up to
+      * `4 * spdl - 1` elements instead. With that loop, `variance(mode)` (which inlines this and `sumSIMD` into one
+      * compilation) left one `DoubleVector` per call unscalarized in jitAudit's D1, but only after D1's earlier kernels
+      * had run. Standalone it measured zero either way. Without the loop it measures zero in both.
+      */
+    @HotPath
+    @AllocFree
+    private[vecxt] def sumSqDev(μ: Double): Double =
+      // Module fields read once into locals: each `spd` / `spdl` use is otherwise a getter call, and those bytes
+      // alone put this kernel over FreqInlineSize.
+      val sp = spd
+      val l = spdl
+      val n = vec.length
+      val μVec = DoubleVector.broadcast(sp, μ)
+      var a0 = DoubleVector.zero(sp)
+      var a1 = DoubleVector.zero(sp)
+      var a2 = DoubleVector.zero(sp)
+      var a3 = DoubleVector.zero(sp)
 
       var i = 0
-      val bound = spd.loopBound(vec.length)
-      while i < bound do
-        val v = DoubleVector.fromArray(spd, vec, i)
-        val diff = v.sub(μVec)
-        tmp = diff.fma(diff, tmp)
-        i += spdl
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      while i < bound4 do
+        val d0 = DoubleVector.fromArray(sp, vec, i).sub(μVec)
+        val d1 = DoubleVector.fromArray(sp, vec, i + l).sub(μVec)
+        val d2 = DoubleVector.fromArray(sp, vec, i + 2 * l).sub(μVec)
+        val d3 = DoubleVector.fromArray(sp, vec, i + 3 * l).sub(μVec)
+        a0 = d0.fma(d0, a0)
+        a1 = d1.fma(d1, a1)
+        a2 = d2.fma(d2, a2)
+        a3 = d3.fma(d3, a3)
+        i += step
       end while
 
-      var sumSqDiff = tmp.reduceLanes(VectorOperators.ADD)
-
-      while i < vec.length do
-        val diff = vec(i) - μ
-        sumSqDiff = Math.fma(diff, diff, sumSqDiff)
+      var t = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
+      while i < n do
+        val d = vec(i) - μ
+        t = Math.fma(d, d, t)
         i += 1
       end while
-
-      val denom = mode match
-        case VarianceMode.Population => vec.length.toDouble
-        case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-      MeanAndVariance(μ, sumSqDiff / denom)
-    end meanAndVarianceTwoPass
+      t
+    end sumSqDev
 
     inline def mean: Double = vec.sumSIMD / vec.length
 
     inline def sum: Double = sumSIMD
 
+    /** Four independent accumulators: with one, every add waits on the previous result and the loop runs at FP-add
+      * latency rather than issue rate. Four chains measured ~4x faster than one (see
+      * `benchmark/src/SumBenchmark.scala`, single thread). Eight were faster still on 2-lane NEON while in cache, but
+      * put the kernel over C2's `FreqInlineSize` (checked by `bytecodeAudit`). The changed association order moves
+      * results by summation-order noise only.
+      */
     @HotPath
     @AllocFree
     def sumSIMD: Double =
+      val n = vec.length
+      val step = 4 * spdl
+      val bound4 = n - (n % step)
+      var a0 = DoubleVector.zero(spd)
+      var a1 = DoubleVector.zero(spd)
+      var a2 = DoubleVector.zero(spd)
+      var a3 = DoubleVector.zero(spd)
       var i: Int = 0
-      var acc = DoubleVector.zero(spd)
-      val bound = spd.loopBound(vec.length)
 
+      while i < bound4 do
+        a0 = a0.add(DoubleVector.fromArray(spd, vec, i))
+        a1 = a1.add(DoubleVector.fromArray(spd, vec, i + spdl))
+        a2 = a2.add(DoubleVector.fromArray(spd, vec, i + 2 * spdl))
+        a3 = a3.add(DoubleVector.fromArray(spd, vec, i + 3 * spdl))
+        i += step
+      end while
+
+      val bound = spd.loopBound(n)
       while i < bound do
-        acc = acc.add(DoubleVector.fromArray(spd, vec, i))
+        a0 = a0.add(DoubleVector.fromArray(spd, vec, i))
         i += spdl
       end while
 
-      var temp = acc.reduceLanes(VectorOperators.ADD)
-      // var temp = 0.0
-      while i < vec.length do
+      var temp = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
+      while i < n do
         temp += vec(i)
         i += 1
       end while
@@ -699,17 +754,30 @@ object doublearrays:
     @HotPath
     @AllocFree
     def sumSIMD(from: Int, len: Int): Double =
-      var i: Int = from
-      var acc = DoubleVector.zero(spd)
       val end = from + len
-      val bound = from + spd.loopBound(len)
+      val step = 4 * spdl
+      val bound4 = from + (len - (len % step))
+      var a0 = DoubleVector.zero(spd)
+      var a1 = DoubleVector.zero(spd)
+      var a2 = DoubleVector.zero(spd)
+      var a3 = DoubleVector.zero(spd)
+      var i: Int = from
 
+      while i < bound4 do
+        a0 = a0.add(DoubleVector.fromArray(spd, vec, i))
+        a1 = a1.add(DoubleVector.fromArray(spd, vec, i + spdl))
+        a2 = a2.add(DoubleVector.fromArray(spd, vec, i + 2 * spdl))
+        a3 = a3.add(DoubleVector.fromArray(spd, vec, i + 3 * spdl))
+        i += step
+      end while
+
+      val bound = from + spd.loopBound(len)
       while i < bound do
-        acc = acc.add(DoubleVector.fromArray(spd, vec, i))
+        a0 = a0.add(DoubleVector.fromArray(spd, vec, i))
         i += spdl
       end while
 
-      var temp = acc.reduceLanes(VectorOperators.ADD)
+      var temp = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
       while i < end do
         temp += vec(i)
         i += 1
@@ -719,20 +787,40 @@ object doublearrays:
 
     inline def product: Double = productSIMD
 
+    /** Four independent accumulators, for the same latency reason as [[sumSIMD]]. The lanes already form independent
+      * partial products, so splitting them further changes where an intermediate can overflow or underflow only in the
+      * same way the SIMD lanes already do; it cannot change a finite, in-range result beyond rounding.
+      */
     @HotPath
     @AllocFree
     def productSIMD: Double =
+      val sp = spd
+      val l = spdl
+      val n = vec.length
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      var a0 = DoubleVector.broadcast(sp, 1.0)
+      var a1 = DoubleVector.broadcast(sp, 1.0)
+      var a2 = DoubleVector.broadcast(sp, 1.0)
+      var a3 = DoubleVector.broadcast(sp, 1.0)
       var i: Int = 0
-      var acc = DoubleVector.broadcast(spd, 1.0)
-      val bound = spd.loopBound(vec.length)
 
-      while i < bound do
-        acc = acc.mul(DoubleVector.fromArray(spd, vec, i))
-        i += spdl
+      while i < bound4 do
+        a0 = a0.mul(DoubleVector.fromArray(sp, vec, i))
+        a1 = a1.mul(DoubleVector.fromArray(sp, vec, i + l))
+        a2 = a2.mul(DoubleVector.fromArray(sp, vec, i + 2 * l))
+        a3 = a3.mul(DoubleVector.fromArray(sp, vec, i + 3 * l))
+        i += step
       end while
-      var temp = acc.reduceLanes(VectorOperators.MUL)
-      // var temp = 0.0
-      while i < vec.length do
+
+      val bound = sp.loopBound(n)
+      while i < bound do
+        a0 = a0.mul(DoubleVector.fromArray(sp, vec, i))
+        i += l
+      end while
+
+      var temp = a0.mul(a1).mul(a2.mul(a3)).reduceLanes(VectorOperators.MUL)
+      while i < n do
         temp *= vec(i)
         i += 1
       end while
@@ -1443,23 +1531,47 @@ object doublearrays:
 
       idx
     end logicalIdx
+
+    /** Sample covariance, two-pass. The cross-product pass keeps four independent FMA accumulators, for the latency
+      * reason given on [[sumSqDev]].
+      */
     def covariance(thatVector: Array[Double]): Double =
       val μThis = vec.mean
       val μThat = thatVector.mean
+      val sp = spd
+      val l = spdl
       val n = vec.length
+      val μA = DoubleVector.broadcast(sp, μThis)
+      val μB = DoubleVector.broadcast(sp, μThat)
+      var a0 = DoubleVector.zero(sp)
+      var a1 = DoubleVector.zero(sp)
+      var a2 = DoubleVector.zero(sp)
+      var a3 = DoubleVector.zero(sp)
       var i = 0
-      var acc = DoubleVector.zero(spd)
+      val step = 4 * l
+      val bound4 = n - (n % step)
 
-      // SIMD loop
-      while i < spd.loopBound(n) do
-        val v1 = DoubleVector.fromArray(spd, vec, i).sub(μThis)
-        val v2 = DoubleVector.fromArray(spd, thatVector, i).sub(μThat)
-        acc = v1.fma(v2, acc)
-        i += spdl
+      while i < bound4 do
+        a0 = DoubleVector
+          .fromArray(sp, vec, i)
+          .sub(μA)
+          .fma(DoubleVector.fromArray(sp, thatVector, i).sub(μB), a0)
+        a1 = DoubleVector
+          .fromArray(sp, vec, i + l)
+          .sub(μA)
+          .fma(DoubleVector.fromArray(sp, thatVector, i + l).sub(μB), a1)
+        a2 = DoubleVector
+          .fromArray(sp, vec, i + 2 * l)
+          .sub(μA)
+          .fma(DoubleVector.fromArray(sp, thatVector, i + 2 * l).sub(μB), a2)
+        a3 = DoubleVector
+          .fromArray(sp, vec, i + 3 * l)
+          .sub(μA)
+          .fma(DoubleVector.fromArray(sp, thatVector, i + 3 * l).sub(μB), a3)
+        i += step
       end while
 
-      // Remainder
-      var cv = acc.reduceLanes(VectorOperators.ADD)
+      var cv = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
       while i < n do
         cv = Math.fma(vec(i) - μThis, thatVector(i) - μThat, cv)
         i += 1

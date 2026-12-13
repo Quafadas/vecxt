@@ -46,15 +46,7 @@ object intarrays:
 
     def dot(other: Array[Int]): Int =
       dimCheck(vec, other)
-      val n = vec.length
-      var sum = 0
-
-      var i = 0
-      while i < n do
-        sum += vec(i) * other(i)
-        i = i + 1
-      end while
-      sum
+      JsNativeReductions.dotI(vec, other)
     end dot
 
     def =:=(nums: Array[Int]): Array[Boolean] =
@@ -126,15 +118,7 @@ object intarrays:
       out
     end countsToIdx
 
-    def mean: Double =
-      var sum = 0.0
-      var i = 0
-      while i < vec.length do
-        sum += vec(i)
-        i += 1
-      end while
-      sum / vec.length
-    end mean
+    def mean: Double = JsNativeReductions.sumI(vec) / vec.length
 
     def variance: Double = variance(VarianceMode.Population)
 
@@ -146,23 +130,7 @@ object intarrays:
       meanAndVariance(VarianceMode.Population)
 
     def meanAndVariance(mode: VarianceMode): MeanAndVariance =
-      var mean = 0.0
-      var m2 = 0.0
-      var i = 0
-      while i < vec.length do
-        val n = i + 1
-        val delta = vec(i) - mean
-        mean += delta / n
-        val delta2 = vec(i) - mean
-        m2 += delta * delta2
-        i += 1
-      end while
-      val denom = mode match
-        case VarianceMode.Population => vec.length.toDouble
-        case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-      MeanAndVariance(mean, m2 / denom)
-    end meanAndVariance
+      JsNativeReductions.meanAndVarianceI(vec, mode)
 
     def std: Double = std(VarianceMode.Population)
 

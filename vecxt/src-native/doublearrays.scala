@@ -491,15 +491,7 @@ object doublearrays:
       acc
     end maxSIMD
 
-    def product: Double =
-      var sum = 1.0
-      var i = 0;
-      while i < vec.length do
-        sum *= vec(i)
-        i = i + 1
-      end while
-      sum
-    end product
+    def product: Double = JsNativeReductions.product(vec)
 
     def productSIMD: Double = product
 
@@ -598,24 +590,7 @@ object doublearrays:
       meanAndVariance(VarianceMode.Population)
 
     def meanAndVariance(mode: VarianceMode): MeanAndVariance =
-      var mean = 0.0
-      var m2 = 0.0
-      var i = 0
-      while i < vec.length do
-        val n = i + 1
-        val delta = vec(i) - mean
-        mean += delta / n
-        val delta2 = vec(i) - mean
-        m2 += delta * delta2
-        i += 1
-      end while
-
-      val denom = mode match
-        case VarianceMode.Population => vec.length.toDouble
-        case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-      MeanAndVariance(mean, m2 / denom)
-    end meanAndVariance
+      JsNativeReductions.meanAndVariance(vec, mode)
 
     def mean: Double = vec.sumSIMD / vec.length
 
@@ -626,15 +601,7 @@ object doublearrays:
         "sumSIMD(from, len) is JVM-only (vecxt.jvm doublearrays). Use the whole-array sumSIMD, or slice the array first."
       )
 
-    def sum: Double =
-      var sum = 0.0
-      var i = 0;
-      while i < vec.length do
-        sum = sum + vec(i)
-        i = i + 1
-      end while
-      sum
-    end sum
+    def sum: Double = JsNativeReductions.sum(vec)
 
     def `cumsum!`: Unit =
       var i = 1
@@ -794,15 +761,7 @@ object doublearrays:
       )
 
     def covariance(thatVector: Array[Double]): Double =
-      val μThis = vec.mean
-      val μThat = thatVector.mean
-      var cv: Double = 0
-      var i: Int = 0;
-      while i < vec.length do
-        cv += (vec(i) - μThis) * (thatVector(i) - μThat)
-        i += 1
-      end while
-      cv / (vec.length - 1)
+      JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)
     end covariance
 
     // def max: Double = vec(blas.cblas_idamax(vec.length, vec.at(0), 1)) // No JS version
