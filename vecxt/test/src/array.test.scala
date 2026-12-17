@@ -77,6 +77,10 @@ class ArrayExtensionSuite extends munit.FunSuite:
 
   }
 
+  test("horizontal sum of no rows is empty") {
+    assertEquals(Array.empty[Array[Double]].horizontalSum.length, 0)
+  }
+
   test("urnary ops") {
     val v1 = Array[Double](1.0, 2.0, 3.0, 4.0, 5.0)
 

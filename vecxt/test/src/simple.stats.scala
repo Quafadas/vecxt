@@ -47,6 +47,7 @@ class StatsSuite extends munit.FunSuite:
       Array[Double](1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5).elementRanks,
       Array[Double](3, 3, 3, 3, 3, 7.5, 7.5, 7.5, 7.5, 11, 11, 11, 13.5, 13.5, 15)
     )
+    assertEquals(Array.empty[Double].elementRanks.length, 0)
   }
 
   test("pearson correlation coefficient") {
