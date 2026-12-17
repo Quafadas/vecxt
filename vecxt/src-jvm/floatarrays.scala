@@ -397,8 +397,7 @@ object floatarrays:
       while i < spf.loopBound(vec.length) do
         val values = FloatVector.fromArray(spf, vec, i)
         val mask = values.compare(op, initial)
-        vecAcc.intoArray(vec, i, mask)
-        values.intoArray(vec, i, mask.not())
+        values.blend(vecAcc, mask).intoArray(vec, i)
         i += spfl
       end while
 
@@ -424,9 +423,9 @@ object floatarrays:
         val values = FloatVector.fromArray(spf, vec, i)
         val maskGt = values.compare(VectorOperators.GT, vecCeil)
         val maskLt = values.compare(VectorOperators.LT, vecFloor)
-        vecCeil.intoArray(vec, i, maskGt)
-        vecFloor.intoArray(vec, i, maskLt)
-        values.intoArray(vec, i, maskGt.or(maskLt).not())
+        // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
+        // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
+        values.blend(vecCeil, maskGt).blend(vecFloor, maskLt).intoArray(vec, i)
         i += spfl
       end while
 
