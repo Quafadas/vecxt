@@ -7,6 +7,11 @@
 //| - com.lihaoyi::mill-contrib-jmh:$MILL_VERSION
 //| - com.lihaoyi::mill-contrib-scoverage:$MILL_VERSION
 //| - io.github.quafadas::mill-scala-microbench::0.0.1
+//| bspScriptIgnore:
+//| - node_modules/
+//| - .venv/
+//| - .claude/
+//| - .git/
 
 /** --add-modules=jdk.incubator.vector -Xss100m -Xmx4G
   */
