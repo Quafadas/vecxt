@@ -92,7 +92,7 @@ object NDArrayBooleanOps:
   end reduceAxisBool
 
   /** countTrue axis reduce — accumulates Int */
-  private[NDArrayBooleanOps] inline def countTrueAxis(
+  private[NDArrayBooleanOps] def countTrueAxis(
       a: NDArray[Boolean],
       axis: Int
   ): NDArray[Int] =
@@ -128,7 +128,7 @@ object NDArrayBooleanOps:
     mkNDArray(out, outShape, colMajorStrides(outShape), 0)
   end countTrueAxis
 
-  private[NDArrayBooleanOps] inline def removeAxis(shape: Array[Int], axis: Int): Array[Int] =
+  private[NDArrayBooleanOps] def removeAxis(shape: Array[Int], axis: Int): Array[Int] =
     val result = new Array[Int](shape.length - 1)
     var i = 0
     var j = 0
@@ -144,7 +144,7 @@ object NDArrayBooleanOps:
 
   // ── Flat-array loop helpers (col-major fast path) ────────────────────────
 
-  private inline def flatUnaryNot(data: Array[Boolean]): Array[Boolean] =
+  private def flatUnaryNot(data: Array[Boolean]): Array[Boolean] =
     val n = data.length
     val out = new Array[Boolean](n)
     var i = 0
@@ -177,7 +177,7 @@ object NDArrayBooleanOps:
     // ── Logical binary ops (same shape required) ──────────────────────────
 
     /** Element-wise logical AND. Operands must have the same shape. */
-    inline def &&(b: NDArray[Boolean]): NDArray[Boolean] =
+    def &&(b: NDArray[Boolean]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Logical && requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -191,7 +191,7 @@ object NDArrayBooleanOps:
     end &&
 
     /** Element-wise logical OR. Operands must have the same shape. */
-    inline def ||(b: NDArray[Boolean]): NDArray[Boolean] =
+    def ||(b: NDArray[Boolean]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Logical || requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -207,12 +207,12 @@ object NDArrayBooleanOps:
     // ── Unary ops ──────────────────────────────────────────────────────────
 
     /** Element-wise logical NOT. Returns a new NDArray[Boolean]. */
-    inline def not: NDArray[Boolean] =
+    def not: NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatUnaryNot(a.data), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryLogicalGeneral(a)
 
     /** In-place element-wise logical NOT. `a` must be contiguous. */
-    inline def `not!`: Unit =
+    def `not!`: Unit =
       if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -225,7 +225,7 @@ object NDArrayBooleanOps:
     // ── Full reductions ────────────────────────────────────────────────────
 
     /** Returns true if any element is true. */
-    inline def any: Boolean =
+    def any: Boolean =
       if a.isContiguous then
         var i = 0
         var result = false
@@ -256,7 +256,7 @@ object NDArrayBooleanOps:
         result
 
     /** Returns true if all elements are true. */
-    inline def all: Boolean =
+    def all: Boolean =
       if a.isContiguous then
         var i = 0
         var result = true
@@ -287,7 +287,7 @@ object NDArrayBooleanOps:
         result
 
     /** Count of true elements. */
-    inline def countTrue: Int =
+    def countTrue: Int =
       if a.isContiguous then
         var i = 0
         var acc = 0
@@ -320,21 +320,21 @@ object NDArrayBooleanOps:
     // ── Axis reductions ────────────────────────────────────────────────────
 
     /** Returns NDArray[Boolean] where each element is true if any element along `axis` is true. */
-    inline def any(axis: Int): NDArray[Boolean] =
+    def any(axis: Int): NDArray[Boolean] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxisBool(a, axis, false, _ || _)
     end any
 
     /** Returns NDArray[Boolean] where each element is true if all elements along `axis` are true. */
-    inline def all(axis: Int): NDArray[Boolean] =
+    def all(axis: Int): NDArray[Boolean] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxisBool(a, axis, true, _ && _)
     end all
 
     /** Count true values along `axis`. Returns NDArray[Int]. */
-    inline def countTrue(axis: Int): NDArray[Int] =
+    def countTrue(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       countTrueAxis(a, axis)

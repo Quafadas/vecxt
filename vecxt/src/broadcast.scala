@@ -8,7 +8,7 @@ object broadcast:
   class ShapeMismatchException(msg: String) extends RuntimeException(msg)
 
   /** True if two shapes have the same rank and element-wise equal dimensions. */
-  inline def sameShape(a: Array[Int], b: Array[Int]): Boolean =
+  def sameShape(a: Array[Int], b: Array[Int]): Boolean =
     if a.length != b.length then false
     else
       var i = 0
@@ -25,7 +25,7 @@ object broadcast:
     * Shapes are right-aligned; a dimension of 1 expands to match the other. Throws `BroadcastException` if shapes are
     * incompatible.
     */
-  inline def broadcastShape(a: Array[Int], b: Array[Int]): Array[Int] =
+  def broadcastShape(a: Array[Int], b: Array[Int]): Array[Int] =
     val n = math.max(a.length, b.length)
     val out = new Array[Int](n)
     var i = 0
@@ -52,7 +52,7 @@ object broadcast:
     *
     * Prepends 0s for dimensions padded on the left; sets stride to 0 for original dimensions of size 1 (broadcast).
     */
-  inline def broadcastStrides(arr: NDArray[?], outShape: Array[Int]): Array[Int] =
+  def broadcastStrides(arr: NDArray[?], outShape: Array[Int]): Array[Int] =
     val n = outShape.length
     val strides = new Array[Int](n)
     var i = 0
@@ -74,7 +74,7 @@ object broadcast:
       * Dimensions of size 1 are expanded via stride 0; prepended dimensions (when `targetShape` has more dims) also get
       * stride 0. Throws `BroadcastException` if shapes are incompatible.
       */
-    inline def broadcastTo(targetShape: Array[Int]): NDArray[A] =
+    def broadcastTo(targetShape: Array[Int]): NDArray[A] =
       if sameShape(arr.shape, targetShape) then arr
       else
         if arr.ndim > targetShape.length then
@@ -105,7 +105,7 @@ object broadcast:
     * Returns `(a', b')` where both have `shape == broadcastShape(a.shape, b.shape)`. Throws `BroadcastException` if
     * shapes are incompatible.
     */
-  inline def broadcastPair[A](a: NDArray[A], b: NDArray[A]): (NDArray[A], NDArray[A]) =
+  def broadcastPair[A](a: NDArray[A], b: NDArray[A]): (NDArray[A], NDArray[A]) =
     val outShape = broadcastShape(a.shape, b.shape)
     (a.broadcastTo(outShape), b.broadcastTo(outShape))
   end broadcastPair
