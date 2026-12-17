@@ -120,6 +120,11 @@ end SourceAnnotation
   * pervasive inlining: an operation that is `inline` leaves no invocation behind, so it contributes bytes without
   * contributing to the count. That is not a flaw in the metric, it is the signal — inlining an operation raises the
   * ratio by construction, and a new operation with a real call raises numerator and denominator together.
+  *
+  * Except for one leak, which this excludes. When an `inline` body reaches a private member, the compiler emits an
+  * `inline$…` accessor and the expansion calls *that*, once per expanded copy (`inline$colMajorStrides$i1` … `$i12`).
+  * Counting those stubs made inlining grow the denominator, flattering exactly the change the metric exists to
+  * penalise: at the #150 baseline, 58 of the 204 "operations" were accessors.
   */
 final case class Ratchet(sourceFile: String, totalBytes: Long, distinctOps: Int, methods: Int):
   def bytesPerOp: Double = if distinctOps == 0 then 0.0 else totalBytes.toDouble / distinctOps
@@ -129,11 +134,14 @@ object Ratchet:
 
   val cheatsheet = "cheatsheet.scala"
 
+  /** A compiler-generated accessor through which an inlined body reaches a private member — not a library operation. */
+  def isInlineAccessor(cs: CallSite): Boolean = cs.name.startsWith("inline$")
+
   def of(methods: Seq[MethodInfo]): Ratchet =
     val mine = methods.filter(_.sourceFile == cheatsheet)
     val ops = mine
       .flatMap(_.callSites)
-      .filter(_.owner.startsWith("vecxt"))
+      .filter(cs => cs.owner.startsWith("vecxt") && !isInlineAccessor(cs))
       .map(cs => (cs.owner, cs.name, cs.descriptor))
       .distinct
     Ratchet(cheatsheet, mine.map(m => math.max(m.size, 0).toLong).sum, ops.size, mine.size)
