@@ -437,7 +437,7 @@ object Scenarr:
       val ids: Array[Long],
       val srcs: Array[Int]
   ):
-    inline def length: Int = ids.length
+    def length: Int = ids.length
   end Cols
 
   private def mergeAll(cs: IndexedSeq[Cols]): Cols =
@@ -469,7 +469,7 @@ object Scenarr:
     out
   end merge2
 
-  private inline def copyEvent(from: Cols, at: Int, to: Cols, o: Int): Unit =
+  private def copyEvent(from: Cols, at: Int, to: Cols, o: Int): Unit =
     to.iters(o) = from.iters(at)
     to.days(o) = from.days(at)
     to.amts(o) = from.amts(at)
@@ -484,13 +484,13 @@ object Scenarr:
     * given (source, eventId) always maps to the same key, so the same event loaded from different loss tables (e.g. two
     * programmes on one catalogue) still lines up and is summed.
     */
-  inline def eventKey(source: Int, eventId: Int): Long = (source.toLong << 32) | (eventId.toLong & 0xffffffffL)
+  def eventKey(source: Int, eventId: Int): Long = (source.toLong << 32) | (eventId.toLong & 0xffffffffL)
 
   /** The `source` an [[eventKey]] was built from. */
-  inline def eventKeySource(key: Long): Int = (key >>> 32).toInt
+  def eventKeySource(key: Long): Int = (key >>> 32).toInt
 
   /** The source's own `eventId` an [[eventKey]] was built from. */
-  inline def eventKeyEventId(key: Long): Int = key.toInt
+  def eventKeyEventId(key: Long): Int = key.toInt
 
   /** A [[Builder]] for a scenario of `numberIterations` iterations. */
   def builder(
@@ -779,7 +779,7 @@ object Scenarr:
       end if
     end sorted
 
-    inline def takeFirstNIterations(i: Int) =
+    def takeFirstNIterations(i: Int) =
       assert(i > 0 && i <= scenario.numberIterations)
       val idx = scenario.iterations <= i
 
@@ -815,10 +815,10 @@ object Scenarr:
       scenario.copy(ids = out)
     end withIdSource
 
-    inline def scaleAmntBy(scale: Double): Scenarr =
+    def scaleAmntBy(scale: Double): Scenarr =
       scenario.copy(amounts = scenario.amounts * scale, ids = scenario.ids, threshold = scenario.threshold * scale)
 
-    inline def iteration(num: Int) =
+    def iteration(num: Int) =
       assert(num > 0 && num <= scenario.numberIterations)
       val idx = scenario.iterations =:= num
 
@@ -857,7 +857,7 @@ object Scenarr:
     //     Scenario(remaining.map(_._2), scenario.numberIterations, scenario.threshold, scenario.day1, scenario.name)
     //   end removeClaimsBefore
 
-    inline def applyThreshold(newThresh: Double): Scenarr =
+    def applyThreshold(newThresh: Double): Scenarr =
       if !(newThresh > scenario.threshold) then
         throw new Exception(
           "Threshold may only be increased. Attempt to change it from " + scenario.threshold + " to " + newThresh + " is illegal"

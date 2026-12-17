@@ -196,14 +196,14 @@ object Empirical:
     * Note: We intentionally avoid `apply` overloads here because `IArray[Double]` erases to `Array[Double]` on the JVM,
     * which can create signature collisions with the case class companion methods.
     */
-  inline def equalWeights(values: Array[Double]): Empirical =
+  def equalWeights(values: Array[Double]): Empirical =
     Empirical(
       IArray.from(values),
       IArray.from(Array.fill(values.length)(1.0))
     )
 
   /** Construct a weighted empirical distribution from arrays. */
-  inline def weighted(values: Array[Double], weights: Array[Double]): Empirical =
+  def weighted(values: Array[Double], weights: Array[Double]): Empirical =
     Empirical(IArray.from(values), IArray.from(weights))
 
   /** JSON codec. Only the defining parameters (`values`, `weights`) are written; derived state (sorted support, CDF

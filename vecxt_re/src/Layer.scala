@@ -1,7 +1,7 @@
 package vecxt_re
 
 object Layer:
-  inline def apply(limit: Double, ret: Double): Layer =
+  def apply(limit: Double, ret: Double): Layer =
     Layer(
       occLimit = Some(limit),
       occRetention = Some(ret)
@@ -9,7 +9,7 @@ object Layer:
 
   /** reinstaements is the % to reinstate. e.g. Array(0) is one free
     */
-  inline def apply(occLimit: Double, occRet: Double, aggLimit: Double, reinstatements: Array[Double]): Layer =
+  def apply(occLimit: Double, occRet: Double, aggLimit: Double, reinstatements: Array[Double]): Layer =
     Layer(
       occLimit = Some(occLimit),
       occRetention = Some(occRet),
@@ -78,7 +78,7 @@ case class Layer(
 
     case None => Double.PositiveInfinity
 
-  inline def applyScale(scale: Double): Layer =
+  def applyScale(scale: Double): Layer =
     Layer(
       layerId = layerId,
       layerName = layerName,

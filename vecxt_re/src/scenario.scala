@@ -10,9 +10,9 @@ case class Event(eventId: Long = scala.util.Random.nextLong(), iteration: Int = 
 end Event
 
 object Event:
-  inline def random(maxAmount: Double = 20, maxIter: Int = 10) =
+  def random(maxAmount: Double = 20, maxIter: Int = 10) =
     Event(iteration = scala.util.Random.nextInt(maxIter), loss = scala.util.Random.nextDouble() * maxAmount)
-  inline def apply(iter: Int, amount: Double): Event = Event(
+  def apply(iter: Int, amount: Double): Event = Event(
     iteration = iter,
     loss = amount
   )
@@ -145,7 +145,7 @@ object Scenario:
 end Scenario
 
 extension (scenario: Scenario)
-  inline def scaleAmntBy(scale: Double): Scenario = Scenario(
+  def scaleAmntBy(scale: Double): Scenario = Scenario(
     scenario.eventsSorted.map(_.multiplyBy(scale)),
     scenario.numberIterations,
     scenario.threshold * scale,
@@ -164,17 +164,17 @@ extension (scenario: Scenario)
     Scenario(newEvents, scenario.numberIterations, scenario.threshold, date, scenario.name)
   end shiftDay1To
 
-  inline def removeClaimsAfter(date: LocalDate): Scenario =
+  def removeClaimsAfter(date: LocalDate): Scenario =
     val remaining = scenario.claimDates.zip(scenario.eventsSorted).filter(_._1.compareTo(date) <= 0)
     Scenario(remaining.map(_._2), scenario.numberIterations, scenario.threshold, scenario.day1, scenario.name)
   end removeClaimsAfter
 
-  inline def removeClaimsBefore(date: LocalDate): Scenario =
+  def removeClaimsBefore(date: LocalDate): Scenario =
     val remaining = scenario.claimDates.zip(scenario.eventsSorted).filter(_._1.compareTo(date) >= 0)
     Scenario(remaining.map(_._2), scenario.numberIterations, scenario.threshold, scenario.day1, scenario.name)
   end removeClaimsBefore
 
-  inline def applyThreshold(newThresh: Double): Scenario =
+  def applyThreshold(newThresh: Double): Scenario =
     if !(newThresh > scenario.threshold) then
       throw new Exception(
         "Threshold may only be increased. Attempt to change it from " + scenario.threshold + " to " + newThresh + " is illegal"

@@ -26,10 +26,10 @@ end ExceedanceType
 final class ExceedanceCurve(val amounts: Array[Double]):
 
   /** The number of iterations, which is also the largest return period on the curve. */
-  inline def numberIterations: Int = amounts.length
+  def numberIterations: Int = amounts.length
 
   /** Return period of the value at 0-based index `i`. */
-  inline def returnPeriod(i: Int): Double = amounts.length.toDouble / (i + 1).toDouble
+  def returnPeriod(i: Int): Double = amounts.length.toDouble / (i + 1).toDouble
 
   lazy val returnPeriods: Array[Double] = Array.tabulate(amounts.length)(returnPeriod)
 
