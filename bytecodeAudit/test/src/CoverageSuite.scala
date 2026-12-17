@@ -104,9 +104,40 @@ class CoverageSuite extends munit.FunSuite:
     )
   }
 
+  /** The same record for C6b, which sees `Array.fill` and `ArrayOps.size` inside the excluded scopes too. */
+  test("recorded — the C6b hits inside excluded scopes are the ones already accounted for") {
+    val observed = Checks
+      .c6b(result.excluded)
+      .map(f => s"${f.method} -> ${f.message.takeWhile(_ != '—').trim}")
+      .distinct
+      .sorted
+
+    assertEquals(
+      observed,
+      CoverageSuite.recordedExclusionHitsC6b,
+      "the stdlib-boxing hits inside excluded scopes have changed. Decide whether the exclusion is still right rather " +
+        "than extending the list reflexively; if one disappeared, shrink the list.\n" + observed
+          .map("  " + _)
+          .mkString("\n")
+    )
+  }
+
 end CoverageSuite
 
 object CoverageSuite:
+
+  /** C6b's hits inside excluded scopes, from its first run. `index.scala` and `pricing_fun.scala` are scautable's
+    * `CSV.resource` macro expanding `Array.fill` into a script; `mnist.scala` is its own preprocessing glue, accepted
+    * on the same terms as its C6a hits; `Plots.plotIndex` is a chart builder. None is on a fast path.
+    */
+  val recordedExclusionHitsC6b: Seq[String] = Seq(
+    "experiments.index$package$.plotIndex -> calls scala.Array$.fill",
+    "experiments.pricing_fun$package$.pricingFun -> calls scala.Array$.fill",
+    "mnist$package$.mnist -> calls scala.Array$.fill",
+    "mnist$package$.oneHot -> calls scala.Array$.fill",
+    "mnist$package$.oneHotEncode -> calls scala.Array$.fill",
+    "vecxt_re.Plots$.plotIndex -> calls scala.Array$.fill"
+  )
 
   /** What the excluded scopes actually contain, from the first run — observed rather than guessed, which was the point.
     *

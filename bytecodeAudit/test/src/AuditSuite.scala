@@ -58,6 +58,15 @@ class AuditSuite extends munit.FunSuite:
     )
   }
 
+  test("C6b — no stdlib helper that boxes a concrete array (ArrayOps.size, Array.fill)") {
+    val fs = failures("C6b")
+    assert(
+      fs.isEmpty,
+      s"C6b ($issue): ${fs.size} call(s) into stdlib methods that box internally. C6a cannot see these, because the " +
+        s"erased access happens inside the stdlib:\n${render(fs)}"
+    )
+  }
+
   test("C9 — emitted bytes per library operation has not regressed") {
     val fs = failures("C9")
     assert(

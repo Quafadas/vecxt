@@ -58,7 +58,8 @@ object NDArrayFloatReductions:
     val outShape = removeAxis(a.shape, axis)
     val outStrides = colMajorStrides(outShape)
     val outN = shapeProduct(outShape)
-    val out = Array.fill(outN)(initial)
+    val out = new Array[Float](outN)
+    java.util.Arrays.fill(out, initial)
 
     val n = a.numel
     val ndim = a.ndim
@@ -96,7 +97,8 @@ object NDArrayFloatReductions:
     val outShape = removeAxis(a.shape, axis)
     val outStrides = colMajorStrides(outShape)
     val outN = shapeProduct(outShape)
-    val bestVals = Array.fill(outN)(initial)
+    val bestVals = new Array[Float](outN)
+    java.util.Arrays.fill(bestVals, initial)
     val outIdx = new Array[Int](outN)
 
     val n = a.numel

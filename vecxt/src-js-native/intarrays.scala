@@ -20,7 +20,7 @@ object intarrays:
     def -(other: Array[Int]): Array[Int] =
       dimCheck(vec, other)
       val n = vec.length
-      val res = Array.fill(n)(0)
+      val res = new Array[Int](n)
 
       var i = 0
       while i < n do
@@ -34,7 +34,7 @@ object intarrays:
       dimCheck(vec, other)
 
       val n = vec.length
-      val res = Array.fill(n)(0)
+      val res = new Array[Int](n)
 
       var i = 0
       while i < n do
@@ -72,7 +72,7 @@ object intarrays:
         inline num: Int
     ): Array[Boolean] =
       val n = vec.length
-      val idx = Array.fill(n)(false)
+      val idx = new Array[Boolean](n)
 
       var i = 0
       while i < n do
@@ -88,7 +88,7 @@ object intarrays:
         inline op: (Int, Int) => Boolean
     ): Array[Boolean] =
       val n = vec.length
-      val idx = Array.fill(n)(false)
+      val idx = new Array[Boolean](n)
 
       var i = 0
       while i < n do

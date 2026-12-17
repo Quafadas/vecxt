@@ -400,7 +400,7 @@ trait JsNativeDoubleArrays:
         inline num: Double
     ): Array[Boolean] =
       val n = vec.length
-      val idx = Array.fill(n)(false)
+      val idx = new Array[Boolean](n)
 
       var i = 0
       while i < n do
@@ -431,7 +431,7 @@ trait JsNativeDoubleArrays:
   //       inline num: A
   //   ): Array[Boolean] =
   //     val n = vec.length
-  //     val idx = Array.fill(n)(false)
+  //     val idx = new Array[Boolean](n)
 
   //     var i = 0
   //     while i < n do

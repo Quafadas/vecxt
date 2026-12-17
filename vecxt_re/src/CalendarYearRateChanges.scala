@@ -228,7 +228,8 @@ object CalendarYearRateChanges:
     require(toYear >= fromYear, "toYear must be >= fromYear")
     val numYears = toYear - fromYear + 1
     val years = Array.tabulate(numYears)(i => toYear - i)
-    val factors = Array.fill(numYears)(factor)
+    val factors = new Array[Double](numYears)
+    java.util.Arrays.fill(factors, factor)
     new CalendarYearRateChanges(toYear, years, factors)
   end constant
 

@@ -75,4 +75,21 @@ object Canaries:
     */
   def erasedAccess[A](xs: Array[A], i: Int): A = xs(i)
 
+  /** C6b canary. A concrete `Array[Double]`, so C6a sees nothing here — the `array_length` call is inside
+    * `ArrayOps.size$extension` in the stdlib. Exactly the shape C6a missed in `Matrix.apply`'s concrete overloads.
+    */
+  def concreteSize(xs: Array[Double]): Int = xs.size
+
+  /** C6b canary. `Array.fill` on a concrete element type still allocates a `Function0` and boxes every element through
+    * `ScalaRunTime.array_update` inside the stdlib.
+    */
+  def concreteFill(n: Int): Array[Double] = Array.fill(n)(1.0)
+
+  /** C6b positive fixture: the replacements. Must produce no C6a or C6b finding. */
+  def concreteLengthAndFill(xs: Array[Double]): Array[Double] =
+    val out = new Array[Double](xs.length)
+    java.util.Arrays.fill(out, 1.0)
+    out
+  end concreteLengthAndFill
+
 end Canaries

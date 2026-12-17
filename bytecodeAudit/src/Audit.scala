@@ -172,8 +172,11 @@ object Scope:
     * `inv_test$package$.inv_test` at 12278 bytes. It is an `@main` script that runs a matrix inversion once against
     * numbers copied out of a scipy session — being uncompilable is the correct outcome for it, and giving it a size
     * budget would only invite splitting a script for the audit's benefit.
+    *
+    * `index.scala` is the `pricing_fun.scala` case again, found by C6b: an `@main` plotting script whose only finding
+    * is an `Array.fill` that scautable's `CSV.resource` macro expands into it. Not vecxt code, and not fixable here.
     */
-  val excludedSourceFiles: Set[String] = Set("mnist.scala", "pricing_fun.scala", "inv_test.scala")
+  val excludedSourceFiles: Set[String] = Set("mnist.scala", "pricing_fun.scala", "inv_test.scala", "index.scala")
 
   /** Method-level exclusions, where a whole class or file would be too coarse.
     *
@@ -313,6 +316,7 @@ object Audit:
         Checks.c2(audited, thresholds) ++
         Checks.c3(audited, thresholds) ++
         Checks.c6a(audited) ++
+        Checks.c6b(audited) ++
         Checks.c9(ratchet, baseline, thresholds) ++
         Checks.a1(sourceAnnotations, audited)
 

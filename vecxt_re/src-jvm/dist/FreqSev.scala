@@ -40,7 +40,13 @@ case class FreqSev(frequency: Poisson | NegativeBinomial, severity: Mixed):
   /** Simulate the individual losses of a single period. */
   def draw: Array[Double] =
     val n = frequency.draw
-    Array.fill(n)(severity.draw)
+    val out = new Array[Double](n)
+    var i = 0
+    while i < n do
+      out(i) = severity.draw
+      i += 1
+    end while
+    out
   end draw
 
   /** Simulate the aggregate loss of a single period. */
@@ -96,14 +102,29 @@ case class FreqSev(frequency: Poisson | NegativeBinomial, severity: Mixed):
     val rng = scala.util.Random()
 
     // 1. number of claims per iteration
-    val claimCounts = Array.fill(numberIterations)(frequency.draw)
+    val claimCounts = new Array[Int](numberIterations)
+    var c = 0
+    while c < numberIterations do
+      claimCounts(c) = frequency.draw
+      c += 1
+    end while
     val numClaims = claimCounts.sum
 
     // 2. a severity per claim
-    val amounts = Array.fill(numClaims)(severity.draw)
+    val amounts = new Array[Double](numClaims)
+    c = 0
+    while c < numClaims do
+      amounts(c) = severity.draw
+      c += 1
+    end while
 
     // 3. a uniform day per claim
-    val days = Array.fill(numClaims)(rng.nextInt(daysInYear))
+    val days = new Array[Int](numClaims)
+    c = 0
+    while c < numClaims do
+      days(c) = rng.nextInt(daysInYear)
+      c += 1
+    end while
 
     // 4. unfold the counts into a contiguous, 1-based iteration column; sort days within each iteration
     val iterations = new Array[Int](numClaims)

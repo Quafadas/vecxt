@@ -67,7 +67,7 @@ end groupCumSum
   * Example: groups = [1, 1, 3], values = [1.0, 2.0, 4.0], nitr = 4 => [3.0, 0.0, 4.0, 0.0]
   */
 private[vecxt_re] def groupSum(groups: Array[Int], values: Array[Double], nitr: Int): Array[Double] =
-  val result = Array.fill(nitr)(0.0)
+  val result = new Array[Double](nitr)
   val l = groups.length
   var i = 0
   while i < l do
@@ -94,7 +94,7 @@ end groupSum
   * Example: groups = [1, 1, 3], nitr = 4 => [2, 0, 1, 0]
   */
 private[vecxt_re] def groupCount(groups: Array[Int], nitr: Int): Array[Int] =
-  val result = Array.fill(nitr)(0)
+  val result = new Array[Int](nitr)
   val l = groups.length
   var i = 0
   while i < l do
@@ -123,7 +123,8 @@ end groupCount
   * Example: groups = [1, 1, 3], values = [1.0, 2.0, 4.0], nitr = 4 => [2.0, -Inf, 4.0, -Inf]
   */
 private[vecxt_re] def groupMax(groups: Array[Int], values: Array[Double], nitr: Int): Array[Double] =
-  val result = Array.fill(nitr)(Double.NegativeInfinity)
+  val result = new Array[Double](nitr)
+  java.util.Arrays.fill(result, Double.NegativeInfinity)
   val l = groups.length
   var i = 0
   while i < l do

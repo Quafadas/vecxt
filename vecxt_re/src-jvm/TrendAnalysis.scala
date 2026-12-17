@@ -316,7 +316,8 @@ object TrendAnalysis:
 
       // Fit null model: log(μ) = β₀ only
       val nullBeta0 = math.log(meanY)
-      val muNull = Array.fill(n)(meanY)
+      val muNull = new Array[Double](n)
+      java.util.Arrays.fill(muNull, meanY)
 
       // Compute deviances
       // Poisson deviance: 2 * Σ[yᵢ·log(yᵢ/μᵢ) - (yᵢ - μᵢ)]

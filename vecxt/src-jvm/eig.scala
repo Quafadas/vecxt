@@ -22,8 +22,8 @@ object Eigenvalues:
     val n = m.rows
 
     // Allocate space for the decomposition
-    val Wr = Array.fill[Double](n)(0.0)
-    val Wi = Array.fill[Double](n)(0.0)
+    val Wr = new Array[Double](n)
+    val Wi = new Array[Double](n)
 
     val Vr = Matrix.zeros[Double](n, n)
     val Vl = Matrix.zeros[Double](n, n)

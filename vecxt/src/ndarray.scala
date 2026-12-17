@@ -42,9 +42,9 @@ object ndarray:
       */
     def elementClass: Class[?] = data.getClass.getComponentType
 
-    // `.size` rather than `.length` - see the comment on Matrix.hasSimpleContiguousMemoryLayout
-    // (vecxt/issues/105, check C6a) for why, and how this was confirmed.
-    private val dataLength: Int = data.size
+    // Neither `.length` (ScalaRunTime$.array_length on an abstract element type, check C6a) nor `.size` (the same
+    // call one frame down inside ArrayOps.size$extension, check C6b) - see genericArray (vecxt/issues/105).
+    private val dataLength: Int = genericArray.length(data)
 
     val numel: Int =
       var prod = 1
@@ -104,9 +104,9 @@ object ndarray:
     // with `A` abstract still boxes."
     //
     // The two checked overloads expand `strideNDArrayCheck` / `dimNDArrayCheck`, which are safe to bring along: both
-    // read `data.size`, not `data.length`, and `.size` does not route through `ScalaRunTime$.array_length` for an
-    // abstract element type. That was already a deliberate choice in NDArrayCheck.scala, and it is what makes
-    // de-inlining these two safe rather than a gamble.
+    // read the data length through `genericArray.length`, an explicit type test, so neither routes through
+    // `ScalaRunTime$.array_length` for an abstract element type. That is what makes de-inlining these two safe
+    // rather than a gamble.
     //
     // Primary constructor — full control
     def apply[A](
@@ -135,7 +135,7 @@ object ndarray:
     def fromArray[A](
         data: Array[A]
     ): NDArray[A] =
-      new NDArray(data, Array(data.size), Array(1), 0)
+      new NDArray(data, Array(genericArray.length(data)), Array(1), 0)
 
     /** Create a 0-dimensional (scalar) NDArray holding a single value. */
     def scalar[A](value: A)(using ct: scala.reflect.ClassTag[A]): NDArray[A] =
@@ -146,7 +146,7 @@ object ndarray:
     )(using oz: OneAndZero[A], ct: scala.reflect.ClassTag[A]): NDArray[A] =
       shapeCheck(shape)
       val n = shapeProduct(shape)
-      val data = Array.fill[A](n)(oz.zero)
+      val data = genericArray.filled[A](n, oz.zero)
       new NDArray(data, shape.clone(), colMajorStrides(shape), 0)
     end zeros
 
@@ -155,7 +155,7 @@ object ndarray:
     )(using oz: OneAndZero[A], ct: scala.reflect.ClassTag[A]): NDArray[A] =
       shapeCheck(shape)
       val n = shapeProduct(shape)
-      val data = Array.fill[A](n)(oz.one)
+      val data = genericArray.filled[A](n, oz.one)
       new NDArray(data, shape.clone(), colMajorStrides(shape), 0)
     end ones
 
@@ -165,7 +165,7 @@ object ndarray:
     )(using ct: scala.reflect.ClassTag[A]): NDArray[A] =
       shapeCheck(shape)
       val n = shapeProduct(shape)
-      val data = Array.fill[A](n)(value)
+      val data = genericArray.filled[A](n, value)
       new NDArray(data, shape.clone(), colMajorStrides(shape), 0)
     end fill
 

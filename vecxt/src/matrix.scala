@@ -17,11 +17,12 @@ object matrix:
     * The `kind` field is reserved for Phase 3 structured layouts (Diagonal, Triangular, etc.). In Phase 1/2 it is
     * always [[Layout.Strided]]. Do not branch on `kind` yet.
     *
-    * Invariant enforced by every checked factory: `raw.size == dataLength`. This is what makes a shared `Layout` safe —
-    * the array length is baked in, not re-read from the array. The `.size`-not-`.length` note: `dataLength` is set by
-    * the factory overloads using `raw.size`, which avoids the ScalaRunTime$.array_length path for abstract element
-    * types (vecxt/issues/105, check C6a). The predicate `hasSimpleContiguousMemoryLayout` is now computed entirely from
-    * `Layout` fields and is no longer generic.
+    * Invariant enforced by every checked factory: `raw.length == dataLength`. This is what makes a shared `Layout` safe
+    * — the array length is baked in, not re-read from the array. `dataLength` is set by the concrete factory overloads
+    * with `raw.length` (one `arraylength` instruction), and by the generic ones with `genericArray.length` — never
+    * `raw.size`, which routes even a concrete `Array[Double]` through `ArrayOps.size$extension` and
+    * `ScalaRunTime$.array_length` (vecxt/issues/105, checks C6a and C6b). The predicate
+    * `hasSimpleContiguousMemoryLayout` is computed entirely from `Layout` fields and is not generic.
     */
   final class Layout @publicInBinary() private[matrix] (
       val rows: Row,
@@ -220,9 +221,9 @@ object matrix:
       *
       * We can take advantage of this for performance.
       *
-      * Originally checked `(isDenseRowMajor || isDenseColMajor) && raw.size == numel`. `raw.size` is now baked into
-      * `layout.dataLength` at construction time (vecxt/issues/105, check C6a): every checked factory reads `raw.size`
-      * once and stores it in the `Layout`, so this predicate is no longer generic — it reads only `Int` fields.
+      * Originally checked `(isDenseRowMajor || isDenseColMajor) && raw.size == numel`. The array length is now baked
+      * into `layout.dataLength` at construction time (vecxt/issues/105, check C6a): every checked factory reads it once
+      * and stores it in the `Layout`, so this predicate is no longer generic — it reads only `Int` fields.
       */
     @Thin
     def hasSimpleContiguousMemoryLayout: Boolean = layout.hasSimpleContiguousMemoryLayout
@@ -254,7 +255,7 @@ object matrix:
       strideMatInstantiateCheck(raw, rows, cols, rowStride, colStride, offset)
       new Matrix(
         raw = raw,
-        layout = new Layout(rows, cols, rowStride, colStride, offset, raw.size, Layout.Strided)
+        layout = new Layout(rows, cols, rowStride, colStride, offset, genericArray.length(raw), Layout.Strided)
       )
     end apply
 
@@ -266,22 +267,22 @@ object matrix:
     // compiled class either way; see the comment on that field.
     def apply(raw: Array[Double], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Matrix[Double] =
       strideMatInstantiateCheck(raw, rows, cols, rowStride, colStride, offset)
-      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.size, Layout.Strided))
+      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.length, Layout.Strided))
     end apply
 
     def apply(raw: Array[Float], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Matrix[Float] =
       strideMatInstantiateCheck(raw, rows, cols, rowStride, colStride, offset)
-      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.size, Layout.Strided))
+      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.length, Layout.Strided))
     end apply
 
     def apply(raw: Array[Int], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Matrix[Int] =
       strideMatInstantiateCheck(raw, rows, cols, rowStride, colStride, offset)
-      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.size, Layout.Strided))
+      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.length, Layout.Strided))
     end apply
 
     def apply(raw: Array[Long], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Matrix[Long] =
       strideMatInstantiateCheck(raw, rows, cols, rowStride, colStride, offset)
-      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.size, Layout.Strided))
+      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.length, Layout.Strided))
     end apply
 
     def apply(
@@ -293,18 +294,19 @@ object matrix:
         offset: Int
     ): Matrix[Boolean] =
       strideMatInstantiateCheck(raw, rows, cols, rowStride, colStride, offset)
-      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.size, Layout.Strided))
+      new Matrix(raw = raw, layout = new Layout(rows, cols, rowStride, colStride, offset, raw.length, Layout.Strided))
     end apply
 
     /** Constructs a checked `Matrix` from an existing [[Layout]]. Throws `IllegalArgumentException` if
-      * `raw.size != layout.dataLength` — that mismatch would mean the array is too small (or too large) for the layout
-      * that was promised at construction time. Also delegates to [[strideMatInstantiateCheck]] to verify that every
-      * element reachable via the layout's strides and offset falls within `raw`'s bounds.
+      * `raw.length != layout.dataLength` — that mismatch would mean the array is too small (or too large) for the
+      * layout that was promised at construction time. Also delegates to [[strideMatInstantiateCheck]] to verify that
+      * every element reachable via the layout's strides and offset falls within `raw`'s bounds.
       */
     def apply[A](raw: Array[A], layout: Layout): Matrix[A] =
-      if raw.size != layout.dataLength then
+      val len = genericArray.length(raw)
+      if len != layout.dataLength then
         throw new IllegalArgumentException(
-          s"raw array length ${raw.size} does not match layout.dataLength ${layout.dataLength}"
+          s"raw array length $len does not match layout.dataLength ${layout.dataLength}"
         )
       end if
       strideMatInstantiateCheck(raw, layout.rows, layout.cols, layout.rowStride, layout.colStride, layout.offset)
@@ -316,7 +318,7 @@ object matrix:
 
       new Matrix(
         raw = raw,
-        layout = new Layout(dim._1, dim._2, 1, dim._1, 0, raw.size, Layout.Strided)
+        layout = new Layout(dim._1, dim._2, 1, dim._1, 0, genericArray.length(raw), Layout.Strided)
       )
     end apply
 
@@ -332,7 +334,7 @@ object matrix:
       dimMatInstantiateCheck(raw, (rows, cols))
       new Matrix(
         raw = raw,
-        layout = new Layout(rows, cols, 1, rows, 0, raw.size, Layout.Strided)
+        layout = new Layout(rows, cols, 1, rows, 0, genericArray.length(raw), Layout.Strided)
       )
     end apply
 
@@ -340,7 +342,7 @@ object matrix:
       Matrix(raw, dim._1, dim._2)
     end apply
 
-    /** Unchecked internal constructor — use only when the invariant `raw.size == layout.dataLength` has already been
+    /** Unchecked internal constructor — use only when the invariant `raw.length == layout.dataLength` has already been
       * proven at the call site (e.g., the array was just created with exactly that length, or it comes from an existing
       * checked `Matrix`). Mirrors `ndarray.mkNDArray`.
       */

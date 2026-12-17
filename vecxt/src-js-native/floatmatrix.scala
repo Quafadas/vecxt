@@ -255,7 +255,9 @@ object JvmFloatMatrix:
         case (r, c) if whichDim == 1 => (1, c)
         case _                       => throw InvalidDimensionException(whichDim)
 
-      val newArr = Array.fill(newShape._1 * newShape._2)(initial)
+      val newArr = new Array[Float](newShape._1 * newShape._2)
+
+      java.util.Arrays.fill(newArr, initial)
       val l = m.layout
       // Each output slot reduces along one axis. When that axis is the one `foreach2D` walks innermost, every element
       // would read-modify-write the same `newArr` slot: one dependency chain, carried through memory. Reduce each slot

@@ -11,11 +11,12 @@ import vecxt.ndarray.NDArray
   *   - Strides are non-zero (except 0 for broadcast dims of size 1)
   *   - All corner combinations of indices stay within [0, data.length)
   *
-  * All three checks in this file are plain `def`s despite being generic. They read `data.size` — deliberately, because
-  * `.size` does not route an abstract element type through `ScalaRunTime$.array_length` the way `.length` does — and
-  * everything else they touch is `shape`, `strides` or `indices`, all `Array[Int]`. So there is nothing here that
-  * `inline` was protecting, which makes them unlike `dimCheck`'s generic arms: those reach `a.length` on an `Array[A]`
-  * and stay `inline` for exactly the reason these do not need to.
+  * All three checks in this file are plain `def`s despite being generic. They read the data length through
+  * `genericArray.length`, one explicit type test (not `.length`, which is `ScalaRunTime$.array_length` on an abstract
+  * element type, nor `.size`, which calls the same thing from inside the stdlib — vecxt/issues/105, checks C6a and
+  * C6b), and everything else they touch is `shape`, `strides` or `indices`, all `Array[Int]`. So there is nothing here
+  * that `inline` was protecting, which makes them unlike `dimCheck`'s generic arms: those reach `a.length` on an
+  * `Array[A]` and stay `inline` for exactly the reason these do not need to.
   */
 object strideNDArrayCheck:
   def apply[A](
@@ -41,9 +42,10 @@ object strideNDArrayCheck:
       i += 1
     end while
 
-    if offset < 0 || (data.size > 0 && offset >= data.size) then
+    val dataLength = genericArray.length(data)
+    if offset < 0 || (dataLength > 0 && offset >= dataLength) then
       throw java.lang.IndexOutOfBoundsException(
-        s"Offset $offset is out of bounds for array of size ${data.size}"
+        s"Offset $offset is out of bounds for array of size $dataLength"
       )
     end if
 
@@ -66,10 +68,10 @@ object strideNDArrayCheck:
       )
     end if
 
-    if maxIdx >= data.size then
+    if maxIdx >= dataLength then
       throw java.lang.IndexOutOfBoundsException(
         s"NDArray with shape [${shape.mkString(",")}], strides [${strides.mkString(",")}], offset $offset " +
-          s"would access index $maxIdx, but array size is only ${data.size}"
+          s"would access index $maxIdx, but array size is only $dataLength"
       )
     end if
   end apply
@@ -88,9 +90,10 @@ object dimNDArrayCheck:
       prod *= shape(i)
       i += 1
     end while
-    if prod != data.size then
+    val dataLength = genericArray.length(data)
+    if prod != dataLength then
       throw InvalidNDArray(
-        s"Shape [${shape.mkString(",")}] implies $prod elements, but data has ${data.size} elements"
+        s"Shape [${shape.mkString(",")}] implies $prod elements, but data has $dataLength elements"
       )
     end if
   end apply

@@ -27,7 +27,9 @@ object JvmIntMatrix:
         case (r, c) if whichDim == 1 => (1, c)
         case _                       => throw InvalidDimensionException(whichDim)
 
-      val newArr = Array.fill(newShape._1 * newShape._2)(initial)
+      val newArr = new Array[Int](newShape._1 * newShape._2)
+
+      java.util.Arrays.fill(newArr, initial)
       m.layout.foreach2D { (i, j) =>
         val idx = m.layout.linearIndex(i, j)
         if whichDim == 0 then newArr(i) = op(newArr(i), m.raw(idx))

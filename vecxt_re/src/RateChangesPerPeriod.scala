@@ -123,7 +123,9 @@ object RateChangesPerPeriod:
     *   RateChangesPerPeriod with constant factors
     */
   def constant(numPeriods: Int, factor: Double): RateChangesPerPeriod =
-    RateChangesPerPeriod(Array.fill(numPeriods)(factor))
+    val factors = new Array[Double](numPeriods)
+    java.util.Arrays.fill(factors, factor)
+    RateChangesPerPeriod(factors)
   end constant
 
 end RateChangesPerPeriod

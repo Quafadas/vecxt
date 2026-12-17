@@ -63,7 +63,8 @@ object NDArrayBooleanOps:
     val outShape = removeAxis(a.shape, axis)
     val outStrides = colMajorStrides(outShape)
     val outN = shapeProduct(outShape)
-    val out = Array.fill(outN)(initial)
+    val out = new Array[Boolean](outN)
+    java.util.Arrays.fill(out, initial)
 
     val n = a.numel
     val ndim = a.ndim
