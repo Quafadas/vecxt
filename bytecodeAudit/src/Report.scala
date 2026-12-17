@@ -16,12 +16,20 @@ object Report:
 
   def write(result: AuditResult, dir: os.Path): Unit =
     os.makeDir.all(dir)
-    os.write.over(dir / "report.md", markdown(result))
-    os.write.over(dir / "report.json", json(result))
-    os.write.over(dir / "comment.md", comment(result))
-    os.write.over(dir / "method-sizes.csv", csv(result))
-    os.write.over(dir / "baseline-proposed.json", Baseline.render(Baseline.of(result)))
+    atomically(dir / "report.md", markdown(result))
+    atomically(dir / "report.json", json(result))
+    atomically(dir / "comment.md", comment(result))
+    atomically(dir / "method-sizes.csv", csv(result))
+    atomically(dir / "baseline-proposed.json", Baseline.render(Baseline.of(result)))
   end write
+
+  /** Every forked test JVM computes the audit and writes the report, so a plain truncate-then-write let one suite read
+    * another JVM's half-written `report.md` (seen in CI as "suspiciously short"). Write aside, then rename into place.
+    */
+  private def atomically(target: os.Path, content: String): Unit =
+    val tmp = os.temp(content, dir = target / os.up, prefix = target.last + ".", deleteOnExit = false)
+    os.move(tmp, target, replaceExisting = true, atomicMove = true)
+  end atomically
 
   // ---------------------------------------------------------------------------
   // Fragments, also used verbatim in assertion messages: a check that fails in
