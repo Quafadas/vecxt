@@ -1,4 +1,4 @@
-//| mill-version: 1.4.0-M3
+//| mill-version: 1.4.1
 //| mill-jvm-version: 25
 //| mill-jvm-opts: [ "--add-modules", "jdk.incubator.vector", -XX:TrimNativeHeapInterval=60000]
 //| mvnDeps:
@@ -6,6 +6,7 @@
 //| - com.goyeau:mill-scalafix_mill1_3:0.6.2
 //| - com.lihaoyi::mill-contrib-jmh:$MILL_VERSION
 //| - com.lihaoyi::mill-contrib-scoverage:$MILL_VERSION
+//| - io.github.quafadas::mill-scala-microbench::0.0.1
 
 /** --add-modules=jdk.incubator.vector -Xss100m -Xmx4G
   */

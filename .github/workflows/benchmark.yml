@@ -17,7 +17,7 @@ jobs:
           jvm: temurin@17
       # Run benchmark with `go test -bench` and stores the output to a file
       - name: Run benchmark
-        run:  ./mill benchmark.runJmh -jvmArgs --add-modules=jdk.incubator.vector -rf json
+        run:  ./mill benchmark.jvm.microbench -rf json -rff jmh-result.json
 
       - name: Set variables
         run: |
@@ -48,7 +48,7 @@ jobs:
       - name: Rename file
         run: |
           # Original filename
-          ORIGINAL_FILE="out/benchmark/runJmh.dest/jmh-result.json"
+          ORIGINAL_FILE="jmh-result.json"
 
           # Rename the file
           mv $ORIGINAL_FILE $NEW_FILENAME

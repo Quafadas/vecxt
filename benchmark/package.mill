@@ -1,42 +1,42 @@
 package build.benchmark
 
-import mill.*, scalalib.*, publish.*
-import contrib.jmh.JmhModule
+import mill.*, scalalib.*, scalajslib.*, scalanativelib.*
+import mill.api.Task.Simple
+import microbench.mill.*
 
-// mill benchmark.runJmh vecxt.benchmark.AndBooleanBenchmark -jvmArgs --add-modules=jdk.incubator.vector -rf json
+/** Benchmarks run by the Scala MicroBenchmark Harness (SMH) via mill-scala-microbench, on JVM, JS and Native.
+  *
+  *   - `benchmark/src/` - portable benchmarks, run on every platform
+  *   - `benchmark/src-jvm/` - JVM-only benchmarks (Vector API, netlib BLAS)
+  *
+  * Arguments after `microbench` go to the harness and accept JMH's options:
+  *
+  * {{{
+  * ./mill benchmark.jvm.microbench    -l
+  * ./mill benchmark.jvm.microbench    CrossPlatformDot -wi 3 -i 5 -f 1 -rf json -rff jvm.json
+  * ./mill benchmark.native.microbench CrossPlatformDot -wi 3 -i 5 -f 1 -rf json -rff native.json
+  * ./mill benchmark.js.microbench     CrossPlatformDot -wi 3 -i 5 -f 1 -rf json -rff js.json
+  * }}}
+  */
+object `package` extends Module:
+  trait Shared extends PlatformScalaModule with MicrobenchModule:
+    def scalaVersion: Simple[String] = build.V.scalaVersion
+    def enableBsp = false
+  end Shared
 
-object `package` extends JmhModule with ScalaModule:
-  def scalaVersion = build.vecxt.jvm.scalaVersion
-  def jmhCoreVersion = "1.37"
-  override def forkArgs: T[Seq[String]] = super.forkArgs() ++ build.vecIncubatorFlag
-  override def moduleDeps: Seq[JavaModule] = Seq(build.vecxt.jvm, build.vecxtensions.jvm, build.vecxt_re.jvm)
-  def enableBsp = false
+  object jvm extends Shared with MicrobenchJvmModule:
+    override def forkArgs: Simple[Seq[String]] = super.forkArgs() ++ build.vecIncubatorFlag
+    override def moduleDeps = Seq(build.vecxt.jvm, build.vecxtensions.jvm, build.vecxt_re.jvm)
+  end jvm
 
-// override def generateBenchmarkSources = T{
-//   val dest = T.ctx().dest
+  object js extends Shared with MicrobenchJsModule with build.CommonJS:
+    override def moduleDeps = Seq(build.vecxt.js)
+  end js
 
-//   val forkedArgs = forkArgs().toSeq
-
-//   val sourcesDir = dest / "jmh_sources"
-//   val resourcesDir = dest / "jmh_resources"
-
-//   os.remove.all(sourcesDir)
-//   os.makeDir.all(sourcesDir)
-//   os.remove.all(resourcesDir)
-//   os.makeDir.all(resourcesDir)
-
-//   Jvm.runSubprocess(
-//     "org.openjdk.jmh.generators.bytecode.JmhBytecodeGenerator",
-//     (runClasspath() ++ generatorDeps()).map(_.path),
-//     mainArgs = Seq(
-//       compile().classes.path.toString,
-//       sourcesDir.toString,
-//       resourcesDir.toString,
-//       "default"
-//     ),
-//     jvmArgs = forkedArgs
-//   )
-
-//   (sourcesDir, resourcesDir)
-// }
+  object native extends Shared with MicrobenchNativeModule:
+    // SMH needs Scala Native 0.5.13 or newer; the published modules stay on build.CommonNative's version.
+    def scalaNativeVersion: Simple[String] = "0.5.13"
+    override def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.ekrich::sblas::0.7.0")
+    override def moduleDeps = Seq(build.vecxt.native)
+  end native
 end `package`

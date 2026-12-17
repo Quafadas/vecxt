@@ -5,10 +5,10 @@ format:
   {{MILL}} mill.scalalib.scalafmt.ScalafmtModule/reformatAll __.sources
 
 benchmark:
-  {{MILL}} benchmark.runJmh -jvmArgs --add-modules=jdk.incubator.vector -rf json
+  {{MILL}} benchmark.jvm.microbench -rf json
 
 benchmarkOnly:
-  {{MILL}} benchmark.runJmh -jvmArgs --add-modules=jdk.incubator.vector -rf json vecxt.benchmark.DgemmBenchmark
+  {{MILL}} benchmark.jvm.microbench -rf json DgemmBenchmark
 
 prepareBsp:
   {{MILL}} __.compiledClassesAndSemanticDbFiles
