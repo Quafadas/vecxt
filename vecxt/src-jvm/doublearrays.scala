@@ -55,7 +55,8 @@ object doublearrays:
   /** Generates a vector of linearly spaced values between a and b (inclusive). The returned vector will have length
     * elements, defaulting to 100.
     */
-  inline def linspace(a: Double, b: Double, length: Int = 100): Array[Double] =
+  @Thin
+  def linspace(a: Double, b: Double, length: Int = 100): Array[Double] =
     val out = new Array[Double](length)
     fillLinspace(out, a, b)
     out
@@ -78,7 +79,8 @@ object doublearrays:
       out
     end /
 
-    inline def +(arr: Array[Double]): Array[Double] = arr.+(d)
+    @Thin
+    def +(arr: Array[Double]): Array[Double] = arr.+(d)
 
     def -(arr: Array[Double]): Array[Double] =
       val out = new Array[Double](arr.length)
@@ -97,7 +99,8 @@ object doublearrays:
       out
     end -
 
-    inline def *(arr: Array[Double]): Array[Double] = arr.*(d)
+    @Thin
+    def *(arr: Array[Double]): Array[Double] = arr.*(d)
 
   end extension
 
@@ -385,7 +388,8 @@ object doublearrays:
       end while
     end `**!`
 
-    inline def **(power: Double): Array[Double] =
+    @Thin
+    def **(power: Double): Array[Double] =
       val out = vec.clone()
       out.`**!`(power)
       out
@@ -467,7 +471,7 @@ object doublearrays:
       sxy / Math.sqrt(sxx * syy)
     end pearsonCorrelationCoefficient
 
-    inline def spearmansRankCorrelation(thatVector: Array[Double]): Double =
+    def spearmansRankCorrelation(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
       val theseRanks = vec.elementRanks
       val thoseRanks = thatVector.elementRanks
@@ -475,10 +479,11 @@ object doublearrays:
     end spearmansRankCorrelation
 
     // An alias - pearson is the most commonly requested type of correlation
-    inline def corr(thatVector: Array[Double]): Double =
+    @Thin
+    def corr(thatVector: Array[Double]): Double =
       pearsonCorrelationCoefficient(thatVector)
 
-    inline def elementRanks: Array[Double] =
+    def elementRanks: Array[Double] =
       val indexed: Array[(Double, Int)] = vec.zipWithIndex
       indexed.sortInPlace()(using Ordering.by(_._1))
 
@@ -532,7 +537,8 @@ object doublearrays:
       Matrix(out, (n, m))
     end outer
 
-    inline def variance: Double = variance(VarianceMode.Population)
+    @Thin
+    def variance: Double = variance(VarianceMode.Population)
 
     /** `@Thin` again, and the history is the point.
       *
@@ -577,14 +583,18 @@ object doublearrays:
       vec.sumSqDev(vec.mean) / VarianceMode.denominator(vec.length, mode)
     end variance
 
-    inline def std: Double = std(VarianceMode.Population)
+    @Thin
+    def std: Double = std(VarianceMode.Population)
 
-    inline def std(mode: VarianceMode): Double =
+    @Thin
+    def std(mode: VarianceMode): Double =
       Math.sqrt(vec.variance(mode))
 
-    inline def stdDev: Double = stdDev(VarianceMode.Population)
+    @Thin
+    def stdDev: Double = stdDev(VarianceMode.Population)
 
-    inline def stdDev(mode: VarianceMode): Double = std(mode)
+    @Thin
+    def stdDev(mode: VarianceMode): Double = std(mode)
 
     @Thin
     def meanAndVariance: MeanAndVariance =
@@ -730,9 +740,11 @@ object doublearrays:
       t
     end sumSqDev
 
-    inline def mean: Double = vec.sumSIMD / vec.length
+    @Thin
+    def mean: Double = vec.sumSIMD / vec.length
 
-    inline def sum: Double = sumSIMD
+    @Thin
+    def sum: Double = sumSIMD
 
     /** Four independent accumulators: with one, every add waits on the previous result and the loop runs at FP-add
       * latency rather than issue rate. Four chains measured ~4x faster than one (see
@@ -813,7 +825,8 @@ object doublearrays:
       temp
     end sumSIMD
 
-    inline def product: Double = productSIMD
+    @Thin
+    def product: Double = productSIMD
 
     /** Four independent accumulators, for the same latency reason as [[sumSIMD]]. The lanes already form independent
       * partial products, so splitting them further changes where an intermediate can overflow or underflow only in the
@@ -941,9 +954,11 @@ object doublearrays:
       result
     end reduceOp
 
-    inline def max: Double = maxSIMD
+    @Thin
+    def max: Double = maxSIMD
 
-    inline def min: Double = minSIMD
+    @Thin
+    def min: Double = minSIMD
 
     // Not `inline`: the compile-time constant is the operator, which `reduceOp` takes inline; these two need not copy
     // the whole loop into every caller.
@@ -955,20 +970,22 @@ object doublearrays:
 
     private inline def `clampOp!`(inline op: VectorOperators.Comparison, inline initial: Double): Unit =
       var i = 0
-      var vecAcc = DoubleVector.broadcast(spd, initial)
+      val vecAcc = DoubleVector.broadcast(spd, initial)
+      val n = vec.length
+      val bound = spd.loopBound(n)
 
-      while i < spd.loopBound(vec.length) do
+      while i < bound do
         val values = DoubleVector.fromArray(spd, vec, i)
         val mask = values.compare(op, initial)
         values.blend(vecAcc, mask).intoArray(vec, i)
         i += spdl
       end while
 
-      while i < vec.length do
+      while i < n do
         vec(i) = inline op match
           case VectorOperators.LT => Math.max(initial, vec(i))
           case VectorOperators.GT => Math.min(initial, vec(i))
-          case _                  => scala.compiletime.error("reduceOp supports MAX and MIN only")
+          case _                  => scala.compiletime.error("clampOp! supports LT and GT only")
         i += 1
       end while
 
@@ -981,19 +998,26 @@ object doublearrays:
       * @return
       *   A new array with values clamped to the specified maximum.
       */
-    inline def clampMax(ceil: Double): Array[Double] =
+    @Thin
+    def clampMax(ceil: Double): Array[Double] =
       val out = vec.clone
-      out.`clampOp!`(VectorOperators.GT, ceil)
+      out.`maxClamp!`(ceil)
       out
     end clampMax
 
-    inline def maxClamp(ceil: Double): Array[Double] =
+    @Thin
+    def maxClamp(ceil: Double): Array[Double] =
       val out = vec.clone
-      out.`clampOp!`(VectorOperators.GT, ceil)
+      out.`maxClamp!`(ceil)
       out
     end maxClamp
 
-    inline def `maxClamp!`(ceil: Double): Unit =
+    /** The one place `clampOp!` expands for `GT`. The operator is written literally here, so the `inline op match`
+      * still reduces and the Vector API still sees a constant; `clampMax` and `maxClamp` call this rather than each
+      * carrying their own copy of the loop.
+      */
+    @HotPath
+    def `maxClamp!`(ceil: Double): Unit =
       vec.`clampOp!`(VectorOperators.GT, ceil)
 
     /** Clamps the values in the array to a minimum value.
@@ -1003,19 +1027,23 @@ object doublearrays:
       * @return
       *   A new array with values clamped to the specified minimum.
       */
-    inline def clampMin(floor: Double): Array[Double] =
+    @Thin
+    def clampMin(floor: Double): Array[Double] =
       val out = vec.clone
-      out.`clampOp!`(VectorOperators.LT, floor)
+      out.`minClamp!`(floor)
       out
     end clampMin
 
-    inline def minClamp(floor: Double): Array[Double] =
+    @Thin
+    def minClamp(floor: Double): Array[Double] =
       val out = vec.clone
-      out.`clampOp!`(VectorOperators.LT, floor)
+      out.`minClamp!`(floor)
       out
     end minClamp
 
-    inline def `minClamp!`(floor: Double): Unit =
+    /** The one place `clampOp!` expands for `LT`; see [[maxClamp!]]. */
+    @HotPath
+    def `minClamp!`(floor: Double): Unit =
       vec.`clampOp!`(VectorOperators.LT, floor)
 
     /** Clamps the values in the array to a specified range.
@@ -1059,7 +1087,8 @@ object doublearrays:
       * @return
       *   A new array with values clamped to the specified range.
       */
-    inline def clamp(floor: Double, ceil: Double): Array[Double] =
+    @Thin
+    def clamp(floor: Double, ceil: Double): Array[Double] =
       val out = vec.clone
       out.`clamp!`(floor, ceil)
       out
@@ -1146,7 +1175,8 @@ object doublearrays:
       * materialising the segment into its own array. Unlocks SIMD (via BLAS) for a strided view whose unit-stride axis
       * exposes contiguous column/row segments — see `Layout.contiguousSegments`.
       */
-    inline def norm(from: Int, len: Int): Double = blas.dnrm2(len, vec, from, 1)
+    @Thin
+    def norm(from: Int, len: Int): Double = blas.dnrm2(len, vec, from, 1)
 
     @Thin
     def -(vec2: Array[Double]): Array[Double] =
@@ -1166,7 +1196,8 @@ object doublearrays:
       blas.daxpy(vec.length, -1.0, vec2, 1, vec, 1)
     end -=
 
-    inline def add(d: Array[Double]) = vec + d
+    @Thin
+    def add(d: Array[Double]): Array[Double] = vec + d
 
     def +(d: Double): Array[Double] =
       val out = new Array[Double](vec.length)
@@ -1297,7 +1328,8 @@ object doublearrays:
       end while
     end `fma!`
 
-    inline def fma(multiply: Double, add: Double): Array[Double] =
+    @Thin
+    def fma(multiply: Double, add: Double): Array[Double] =
       val out = vec.clone()
       out `fma!` (multiply, add)
       out
@@ -1323,36 +1355,40 @@ object doublearrays:
       end while
     end -=
 
-    inline def +(vec2: Array[Double]): Array[Double] =
+    @Thin
+    def +(vec2: Array[Double]): Array[Double] =
       dimCheck(vec, vec2)
       val out = vec.clone
       out += vec2
       out
     end +
 
-    inline def +=(vec2: Array[Double]): Unit =
+    /** A BLAS forwarder, like the array-argument `-=`; see [[dot]] for why `@Thin` and not `@AllocFree`. */
+    @Thin
+    def +=(vec2: Array[Double]): Unit =
       dimCheck(vec, vec2)
       blas.daxpy(vec.length, 1.0, vec2, 1, vec, 1)
     end +=
 
-    inline def +:+(d: Double): Array[Double] =
+    @Thin
+    def +:+(d: Double): Array[Double] =
       val out = vec.clone
       out +:+= d
       out
     end +:+
 
-    inline def +:+=(d: Double): Unit =
-      var i: Int = 0
-      while i < vec.length do
-        vec(i) += d
-        i += 1
-      end while
-    end +:+=
+    /** An alias of the scalar `+=`. This used to be its own scalar loop; IEEE addition is the same operation in a SIMD
+      * lane as in a scalar register, so forwarding changes no result and gains the vectorised kernel.
+      */
+    @Thin
+    def +:+=(d: Double): Unit = vec += d
 
-    inline def multInPlace(d: Double) = vec *= d
+    @Thin
+    def multInPlace(d: Double): Unit = vec *= d
 
     /** Segment overload of [[multInPlace]]: scales `len` elements starting at `from` in place. */
-    inline def multInPlace(d: Double, from: Int, len: Int): Unit = vec.*=(d, from, len)
+    @Thin
+    def multInPlace(d: Double, from: Int, len: Int): Unit = vec.*=(d, from, len)
 
     def *(d: Array[Double]): Array[Double] =
       dimCheck(vec, d)
@@ -1374,9 +1410,11 @@ object doublearrays:
       out
     end *
 
-    inline def *:*(d: Array[Double]): Array[Double] = vec.*(d)
+    @Thin
+    def *:*(d: Array[Double]): Array[Double] = vec.*(d)
 
-    inline def *:*=(d: Array[Double]): Unit = vec.*=(d)
+    @Thin
+    def *:*=(d: Array[Double]): Unit = vec.*=(d)
 
     @HotPath
     @AllocFree
@@ -1418,7 +1456,8 @@ object doublearrays:
       out
     end /
 
-    inline def /=(d: Double): Array[Double] =
+    @HotPath
+    def /=(d: Double): Array[Double] =
       val broadcast = DoubleVector.broadcast(spd, d)
       var i = 0
       val bound = spd.loopBound(vec.length)
@@ -1438,7 +1477,8 @@ object doublearrays:
     end /=
 
     /** Segment overload of [[/=]]: divides `len` elements starting at `from` in place by `d`. */
-    inline def /=(d: Double, from: Int, len: Int): Unit =
+    @HotPath
+    def /=(d: Double, from: Int, len: Int): Unit =
       val broadcast = DoubleVector.broadcast(spd, d)
       var i = from
       val end = from + len
@@ -1457,7 +1497,8 @@ object doublearrays:
       end while
     end /=
 
-    inline def /(d: Double): Array[Double] =
+    @Thin
+    def /(d: Double): Array[Double] =
       val out = vec.clone
       out /= d
       out
@@ -1491,7 +1532,8 @@ object doublearrays:
       end while
     end /
 
-    inline def *=(d: Double): Unit =
+    @Thin
+    def *=(d: Double): Unit =
       blas.dscal(vec.length, d, vec, 1)
     end *=
 
@@ -1499,32 +1541,40 @@ object doublearrays:
       * (via BLAS `dscal`) for a strided matrix view whose unit-stride axis exposes contiguous segments — each segment
       * is `(offset + axisIdx * strideOfOtherAxis, contiguousLen)`.
       */
-    inline def *=(d: Double, from: Int, len: Int): Unit =
+    @Thin
+    def *=(d: Double, from: Int, len: Int): Unit =
       blas.dscal(len, d, vec, from, 1)
     end *=
 
-    inline def *(d: Double): Array[Double] =
+    @Thin
+    def *(d: Double): Array[Double] =
       val out = vec.clone
       out *= d
       out
     end *
 
-    inline def =:=(num: Double): Array[Boolean] =
+    @HotPath
+    def =:=(num: Double): Array[Boolean] =
       logicalIdx(VectorOperators.EQ, num)
 
-    inline def !:=(num: Double): Array[Boolean] =
+    @HotPath
+    def !:=(num: Double): Array[Boolean] =
       logicalIdx(VectorOperators.NE, num)
 
-    inline def <(num: Double): Array[Boolean] =
+    @HotPath
+    def <(num: Double): Array[Boolean] =
       logicalIdx(VectorOperators.LT, num)
 
-    inline def <=(num: Double): Array[Boolean] =
+    @HotPath
+    def <=(num: Double): Array[Boolean] =
       logicalIdx(VectorOperators.LE, num)
 
-    inline def >(num: Double): Array[Boolean] =
+    @HotPath
+    def >(num: Double): Array[Boolean] =
       logicalIdx(VectorOperators.GT, num)
 
-    inline def >=(num: Double): Array[Boolean] =
+    @HotPath
+    def >=(num: Double): Array[Boolean] =
       logicalIdx(VectorOperators.GE, num)
 
     private inline def logicalIdx(
@@ -1533,8 +1583,9 @@ object doublearrays:
     ): Array[Boolean] =
       val idx = new Array[Boolean](vec.length)
       var i = 0
+      val bound = spd.loopBound(vec.length)
 
-      while i < spd.loopBound(vec.length) do
+      while i < bound do
         DoubleVector.fromArray(spd, vec, i).compare(op, num).intoArray(idx, i)
         i += spdl
       end while

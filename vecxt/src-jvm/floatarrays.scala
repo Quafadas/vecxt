@@ -30,7 +30,8 @@ object floatarrays:
   private final val spil: Int = spi.length()
 
   extension (vec: Array[Array[Double]])
-    inline def horizontalSum: Array[Double] =
+    @HotPath
+    def horizontalSum: Array[Double] =
       val out = new Array[Double](vec.head.length)
       var i = 0
       while i < vec.head.length do
@@ -66,7 +67,8 @@ object floatarrays:
       out
     end /
 
-    inline def +(arr: Array[Float]): Array[Float] = arr.+(f)
+    @Thin
+    def +(arr: Array[Float]): Array[Float] = arr.+(f)
 
     def -(arr: Array[Float]): Array[Float] =
       val out = new Array[Float](arr.length)
@@ -85,7 +87,8 @@ object floatarrays:
       out
     end -
 
-    inline def *(arr: Array[Float]): Array[Float] = arr.*(f)
+    @Thin
+    def *(arr: Array[Float]): Array[Float] = arr.*(f)
 
   end extension
 
@@ -329,7 +332,8 @@ object floatarrays:
       end while
     end `**!`
 
-    inline def **(power: Float): Array[Float] =
+    @Thin
+    def **(power: Float): Array[Float] =
       val out = vec.clone()
       out.`**!`(power)
       out
@@ -354,54 +358,67 @@ object floatarrays:
       end while
     end `fma!`
 
-    inline def fma(multiply: Float, add: Float): Array[Float] =
+    @Thin
+    def fma(multiply: Float, add: Float): Array[Float] =
       val out = vec.clone()
       out `fma!` (multiply, add)
       out
     end fma
 
-    inline def clampMin(floor: Float): Array[Float] =
+    @Thin
+    def clampMin(floor: Float): Array[Float] =
       val out = vec.clone
-      out.`clampFloatOp!`(VectorOperators.LT, floor)
+      out.`minClamp!`(floor)
       out
     end clampMin
 
-    inline def minClamp(floor: Float): Array[Float] =
+    @Thin
+    def minClamp(floor: Float): Array[Float] =
       val out = vec.clone
-      out.`clampFloatOp!`(VectorOperators.LT, floor)
+      out.`minClamp!`(floor)
       out
     end minClamp
 
-    inline def `minClamp!`(floor: Float): Unit =
+    /** The one place `clampFloatOp!` expands for `LT`; see the `doublearrays` twin of [[maxClamp!]]. */
+    @HotPath
+    def `minClamp!`(floor: Float): Unit =
       vec.`clampFloatOp!`(VectorOperators.LT, floor)
 
-    inline def clampMax(ceil: Float): Array[Float] =
+    @Thin
+    def clampMax(ceil: Float): Array[Float] =
       val out = vec.clone
-      out.`clampFloatOp!`(VectorOperators.GT, ceil)
+      out.`maxClamp!`(ceil)
       out
     end clampMax
 
-    inline def maxClamp(ceil: Float): Array[Float] =
+    @Thin
+    def maxClamp(ceil: Float): Array[Float] =
       val out = vec.clone
-      out.`clampFloatOp!`(VectorOperators.GT, ceil)
+      out.`maxClamp!`(ceil)
       out
     end maxClamp
 
-    inline def `maxClamp!`(ceil: Float): Unit =
+    /** The one place `clampFloatOp!` expands for `GT`. The operator is written literally, so the `inline op match`
+      * still reduces and the Vector API still sees a constant.
+      */
+    @HotPath
+    def `maxClamp!`(ceil: Float): Unit =
       vec.`clampFloatOp!`(VectorOperators.GT, ceil)
 
     private inline def `clampFloatOp!`(inline op: VectorOperators.Comparison, inline initial: Float): Unit =
       var i = 0
-      var vecAcc = FloatVector.broadcast(spf, initial)
+      val vecAcc = FloatVector.broadcast(spf, initial)
+      val n = vec.length
+      val bound = spf.loopBound(n)
 
-      while i < spf.loopBound(vec.length) do
+      while i < bound do
         val values = FloatVector.fromArray(spf, vec, i)
         val mask = values.compare(op, initial)
         values.blend(vecAcc, mask).intoArray(vec, i)
         i += spfl
       end while
 
-      while i < vec.length do
+      while i < n do
         vec(i) = inline op match
           case VectorOperators.LT => Math.max(initial, vec(i))
           case VectorOperators.GT => Math.min(initial, vec(i))
@@ -436,13 +453,15 @@ object floatarrays:
 
     end `clamp!`
 
-    inline def clamp(floor: Float, ceil: Float): Array[Float] =
+    @Thin
+    def clamp(floor: Float, ceil: Float): Array[Float] =
       val out = vec.clone
       out.`clamp!`(floor, ceil)
       out
     end clamp
 
-    inline def argmax: Int =
+    @HotPath
+    def argmax: Int =
       val n = vec.length
       if n == 0 then -1
       else
@@ -460,7 +479,8 @@ object floatarrays:
       end if
     end argmax
 
-    inline def argmin: Int =
+    @HotPath
+    def argmin: Int =
       val n = vec.length
       if n == 0 then -1
       else
@@ -514,9 +534,11 @@ object floatarrays:
       result
     end reduceFloatOp
 
-    inline def max: Float = maxSIMD
+    @Thin
+    def max: Float = maxSIMD
 
-    inline def min: Float = minSIMD
+    @Thin
+    def min: Float = minSIMD
 
     // Not `inline`: see the `doublearrays` twin.
     def maxSIMD: Float =
@@ -564,7 +586,8 @@ object floatarrays:
       temp
     end sumSIMD
 
-    inline def sum: Float = sumSIMD
+    @Thin
+    def sum: Float = sumSIMD
 
     /** Four independent accumulators; see the `doublearrays` twin, including the note on overflow. */
     @HotPath
@@ -603,7 +626,8 @@ object floatarrays:
       temp
     end productSIMD
 
-    inline def product: Float = productSIMD
+    @Thin
+    def product: Float = productSIMD
 
     def productExceptSelf: Array[Float] =
       val n = vec.length
@@ -640,12 +664,15 @@ object floatarrays:
       leftProducts
     end productExceptSelf
 
-    inline def mean: Float = vec.sumSIMD / vec.length
+    @Thin
+    def mean: Float = vec.sumSIMD / vec.length
 
-    inline def meanAndVariance: MeanAndVarianceF =
+    @Thin
+    def meanAndVariance: MeanAndVarianceF =
       meanAndVariance(VarianceMode.Population)
 
-    inline def meanAndVariance(mode: VarianceMode): MeanAndVarianceF =
+    @Thin
+    def meanAndVariance(mode: VarianceMode): MeanAndVarianceF =
       meanAndVarianceTwoPass(mode)
     end meanAndVariance
 
@@ -689,20 +716,26 @@ object floatarrays:
       MeanAndVarianceF(μ.toFloat, (sumSqDiff / VarianceMode.denominator(n, mode)).toFloat)
     end meanAndVarianceTwoPass
 
-    inline def variance: Float = variance(VarianceMode.Population)
+    @Thin
+    def variance: Float = variance(VarianceMode.Population)
 
-    inline def variance(mode: VarianceMode): Float =
+    @Thin
+    def variance(mode: VarianceMode): Float =
       meanAndVariance(mode).variance
     end variance
 
-    inline def std: Float = std(VarianceMode.Population)
+    @Thin
+    def std: Float = std(VarianceMode.Population)
 
-    inline def std(mode: VarianceMode): Float =
+    @Thin
+    def std(mode: VarianceMode): Float =
       Math.sqrt(vec.variance(mode).toDouble).toFloat
 
-    inline def stdDev: Float = stdDev(VarianceMode.Population)
+    @Thin
+    def stdDev: Float = stdDev(VarianceMode.Population)
 
-    inline def stdDev(mode: VarianceMode): Float = std(mode)
+    @Thin
+    def stdDev(mode: VarianceMode): Float = std(mode)
 
     /** `@Thin` rather than `@HotPath`, and not `@AllocFree`. See the doublearrays twin for the reasoning: the
       * per-element loop is inside netlib's `sdot`, not here, and whether that third-party code allocates has never been
@@ -799,7 +832,8 @@ object floatarrays:
       blas.saxpy(vec.length, -1.0f, vec2, 1, vec, 1)
     end -=
 
-    inline def +(vec2: Array[Float]): Array[Float] =
+    @Thin
+    def +(vec2: Array[Float]): Array[Float] =
       dimCheck(vec, vec2)
       val out = vec.clone
       out += vec2
@@ -813,19 +847,16 @@ object floatarrays:
       blas.saxpy(vec.length, 1.0f, vec2, 1, vec, 1)
     end +=
 
-    inline def +:+(d: Float): Array[Float] =
+    @Thin
+    def +:+(d: Float): Array[Float] =
       val out = vec.clone
       out +:+= d
       out
     end +:+
 
-    inline def +:+=(d: Float): Unit =
-      var i: Int = 0
-      while i < vec.length do
-        vec(i) += d
-        i += 1
-      end while
-    end +:+=
+    /** An alias of the scalar `+=`; see the `doublearrays` twin. */
+    @Thin
+    def +:+=(d: Float): Unit = vec += d
 
     def +(d: Float): Array[Float] =
       val out = new Array[Float](vec.length)
@@ -907,7 +938,8 @@ object floatarrays:
       end while
     end -=
 
-    inline def *:*(d: Array[Float]) = vec * d
+    @Thin
+    def *:*(d: Array[Float]): Array[Float] = vec * d
 
     def *(d: Array[Float]): Array[Float] =
       dimCheck(vec, d)
@@ -969,7 +1001,8 @@ object floatarrays:
       end while
     end *=
 
-    inline def /:/(d: Array[Float]) = vec / d
+    @Thin
+    def /:/(d: Array[Float]): Array[Float] = vec / d
 
     def /(d: Array[Float]): Array[Float] =
       dimCheck(vec, d)
@@ -991,11 +1024,13 @@ object floatarrays:
       out
     end /
 
-    inline def /=(d: Float): Unit =
+    @Thin
+    def /=(d: Float): Unit =
       blas.sscal(vec.length, 1.0f / d, vec, 1)
     end /=
 
-    inline def /(d: Float): Array[Float] =
+    @Thin
+    def /(d: Float): Array[Float] =
       val out = vec.clone
       out /= d
       out
@@ -1020,28 +1055,35 @@ object floatarrays:
       end while
     end *=
 
-    inline def *(d: Float): Array[Float] =
+    @Thin
+    def *(d: Float): Array[Float] =
       val out = vec.clone
       out *= d
       out
     end *
 
-    inline def =:=(num: Float): Array[Boolean] =
+    @HotPath
+    def =:=(num: Float): Array[Boolean] =
       logicalFloatIdx(VectorOperators.EQ, num)
 
-    inline def !:=(num: Float): Array[Boolean] =
+    @HotPath
+    def !:=(num: Float): Array[Boolean] =
       logicalFloatIdx(VectorOperators.NE, num)
 
-    inline def <(num: Float): Array[Boolean] =
+    @HotPath
+    def <(num: Float): Array[Boolean] =
       logicalFloatIdx(VectorOperators.LT, num)
 
-    inline def <=(num: Float): Array[Boolean] =
+    @HotPath
+    def <=(num: Float): Array[Boolean] =
       logicalFloatIdx(VectorOperators.LE, num)
 
-    inline def >(num: Float): Array[Boolean] =
+    @HotPath
+    def >(num: Float): Array[Boolean] =
       logicalFloatIdx(VectorOperators.GT, num)
 
-    inline def >=(num: Float): Array[Boolean] =
+    @HotPath
+    def >=(num: Float): Array[Boolean] =
       logicalFloatIdx(VectorOperators.GE, num)
 
     private inline def logicalFloatIdx(
@@ -1050,8 +1092,9 @@ object floatarrays:
     ): Array[Boolean] =
       val idx = new Array[Boolean](vec.length)
       var i = 0
+      val bound = spf.loopBound(vec.length)
 
-      while i < spf.loopBound(vec.length) do
+      while i < bound do
         FloatVector.fromArray(spf, vec, i).compare(op, num).intoArray(idx, i)
         i += spfl
       end while
@@ -1199,17 +1242,18 @@ object floatarrays:
       ((xy0 + xy1) / Math.sqrt((xx0 + xx1) * (yy0 + yy1))).toFloat
     end pearsonCorrelationCoefficient
 
-    inline def spearmansRankCorrelation(thatVector: Array[Float]): Float =
+    def spearmansRankCorrelation(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
       val theseRanks = vec.elementRanks
       val thoseRanks = thatVector.elementRanks
       theseRanks.pearsonCorrelationCoefficient(thoseRanks)
     end spearmansRankCorrelation
 
-    inline def corr(thatVector: Array[Float]): Float =
+    @Thin
+    def corr(thatVector: Array[Float]): Float =
       pearsonCorrelationCoefficient(thatVector)
 
-    inline def elementRanks: Array[Float] =
+    def elementRanks: Array[Float] =
       val indexed: Array[(Float, Int)] = vec.zipWithIndex
       indexed.sortInPlace()(using Ordering.by(_._1))
 
