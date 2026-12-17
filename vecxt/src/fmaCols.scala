@@ -11,7 +11,7 @@ import vecxt.matrix.*
 private[vecxt] object FmaCols:
 
   /** Throws unless both vectors have one entry per column of `m`. Message built only on the failing path. */
-  inline def check(m: Matrix[Double], multiply: Array[Double], add: Array[Double]): Unit =
+  def check(m: Matrix[Double], multiply: Array[Double], add: Array[Double]): Unit =
     if multiply.length != m.cols then
       throw new IllegalArgumentException(s"multiply length ${multiply.length} != expected ${m.cols}")
     end if

@@ -733,6 +733,9 @@ object floatarrays:
       pearsonCorrelationCoefficient(thatVector)
 
     def elementRanks: Array[Float] =
+      // The body below reads `indexed(0)` and `indexed.last`; the ranks of no elements are no ranks.
+      if vec.length == 0 then return new Array[Float](0)
+      end if
       val indexed: Array[(Float, Int)] = vec.zipWithIndex
       indexed.sortInPlace()(using Ordering.by(_._1))
 
@@ -801,6 +804,9 @@ object floatarrays:
 
   extension (vec: Array[Array[Double]])
     def horizontalSum: Array[Double] =
+      // No rows means no row to take a width from (`vec.head` would throw); the sum of nothing is empty.
+      if vec.length == 0 then return new Array[Double](0)
+      end if
       val out = new Array[Double](vec.head.length)
       var i = 0
       while i < vec.head.length do

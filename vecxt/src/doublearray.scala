@@ -3,7 +3,7 @@ package vecxt
 object DoubleArraysX:
   extension (vec: Array[Double])
     // TODO bnenchmark.
-    inline def select(indicies: Array[Int]): Array[Double] =
+    def select(indicies: Array[Int]): Array[Double] =
       val len = indicies.length
       val out = Array.ofDim[Double](len)
       var i = 0
@@ -14,7 +14,7 @@ object DoubleArraysX:
       out
     end select
 
-    inline def unique: Array[Double] =
+    def unique: Array[Double] =
       if vec.length == 0 then Array.empty[Double]
       else
 
@@ -50,22 +50,12 @@ object DoubleArraysX:
 
         result
 
-    inline private def leq(a: Double, b: Double): Boolean =
-      val na = java.lang.Double.isNaN(a)
-      val nb = java.lang.Double.isNaN(b)
-      if na && nb then true
-      else if na then false // NaN is treated as larger → goes last
-      else if nb then true
-      else a <= b
-      end if
-    end leq
-
     /** Sorts the given array in ascending order, with NaN values sorted to the end.
       *
       * This follows the IEEE total ordering implemented by `java.lang.Double.compare`, ensuring deterministic placement
       * for `NaN`, infinities, and normal values.
       */
-    inline def argsort: Array[Int] =
+    def argsort: Array[Int] =
       val n = vec.length
       if n == 0 then Array.empty[Int]
       else

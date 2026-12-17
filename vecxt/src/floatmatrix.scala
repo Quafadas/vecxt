@@ -356,7 +356,7 @@ object FloatMatrix:
       m.diag.sum
     end trace
 
-    inline def sum: Float = sumSIMD
+    def sum: Float = sumSIMD
 
     def sumSIMD: Float =
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.sum(m.raw)

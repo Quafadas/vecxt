@@ -6,12 +6,12 @@ import vecxt.MatrixInstance.*
 import vecxt.matrix.*
 
 object dimMatCheck:
-  inline def apply[A](a: Matrix[A], b: Matrix[A]) =
+  def apply(a: Matrix[?], b: Matrix[?]): Unit =
     if a.cols != b.rows then throw MatrixDimensionMismatch(a.rows, a.cols, b.rows, b.cols)
 end dimMatCheck
 
 object sameDimMatCheck:
-  inline def apply[A, B](a: Matrix[A], b: Matrix[B]) =
+  def apply(a: Matrix[?], b: Matrix[?]): Unit =
     if !(a.cols == b.cols && a.rows == b.rows) then throw MatrixDimensionMismatch(a.rows, a.cols, b.rows, b.cols)
 end sameDimMatCheck
 
@@ -22,7 +22,7 @@ end sameDimMatCheck
   * direct callers of the in-place API.
   */
 object matmulOutputCheck:
-  inline def apply(m: Matrix[?], b: Matrix[?], c: Matrix[?]): Unit =
+  def apply(m: Matrix[?], b: Matrix[?], c: Matrix[?]): Unit =
     if !(c.rows == m.rows && c.cols == b.cols) then throw MatrixDimensionMismatch(m.rows, b.cols, c.rows, c.cols)
     end if
     if !c.isDenseColMajor then
@@ -65,7 +65,7 @@ end sameDenseElementWiseMemoryLayoutCheck
 
 object indexCheckMat:
 
-  inline def apply(a: Matrix[?], dim: RowCol) =
+  def apply(a: Matrix[?], dim: RowCol): Unit =
     if !(dim._1 >= 0 && dim._2 >= 0 && dim._1 < a.rows && dim._2 < a.cols) then
       throw java.lang.IndexOutOfBoundsException(
         s"Tried to update a ${a.rows} x ${a.cols} matrix at ${dim._1}, ${dim._2}, which is not valid. Please check your indexing."
@@ -110,17 +110,17 @@ object dimMatInstantiateCheck:
 end dimMatInstantiateCheck
 
 object nonEmptyMatCheck:
-  inline def apply[A](mat: Matrix[A]) =
+  def apply(mat: Matrix[?]): Unit =
     if mat.cols == 0 || mat.rows == 0 then throw MatrixEmptyException()
 end nonEmptyMatCheck
 
 object squareMatCheck:
-  inline def apply[A](mat: Matrix[A]) =
+  def apply(mat: Matrix[?]): Unit =
     if mat.rows != mat.cols then throw MatrixNotSquareException(mat.rows, mat.cols)
 end squareMatCheck
 
 object symmetricMatCheck:
-  inline def apply(mat: Matrix[Double], tol: Double = 1e-7) =
+  def apply(mat: Matrix[Double], tol: Double = 1e-7): Unit =
     squareMatCheck(mat)
     var i = 0
     while i < mat.rows do
@@ -147,7 +147,7 @@ case class MatrixNotSymmetricException(rows: Int, cols: Int, i: Int, j: Int, val
     )
 
 object dimMatDInstantiateCheck:
-  inline def apply[A](raw: Array[Double], dim: RowCol) =
+  def apply(raw: Array[Double], dim: RowCol): Unit =
     if dim._1 < 0 || dim._2 < 0 || dim._1 * dim._2 != raw.length
     then throw InvalidMatrix(dim._1, dim._2, raw.length)
 end dimMatDInstantiateCheck

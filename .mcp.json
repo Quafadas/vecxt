@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "vecxt-metals": {
+      "type": "stdio",
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec npx -y mcp-remote \"$(jq -r '.servers[\"vecxt-metals\"].url' .vscode/mcp.json)\" --transport http-only"
+      ]
+    }
+  }
+}

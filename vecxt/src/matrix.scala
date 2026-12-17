@@ -52,7 +52,7 @@ object matrix:
       * backing array: `0` if `rowStride == 1` (rows), `1` if `colStride == 1` (cols), or `-1` if neither axis is
       * contiguous. Used to order traversals so the innermost loop walks the contiguous axis, e.g. [[foreach2D]].
       */
-    inline def unitStrideAxis: Int =
+    def unitStrideAxis: Int =
       if rowStride == 1 then 0
       else if colStride == 1 then 1
       else -1
