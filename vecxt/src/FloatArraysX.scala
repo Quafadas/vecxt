@@ -2,7 +2,7 @@ package vecxt
 
 object FloatArraysX:
   extension (vec: Array[Float])
-    inline def select(indices: Array[Int]): Array[Float] =
+    def select(indices: Array[Int]): Array[Float] =
       val len = indices.length
       val out = Array.ofDim[Float](len)
       var i = 0
@@ -13,7 +13,7 @@ object FloatArraysX:
       out
     end select
 
-    inline def unique: Array[Float] =
+    def unique: Array[Float] =
       if vec.size == 0 then Array.empty[Float]
       else
 
@@ -54,7 +54,7 @@ object FloatArraysX:
       * This follows the IEEE total ordering implemented by `java.lang.Float.compare`, ensuring deterministic placement
       * for `NaN`, infinities, and normal values.
       */
-    inline def argsort: Array[Int] =
+    def argsort: Array[Int] =
       val n = vec.length
       if n == 0 then Array.empty[Int]
       else

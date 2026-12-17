@@ -3,7 +3,7 @@ package vecxt
 object DoubleArraysX:
   extension (vec: Array[Double])
     // TODO bnenchmark.
-    inline def select(indicies: Array[Int]): Array[Double] =
+    def select(indicies: Array[Int]): Array[Double] =
       val len = indicies.length
       val out = Array.ofDim[Double](len)
       var i = 0
@@ -14,7 +14,7 @@ object DoubleArraysX:
       out
     end select
 
-    inline def unique: Array[Double] =
+    def unique: Array[Double] =
       if vec.size == 0 then Array.empty[Double]
       else
 
@@ -65,7 +65,7 @@ object DoubleArraysX:
       * This follows the IEEE total ordering implemented by `java.lang.Double.compare`, ensuring deterministic placement
       * for `NaN`, infinities, and normal values.
       */
-    inline def argsort: Array[Int] =
+    def argsort: Array[Int] =
       val n = vec.length
       if n == 0 then Array.empty[Int]
       else
