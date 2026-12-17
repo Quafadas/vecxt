@@ -15,14 +15,14 @@ private object NDArrayReductionHelpers:
   import vecxt.doublearrays.*
   import vecxt.DoubleMatrix.*
 
-  inline def mean(d: Array[Double]): Double = d.mean
-  inline def variance(d: Array[Double]): Double = d.variance
-  inline def norm(d: Array[Double]): Double = d.norm
-  inline def argmax(d: Array[Double]): Int = d.argmax
-  inline def argmin(d: Array[Double]): Int = d.argmin
-  inline def dot(d1: Array[Double], d2: Array[Double]): Double =
+  def mean(d: Array[Double]): Double = d.mean
+  def variance(d: Array[Double]): Double = d.variance
+  def norm(d: Array[Double]): Double = d.norm
+  def argmax(d: Array[Double]): Int = d.argmax
+  def argmin(d: Array[Double]): Int = d.argmin
+  def dot(d1: Array[Double], d2: Array[Double]): Double =
     d1.dot(d2)
-  inline def matmul(m1: Matrix[Double], m2: Matrix[Double]): Matrix[Double] =
+  def matmul(m1: Matrix[Double], m2: Matrix[Double]): Matrix[Double] =
     m1.matmul(m2)
 
 end NDArrayReductionHelpers
@@ -32,7 +32,7 @@ object NDArrayReductions:
   // ── Private helper functions ──────────────────────────────────────────────
 
   /** Remove axis `k` from a shape array, producing a shape with one fewer dimension. */
-  private[NDArrayReductions] inline def removeAxis(shape: Array[Int], axis: Int): Array[Int] =
+  private[NDArrayReductions] def removeAxis(shape: Array[Int], axis: Int): Array[Int] =
     val result = new Array[Int](shape.length - 1)
     var i = 0
     var j = 0
@@ -170,32 +170,32 @@ object NDArrayReductions:
     // ── Full reductions ────────────────────────────────────────────────────
 
     /** Sum of all elements. */
-    inline def sum: Double =
+    def sum: Double =
       if a.isContiguous then a.data.sum
       else reduceGeneral(a, 0.0, _ + _)
 
     /** Arithmetic mean of all elements. */
-    inline def mean: Double =
+    def mean: Double =
       if a.isContiguous then NDArrayReductionHelpers.mean(a.data)
       else reduceGeneral(a, 0.0, _ + _) / a.numel
 
     /** Minimum element. */
-    inline def min: Double =
+    def min: Double =
       if a.isContiguous then a.data.minSIMD
       else reduceGeneral(a, Double.PositiveInfinity, (acc, x) => if x < acc then x else acc)
 
     /** Maximum element. */
-    inline def max: Double =
+    def max: Double =
       if a.isContiguous then a.data.maxSIMD
       else reduceGeneral(a, Double.NegativeInfinity, (acc, x) => if x > acc then x else acc)
 
     /** Product of all elements. */
-    inline def product: Double =
+    def product: Double =
       if a.isContiguous then a.data.product
       else reduceGeneral(a, 1.0, _ * _)
 
     /** Population variance. */
-    inline def variance: Double =
+    def variance: Double =
       if a.isContiguous then NDArrayReductionHelpers.variance(a.data)
       else
         val m = a.mean
@@ -219,12 +219,12 @@ object NDArrayReductions:
         acc / n
 
     /** L2 (Euclidean) norm: √(Σ xᵢ²). */
-    inline def norm: Double =
+    def norm: Double =
       if a.isContiguous then NDArrayReductionHelpers.norm(a.data)
       else Math.sqrt(reduceGeneral(a, 0.0, (acc, x) => acc + x * x))
 
     /** Index of the maximum element (flat, col-major order). */
-    inline def argmax: Int =
+    def argmax: Int =
       if a.isColMajor then NDArrayReductionHelpers.argmax(a.data)
       else
         val n = a.numel
@@ -251,7 +251,7 @@ object NDArrayReductions:
         bestIdx
 
     /** Index of the minimum element (flat, col-major order). */
-    inline def argmin: Int =
+    def argmin: Int =
       if a.isColMajor then NDArrayReductionHelpers.argmin(a.data)
       else
         val n = a.numel
@@ -280,14 +280,14 @@ object NDArrayReductions:
     // ── Axis reductions ────────────────────────────────────────────────────
 
     /** Sum along axis `axis`. Result has one fewer dimension. */
-    inline def sum(axis: Int): NDArray[Double] =
+    def sum(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, 0.0, _ + _)
     end sum
 
     /** Mean along axis `axis`. */
-    inline def mean(axis: Int): NDArray[Double] =
+    def mean(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       val result = reduceAxis(a, axis, 0.0, _ + _)
@@ -301,35 +301,35 @@ object NDArrayReductions:
     end mean
 
     /** Min along axis `axis`. */
-    inline def min(axis: Int): NDArray[Double] =
+    def min(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, Double.PositiveInfinity, (acc, x) => if x < acc then x else acc)
     end min
 
     /** Max along axis `axis`. */
-    inline def max(axis: Int): NDArray[Double] =
+    def max(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, Double.NegativeInfinity, (acc, x) => if x > acc then x else acc)
     end max
 
     /** Product along axis `axis`. */
-    inline def product(axis: Int): NDArray[Double] =
+    def product(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, 1.0, _ * _)
     end product
 
     /** Argmax along axis `axis`. Returns NDArray[Int] of indices. */
-    inline def argmax(axis: Int): NDArray[Int] =
+    def argmax(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       argReduceAxis(a, axis, Double.NegativeInfinity, _ > _)
     end argmax
 
     /** Argmin along axis `axis`. Returns NDArray[Int] of indices. */
-    inline def argmin(axis: Int): NDArray[Int] =
+    def argmin(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       argReduceAxis(a, axis, Double.PositiveInfinity, _ < _)
@@ -338,7 +338,7 @@ object NDArrayReductions:
     // ── Linear algebra ─────────────────────────────────────────────────────
 
     /** Dot product of two 1-D NDArrays. */
-    inline def dot(b: NDArray[Double]): Double =
+    def dot(b: NDArray[Double]): Double =
 
       if a.ndim != 1 then throw InvalidNDArray(s"dot requires 1-D arrays, got ndim=${a.ndim}")
       end if
@@ -361,7 +361,7 @@ object NDArrayReductions:
     end dot
 
     /** Matrix multiply two 2-D NDArrays. Result shape: [a.shape(0), b.shape(1)]. */
-    inline def matmul(b: NDArray[Double]): NDArray[Double] =
+    def matmul(b: NDArray[Double]): NDArray[Double] =
 
       if a.ndim != 2 then throw InvalidNDArray(s"matmul requires 2-D arrays, got ndim=${a.ndim}")
       end if
@@ -384,7 +384,7 @@ object NDArrayReductions:
     end matmul
 
     /** Alias for matmul. */
-    inline def @@(b: NDArray[Double]): NDArray[Double] = a.matmul(b)
+    def @@(b: NDArray[Double]): NDArray[Double] = a.matmul(b)
 
   end extension
 
