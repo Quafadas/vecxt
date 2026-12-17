@@ -12,7 +12,7 @@ import vecxt.doublearrays.norm
   */
 object cosineSimilarity:
 
-  inline def apply(v1: Array[Double], v2: Array[Double]): Double =
+  def apply(v1: Array[Double], v2: Array[Double]): Double =
     dimCheck(v1, v2)
     v1.dot(v2) / (v1.norm * v2.norm)
   end apply

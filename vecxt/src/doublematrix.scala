@@ -591,7 +591,7 @@ object DoubleMatrix:
       m.diag.sum
     end trace
 
-    inline def sum: Double = sumSIMD
+    def sum: Double = sumSIMD
 
     def sumSIMD: Double =
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.sum(m.raw)
