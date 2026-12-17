@@ -154,6 +154,34 @@ class CanarySuite extends munit.FunSuite:
     assert(fs.head.message.contains("array_length"), s"the sentinel should sort first, got: ${fs.head.line}")
   }
 
+  test("canary — C6b fires on stdlib boxing that C6a cannot see, and passes the replacements") {
+    val fs = Checks.c6b(methods)
+
+    val sizeLine = lineOf("def concreteSize(xs: Array[Double]): Int = xs.size")
+    assert(
+      fs.exists(f => f.at == s"canary.scala:$sizeLine" && f.message.contains("ArrayOps$.size$extension")),
+      s"expected a size$$extension hit at canary.scala:$sizeLine. Got:\n${fs.map(_.line).mkString("\n")}"
+    )
+
+    val fillLine = lineOf("def concreteFill(n: Int): Array[Double] = Array.fill(n)(1.0)")
+    assert(
+      fs.exists(f => f.at == s"canary.scala:$fillLine" && f.message.contains("scala.Array$.fill")),
+      s"expected an Array.fill hit at canary.scala:$fillLine. Got:\n${fs.map(_.line).mkString("\n")}"
+    )
+
+    // The reason C6b exists: on a concrete array, C6a reports neither of these.
+    val c6a = Checks.c6a(named("concreteSize") ++ named("concreteFill"))
+    assertEquals(c6a, Seq.empty[Finding], "C6a now sees through the stdlib — C6b may be redundant, re-evaluate it")
+
+    val replacement = named("concreteLengthAndFill")
+    assert(replacement.nonEmpty, "the positive fixture is missing")
+    assertEquals(
+      Checks.c6b(replacement) ++ Checks.c6a(replacement),
+      Seq.empty[Finding],
+      "`.length` with `new Array` + `java.util.Arrays.fill` should be clean"
+    )
+  }
+
   test("canary — C9 fails a regression past the ratchet and nothing inside it") {
     val base = Baseline(thresholds.jdkMajor, totalBytes = 1000L, distinctOps = 10, annotated = Map.empty)
     def ratchet(bytes: Long) = Ratchet(Ratchet.cheatsheet, bytes, 10, 1)

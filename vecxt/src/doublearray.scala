@@ -15,7 +15,7 @@ object DoubleArraysX:
     end select
 
     def unique: Array[Double] =
-      if vec.size == 0 then Array.empty[Double]
+      if vec.length == 0 then Array.empty[Double]
       else
 
         val data = vec.clone()

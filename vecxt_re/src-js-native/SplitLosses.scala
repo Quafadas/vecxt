@@ -37,7 +37,12 @@ object SplitLosses:
         val numLayers = layers.length
 
         // Per-layer splits (column major) and totals
-        val cededSplits: Array[Array[Double]] = Array.fill(numLayers)(losses.clone())
+        val cededSplits = new Array[Array[Double]](numLayers)
+        var l = 0
+        while l < numLayers do
+          cededSplits(l) = losses.clone()
+          l += 1
+        end while
         val retained = new Array[Double](numLosses)
         val ceded = new Array[Double](numLosses)
 

@@ -17,10 +17,10 @@ object MatrixHelper:
     inline def fromRows[A](
         a: Array[A]*
     )(using classTag: ClassTag[A]): Matrix[A] =
-      val rows = a.size
-      val cols = a.head.size
+      val rows = a.length
+      val cols = a.head.length
 
-      assert(a.forall(_.size == cols))
+      assert(a.forall(_.length == cols))
 
       val newArr = Array.ofDim[A](rows * cols)
       var idx = 0
@@ -41,9 +41,9 @@ object MatrixHelper:
     inline def fromColumns[A](
         a: Array[A]*
     )(using classTag: ClassTag[A]): Matrix[A] =
-      val cols = a.size
-      val rows = a.head.size
-      assert(a.forall(_.size == rows))
+      val cols = a.length
+      val rows = a.head.length
+      assert(a.forall(_.length == rows))
       val newArr = Array.ofDim[A](rows * cols)
       var idx = 0
       var i = 0
@@ -63,9 +63,9 @@ object MatrixHelper:
     inline def fromColumnsArray[A](
         a: Array[Array[A]]
     )(using classTag: ClassTag[A]): Matrix[A] =
-      val cols = a.size
-      val rows = a.head.size
-      assert(a.forall(_.size == rows))
+      val cols = a.length
+      val rows = a.head.length
+      assert(a.forall(_.length == rows))
       val newArr = Array.ofDim[A](rows * cols)
       var idx = 0
       var i = 0
@@ -93,7 +93,7 @@ object MatrixHelper:
 
     transparent inline def fill[A](singleton: A, dim: RowCol)(using ClassTag[A]): Matrix[A] =
       val (rows, cols) = dim
-      val newArr = Array.fill[A](rows * cols)(singleton)
+      val newArr = genericArray.filled[A](rows * cols, singleton)
       Matrix(newArr, dim)
     end fill
 

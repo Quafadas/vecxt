@@ -328,6 +328,53 @@ object Checks:
     "scala.Predef$" -> "genericWrapArray"
   )
 
+  /** C6b — boxing inside the standard library. C6a's symbols mean that *this* method erased an array; these are stdlib
+    * methods that erase it themselves, on a perfectly concrete `Array[Double]`, so the call site looks clean to C6a and
+    * the cost is paid one frame down. Each has a direct replacement that compiles to plain bytecode:
+    *
+    *   - `ArrayOps.size` — `arr.size` goes through `Predef.doubleArrayOps` (or `genericArrayOps`) and then
+    *     `ArrayOps.size$extension`, whose body is `ScalaRunTime.array_length`. The stdlib marks it `@inline`, which
+    *     Scala 3 ignores. `arr.length` is the one-byte `arraylength` instruction. Note that for an *abstract*
+    *     `Array[A]`, `.length` is `array_length` directly and C6a reports it, so `.size` is never the fix for a C6a
+    *     finding either: it hides the same call from C6a.
+    *   - `Array.fill(n)(x)` — generic, with `x` passed by name: one `Function0` per call, then
+    *     `ScalaRunTime.array_update` with a box per element. Use `new Array[T](n)` (already zero, `false` or `null`),
+    *     followed by `java.util.Arrays.fill` for any other constant. A genuinely per-element `x` (a random draw) wants
+    *     a `while` loop. All `fill` overloads are banned; the multi-dimensional ones delegate to the 1-D one.
+    *
+    * Not covered, and worth knowing: the other `ArrayOps` extensions (`head`, `last`, `isEmpty`, `map`, `zip`, ...) go
+    * through the same `ScalaRunTime` helpers. They are left alone because, unlike these two, they are a readability
+    * trade rather than a strictly-worse spelling of a primitive operation.
+    */
+  def c6b(methods: Seq[MethodInfo]): Seq[Finding] =
+    val hits =
+      for
+        m <- methods
+        cs <- m.callSites
+        if stdlibBoxing.contains((cs.owner, cs.name))
+      yield
+        val where = if cs.line > 0 then s"${m.sourceFile}:${cs.line}" else m.sourceFile
+        (
+          m.sourceFile,
+          cs.line,
+          Finding(
+            "C6b",
+            Severity.Fail,
+            m.module,
+            where,
+            m.display,
+            s"calls ${cs.symbol} — ${stdlibBoxing((cs.owner, cs.name))}"
+          )
+        )
+    hits.distinct.sortBy((file, line, _) => (file, line)).map(_._3)
+  end c6b
+
+  /** Banned stdlib entry points, each with its replacement. Matched by owner and name, so every overload is covered. */
+  val stdlibBoxing: Map[(String, String), String] = Map(
+    ("scala.collection.ArrayOps$", "size$extension") -> "use .length",
+    ("scala.Array$", "fill") -> "use new Array(n), then java.util.Arrays.fill if the value is not the default"
+  )
+
   /** `array_length` is the sentinel: for a statically-known `Array[Double]` the compiler emits the one-byte
     * `arraylength` instruction, so a call to this can only mean the array arrived erased. It identifies the method to
     * fix, where the `array_apply`/`array_update` hits identify the lines, which is why it is reported first.

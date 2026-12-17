@@ -97,26 +97,25 @@ object strideMatInstantiateCheck:
     end if
   end checkLengths
 
-  // Generic arm: uses `.size` rather than `.length` (vecxt/issues/105, check C6a) - Array#size doesn't route
-  // through scala/runtime/ScalaRunTime$.array_length even when the element type is abstract, unlike #length
-  // (see the comment on Matrix.hasSimpleContiguousMemoryLayout for how this was confirmed). Kept `inline`
-  // regardless, and the concrete overloads below kept too, so a caller with a concretely-typed array
-  // specializes into daload/dastore-shaped bounds math rather than boxed comparisons either way.
+  // Generic arm: the length comes from `genericArray.length`, a single explicit type test (vecxt/issues/105).
+  // Neither `.length` (ScalaRunTime.array_length, check C6a) nor `.size` (the same call one frame down inside
+  // ArrayOps.size$extension, check C6b) is right here. The concrete overloads below use `.length`, which is a
+  // single `arraylength` instruction, and overload resolution picks them whenever the caller's type is concrete.
   inline def apply[A](raw: Array[A], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
-    checkLengths(raw.size, rows, cols, rowStride, colStride, offset)
+    checkLengths(genericArray.length(raw), rows, cols, rowStride, colStride, offset)
 
   def apply(raw: Array[Double], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
-    checkLengths(raw.size, rows, cols, rowStride, colStride, offset)
+    checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
   def apply(raw: Array[Float], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
-    checkLengths(raw.size, rows, cols, rowStride, colStride, offset)
+    checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
   def apply(raw: Array[Int], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
-    checkLengths(raw.size, rows, cols, rowStride, colStride, offset)
+    checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
   def apply(raw: Array[Long], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
-    checkLengths(raw.size, rows, cols, rowStride, colStride, offset)
+    checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
   def apply(raw: Array[Boolean], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
-    checkLengths(raw.size, rows, cols, rowStride, colStride, offset)
+    checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 end strideMatInstantiateCheck

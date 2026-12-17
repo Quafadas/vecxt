@@ -127,7 +127,7 @@ object MatrixInstance:
       else
         // Allocated inside this branch rather than above the `if`: the submatrix path returns a view and never reads
         // it, so hoisting it allocated a full result-sized array on every zero-copy call only to discard it.
-        val newArr = Array.ofDim[A](newCols.size * newRows.size)
+        val newArr = Array.ofDim[A](newCols.length * newRows.length)
         var idx = 0
         var i = 0
         while i < newCols.length do
@@ -140,7 +140,7 @@ object MatrixInstance:
           end while
           i += 1
         end while
-        Matrix(newArr, (newRows.size, newCols.size))
+        Matrix(newArr, (newRows.length, newCols.length))
       end if
 
     end apply

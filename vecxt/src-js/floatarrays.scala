@@ -514,7 +514,7 @@ object floatarrays:
         inline num: Float
     ): Array[Boolean] =
       val n = vec.length
-      val idx = Array.fill(n)(false)
+      val idx = new Array[Boolean](n)
 
       var i = 0
       while i < n do

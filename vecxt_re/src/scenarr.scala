@@ -156,10 +156,31 @@ object Scenarr:
     val rng = seed.fold(scala.util.Random())(s => scala.util.Random(s))
     val n = numClaims
 
-    val iterations = Array.fill(n)(rng.nextInt(10) + 1)
-    val days = Array.fill(n)(rng.nextInt(365) + 1)
-    val amounts = Array.fill(n)(rng.nextDouble() * 1000.0 + 100.0) // 100-1100
-    val ids = Array.fill(n)(rng.nextLong())
+    // One loop per column, in this order, so a given seed draws the same values `Array.fill` did.
+    val iterations = new Array[Int](n)
+    var i = 0
+    while i < n do
+      iterations(i) = rng.nextInt(10) + 1
+      i += 1
+    end while
+    val days = new Array[Int](n)
+    i = 0
+    while i < n do
+      days(i) = rng.nextInt(365) + 1
+      i += 1
+    end while
+    val amounts = new Array[Double](n) // 100-1100
+    i = 0
+    while i < n do
+      amounts(i) = rng.nextDouble() * 1000.0 + 100.0
+      i += 1
+    end while
+    val ids = new Array[Long](n)
+    i = 0
+    while i < n do
+      ids(i) = rng.nextLong()
+      i += 1
+    end while
 
     new Scenarr(
       iterations = iterations,
@@ -239,7 +260,9 @@ object Scenarr:
     val merged = mergeAll(withEvents.indices.map { src =>
       val s = withEvents(src)
       val ss = if s.isSorted then s else s.sorted
-      Cols(ss.iterations, ss.days, ss.amounts, ss.ids, Array.fill(ss.ids.length)(src))
+      val srcCol = new Array[Int](ss.ids.length)
+      java.util.Arrays.fill(srcCol, src)
+      Cols(ss.iterations, ss.days, ss.amounts, ss.ids, srcCol)
     })
 
     // Union-find over source scenarios: two scenarios are joined when they share an event ID.
@@ -601,7 +624,12 @@ object Scenarr:
       id: Long = scala.util.Random.nextLong(),
       isSorted: Boolean = false
   ): Scenarr =
-    val ids = Array.fill(iterations.length)(scala.util.Random.nextLong())
+    val ids = new Array[Long](iterations.length)
+    var i = 0
+    while i < ids.length do
+      ids(i) = scala.util.Random.nextLong()
+      i += 1
+    end while
     new Scenarr(iterations, days, amounts, ids, numberIterations, threshold, day1, name, id, isSorted)
   end withGeneratedIds
 

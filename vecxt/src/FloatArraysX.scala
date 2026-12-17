@@ -14,7 +14,7 @@ object FloatArraysX:
     end select
 
     def unique: Array[Float] =
-      if vec.size == 0 then Array.empty[Float]
+      if vec.length == 0 then Array.empty[Float]
       else
 
         val data = vec.clone()

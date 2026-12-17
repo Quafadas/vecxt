@@ -149,7 +149,7 @@ extension (thisVector: Array[Double])
     val nte = numYears * (1.0 - alpha);
     val fte = Math.floor(nte + 0.00000000001).toInt;
     val sorted = thisVector.toVector.zipWithIndex.sortBy(_._1).map(_._2)
-    val idx = Array.fill[Boolean](numYears)(false)
+    val idx = new Array[Boolean](numYears)
     var i = 0
     while i < fte do
       idx(sorted(i)) = true;

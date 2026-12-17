@@ -197,10 +197,10 @@ object Empirical:
     * which can create signature collisions with the case class companion methods.
     */
   def equalWeights(values: Array[Double]): Empirical =
-    Empirical(
-      IArray.from(values),
-      IArray.from(Array.fill(values.length)(1.0))
-    )
+    val weights = new Array[Double](values.length)
+    java.util.Arrays.fill(weights, 1.0)
+    Empirical(IArray.from(values), IArray.unsafeFromArray(weights))
+  end equalWeights
 
   /** Construct a weighted empirical distribution from arrays. */
   def weighted(values: Array[Double], weights: Array[Double]): Empirical =
