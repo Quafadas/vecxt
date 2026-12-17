@@ -77,4 +77,24 @@ class IntArraysJvmSuite extends munit.FunSuite:
     assertEquals(result(2, 1), 11, "r(2,1)")
   }
 
+  // The widening kernels against a sequential reference, at every length through the unrolled body and the tail.
+  test("sumLong and sumSqDev match a sequential reference at every length") {
+    val rng = new scala.util.Random(173)
+    for n <- 0 to 70 do
+      val v = Array.fill(n)(rng.nextInt())
+      var s = 0L
+      v.foreach(s += _)
+      assertEquals(intarrays.sumLong(v), s, s"sumLong, n=$n")
+
+      val μ = if n == 0 then 0.0 else s.toDouble / n
+      var ss = 0.0
+      v.foreach { x =>
+        val d = x - μ
+        ss += d * d
+      }
+      // Only the summation order differs: allow n roundings of the largest term.
+      assertEqualsDouble(intarrays.sumSqDev(v)(μ), ss, math.max(ss, 1.0) * 1e-15 * (n + 1), s"sumSqDev, n=$n")
+    end for
+  }
+
 end IntArraysJvmSuite

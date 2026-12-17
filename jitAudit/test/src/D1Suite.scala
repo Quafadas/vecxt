@@ -172,8 +172,8 @@ class D1Suite extends FunSuite:
 
   // `variance(mode)` calls `sumSIMD` and `sumSqDev` directly and returns a primitive; it no longer builds a
   // `MeanAndVariance` for escape analysis to remove (see the note on the method). Both passes are unrolled into
-  // independent accumulators, and this checks that composing them in one compilation still scalarizes every vector. The `intarrays` twin is deliberately absent — its copy of
-  // `meanAndVarianceTwoPass` allocates a lane-widening scratch buffer per call.
+  // independent accumulators, and this checks that composing them in one compilation still scalarizes every vector.
+  // The `intarrays` twin is below.
   test("D1: doublearrays.variance(mode)") {
     val arr = Array.tabulate(N)(i => (i % 100).toDouble)
     assertAllocFree("doublearrays.variance(mode)") {
@@ -260,6 +260,22 @@ class D1Suite extends FunSuite:
   test("D1: intarrays.sumSIMD") {
     val arr = Array.tabulate(N)(i => i % 1000)
     assertAllocFree("intarrays.sumSIMD") { intSink = arr.sumSIMD }
+  }
+
+  // `mean` divides `sumLong`, which widens Int lanes to Long lanes with `convertShape(I2L)` from a half-width Int
+  // species. A shape-changing conversion that C2 failed to intrinsify would box a vector per iteration, so this is
+  // the check that the widening applied on this machine's species.
+  test("D1: intarrays.mean") {
+    val arr = Array.tabulate(N)(i => i % 1000)
+    assertAllocFree("intarrays.mean") { doubleSink = arr.mean }
+  }
+
+  // Both passes in one compilation: `sumLong` (I2L) and `sumSqDev` (I2D), returning a primitive.
+  test("D1: intarrays.variance(mode)") {
+    val arr = Array.tabulate(N)(i => i % 1000)
+    assertAllocFree("intarrays.variance(mode)") {
+      doubleSink = arr.variance(VarianceMode.Population)
+    }
   }
 
   // `dot` has carried @AllocFree since #107 without ever being measured, and it was not alloc-free: the body opened
