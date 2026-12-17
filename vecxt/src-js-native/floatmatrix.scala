@@ -310,12 +310,12 @@ object JvmFloatMatrix:
 
     @targetName("floatMatrixMax")
     def max(dim: DimensionExtender): Matrix[Float] =
-      reduceAlongDimension(dim, math.max, Float.MinValue)
+      reduceAlongDimension(dim, math.max, Float.NegativeInfinity)
     end max
 
     @targetName("floatMatrixMin")
     def min(dim: DimensionExtender): Matrix[Float] =
-      reduceAlongDimension(dim, math.min, Float.MaxValue)
+      reduceAlongDimension(dim, math.min, Float.PositiveInfinity)
     end min
 
     @targetName("floatMatrixSum")

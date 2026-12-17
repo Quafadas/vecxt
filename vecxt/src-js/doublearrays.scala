@@ -458,6 +458,11 @@ object doublearrays:
 
     def maxSIMD: Double = JsNativeReductions.max(vec)
 
+    // Without these, `vec.max` falls back to `ArrayOps.max`, which throws on an empty array and differs from the JVM.
+    def min: Double = minSIMD
+
+    def max: Double = maxSIMD
+
     def increments: Array[Double] =
       val out = Array.ofDim[Double](vec.length)
       out(0) = vec(0)

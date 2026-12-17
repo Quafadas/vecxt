@@ -564,11 +564,11 @@ object DoubleMatrix:
     end reduceAlongDimension
 
     def max(dim: DimensionExtender): Matrix[Double] =
-      reduceAlongDimension(dim, math.max, Double.MinValue)
+      reduceAlongDimension(dim, math.max, Double.NegativeInfinity)
     end max
 
     def min(dim: DimensionExtender): Matrix[Double] =
-      reduceAlongDimension(dim, math.min, Double.MaxValue)
+      reduceAlongDimension(dim, math.min, Double.PositiveInfinity)
     end min
 
     def sum(dim: DimensionExtender): Matrix[Double] =

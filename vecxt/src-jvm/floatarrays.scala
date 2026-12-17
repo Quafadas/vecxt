@@ -545,10 +545,10 @@ object floatarrays:
 
     // Not `inline`: see the `doublearrays` twin.
     def maxSIMD: Float =
-      reduceFloatOp(VectorOperators.MAX, Float.MinValue)
+      reduceFloatOp(VectorOperators.MAX, Float.NegativeInfinity)
 
     def minSIMD: Float =
-      reduceFloatOp(VectorOperators.MIN, Float.MaxValue)
+      reduceFloatOp(VectorOperators.MIN, Float.PositiveInfinity)
 
     /** Four independent accumulators: with one, every add waits on the previous result and the loop runs at FP-add
       * latency rather than issue rate. See the `doublearrays` twin.

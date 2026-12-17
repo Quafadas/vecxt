@@ -471,6 +471,11 @@ object doublearrays:
 
     def maxSIMD: Double = JsNativeReductions.max(vec)
 
+    // Without these, `vec.max` falls back to `ArrayOps.max`, which throws on an empty array and differs from the JVM.
+    def min: Double = minSIMD
+
+    def max: Double = maxSIMD
+
     def product: Double = JsNativeReductions.product(vec)
 
     def productSIMD: Double = product

@@ -966,10 +966,10 @@ object doublearrays:
     // Not `inline`: the compile-time constant is the operator, which `reduceOp` takes inline; these two need not copy
     // the whole loop into every caller.
     def maxSIMD: Double =
-      reduceOp(VectorOperators.MAX, Double.MinValue)
+      reduceOp(VectorOperators.MAX, Double.NegativeInfinity)
 
     def minSIMD: Double =
-      reduceOp(VectorOperators.MIN, Double.MaxValue)
+      reduceOp(VectorOperators.MIN, Double.PositiveInfinity)
 
     private inline def `clampOp!`(inline op: VectorOperators.Comparison, inline initial: Double): Unit =
       var i = 0
@@ -1702,7 +1702,7 @@ object doublearrays:
 
       // Algorithmica.org approach: block-based with infrequent updates
       val blockSize = spd.length() * 4 // Process many elements per block for optimal ILP
-      var globalMax = Double.MinValue
+      var globalMax = Double.NegativeInfinity
       var blockWithMax = 0
 
       var i = 0
@@ -1784,7 +1784,7 @@ object doublearrays:
       end if
 
       val blockSize = spd.length() * 4
-      var globalMin = Double.MaxValue
+      var globalMin = Double.PositiveInfinity
       var blockWithMin = 0
 
       var i = 0
@@ -1798,16 +1798,16 @@ object doublearrays:
         val v3 = DoubleVector.fromArray(spd, vec, i + 2 * spdl)
         val v4 = DoubleVector.fromArray(spd, vec, i + 3 * spdl)
 
-        // Find block maximum using tree reduction
-        val max12 = v1.max(v2)
-        val max34 = v3.max(v4)
-        val blockMax = max12.max(max34)
+        // Find block minimum using tree reduction
+        val min12 = v1.min(v2)
+        val min34 = v3.min(v4)
+        val blockMin = min12.min(min34)
 
-        // Check if any element in this block is greater than global max
-        val mask = blockMax.compare(VectorOperators.LT, minVec)
+        // Check if any element in this block is less than global min
+        val mask = blockMin.compare(VectorOperators.LT, minVec)
 
-        if mask.anyTrue() then // Check if any element is greater - rarely executed
-          // Update global maximum within this block
+        if mask.anyTrue() then // Check if any element is smaller - rarely executed
+          // Update global minimum within this block
           var j = i
           while j < i + blockSize do
             if vec(j) < globalMin then globalMin = vec(j)
