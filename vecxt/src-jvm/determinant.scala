@@ -231,7 +231,7 @@ object Determinant:
 
     /** Helper function to compute the minor matrix by removing a specific row and column
       */
-    inline def getMinor(mat: Matrix[Double], removeRow: Int, removeCol: Int, n: Int): Matrix[Double] =
+    private def getMinor(mat: Matrix[Double], removeRow: Int, removeCol: Int, n: Int): Matrix[Double] =
       val minorSize = n - 1
       val minorData = Array.ofDim[Double](minorSize * minorSize)
 
