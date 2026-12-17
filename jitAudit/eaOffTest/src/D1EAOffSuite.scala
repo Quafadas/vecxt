@@ -284,6 +284,18 @@ class D1EAOffSuite extends FunSuite:
     assertAllocFreeWithEAOff("intarrays.sumSIMD") { intSink = arr.sumSIMD }
   }
 
+  test("D1-EAOff: intarrays.mean") {
+    val arr = Array.tabulate(N)(i => i % 1000)
+    assertAllocFreeWithEAOff("intarrays.mean") { doubleSink = arr.mean }
+  }
+
+  test("D1-EAOff: intarrays.variance(mode)") {
+    val arr = Array.tabulate(N)(i => i % 1000)
+    assertAllocFreeWithEAOff("intarrays.variance(mode)") {
+      doubleSink = arr.variance(VarianceMode.Population)
+    }
+  }
+
   test("D1-EAOff: intarrays.dot") {
     val arr = Array.tabulate(N)(i => i % 100)
     val arr2 = Array.tabulate(N)(i => (i + 1) % 100)

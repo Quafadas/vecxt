@@ -149,6 +149,46 @@ class IntArrayExtensionSuite extends munit.FunSuite:
     assertEqualsDouble(v.std, math.sqrt(expectedVar), 1e-9)
   }
 
+  // Seven Ints near 1e9 sum past Int.MaxValue. The JVM mean used to divide the wrapped Int sum, which made the mean,
+  // and every variance centred on it, wrong by orders of magnitude.
+  test("mean does not overflow") {
+    assertEqualsDouble(Array.fill(7)(1_000_000_000).mean, 1e9, 0.0)
+    assertEqualsDouble(Array.fill(1003)(Int.MaxValue).mean, Int.MaxValue.toDouble, 0.0)
+    assertEqualsDouble(Array.fill(1003)(Int.MinValue).mean, Int.MinValue.toDouble, 0.0)
+  }
+
+  // 0..n-1 has population variance (n² - 1) / 12 and sample variance n (n + 1) / 12. At these offsets the mean, every
+  // deviation (a multiple of 0.5), its square and the sum are all exactly representable, so every platform must give
+  // the exact answer. n runs past every unroll and tail boundary up to 8 lanes × 4 accumulators.
+  test("variance is exact and shift invariant at offsets that overflow an Int sum") {
+    for
+      offset <- Seq(0, 1_000_000_000, Int.MinValue, Int.MaxValue - 40)
+      n <- 2 to 41
+    do
+      val v = Array.tabulate(n)(i => offset + i)
+      val pop = (n.toDouble * n - 1) / 12
+      val sample = n.toDouble * (n + 1) / 12
+      val μ = offset.toDouble + (n - 1) / 2.0
+      val clue = s"offset=$offset, n=$n"
+      assertEqualsDouble(v.mean, μ, 0.0, clue)
+      assertEqualsDouble(v.variance, pop, 0.0, clue)
+      assertEqualsDouble(v.variance(VarianceMode.Sample), sample, 0.0, clue)
+      val mv = v.meanAndVariance(VarianceMode.Sample)
+      assertEqualsDouble(mv.mean, μ, 0.0, clue)
+      assertEqualsDouble(mv.variance, sample, 0.0, clue)
+    end for
+  }
+
+  // Alternating extremes: mean -0.5, every deviation ±(2³¹ - 0.5). Squares near 2⁶² are not exact, so allow rounding.
+  test("variance at the full Int range") {
+    for n <- Seq(2, 8, 34, 1002) do
+      val v = Array.tabulate(n)(i => if i % 2 == 0 then Int.MaxValue else Int.MinValue)
+      val d = 2147483647.5
+      assertEqualsDouble(v.mean, -0.5, 0.0, s"n=$n")
+      assertEqualsDouble(v.variance, d * d, d * d * 1e-14, s"n=$n")
+    end for
+  }
+
   test("meanAndVariance zero spread") {
     val v = Array.fill[Int](6)(7)
     val stats = v.meanAndVariance

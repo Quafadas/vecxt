@@ -10,7 +10,9 @@ import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
 import jdk.incubator.vector.FloatVector
 import jdk.incubator.vector.IntVector
+import jdk.incubator.vector.LongVector
 import jdk.incubator.vector.VectorOperators
+import jdk.incubator.vector.VectorShape
 import jdk.incubator.vector.VectorSpecies
 
 object intarrays:
@@ -24,6 +26,16 @@ object intarrays:
   private final val spbl = spb.length()
   private final val spfl = spf.length()
   private final val spil: Int = spi.length()
+
+  private final val spl: VectorSpecies[java.lang.Long] = LongVector.SPECIES_PREFERRED
+
+  /** Int species with as many lanes as `spd` (and `spl`), so one load widens into exactly one `Double` or `Long`
+    * vector: half `spd`'s bit width, e.g. 64-bit on 128-bit NEON, 128-bit on AVX2. Floored at 64 bits, the smallest
+    * shape there is. Where `spd` itself is 64-bit (no usable SIMD) this species has more lanes than `spd`; the kernels
+    * that load it bound their loops by its own length, so that case reads no further and only uses part 0.
+    */
+  private final val spiHalf: VectorSpecies[Integer] =
+    VectorSpecies.of(Integer.TYPE, VectorShape.forBitSize(math.max(64, spd.vectorBitSize() / 2)))
 
   extension (vec: Array[Int])
 
@@ -281,25 +293,25 @@ object intarrays:
     // The statistics surface is forwarders all the way down to `meanAndVarianceTwoPass`, which was already a plain
     // `def` and does the work. `inline` on the forwarders duplicated the chain into every caller to save calls that
     // C2 makes free anyway, each one being well inside `MaxInlineSize`.
+    /** Divides an exact `Long` sum ([[sumLong]]). It used to divide the `Int` [[sumSIMD]], which wraps: seven values
+      * near 1e9 were enough to make the mean, and every variance centred on it, wrong by orders of magnitude.
+      */
     @Thin
     def mean: Double =
-      sumSIMD / vec.length.toDouble
+      sumLong.toDouble / vec.length
     end mean
 
     @Thin
     def variance: Double = variance(VarianceMode.Population)
 
-    /** `@Thin` now that [[vecxt.MeanAndVariance]] has replaced the named tuple — see the history on
-      * `doublearrays.variance(mode)`, where C3 measured the tuple-destructuring version at 37 bytes against a 35-byte
-      * `MaxInlineSize`.
-      *
-      * Not `@AllocFree`, unlike the `doublearrays` twin. The `intarrays` copy of `meanAndVarianceTwoPass` used to
-      * allocate a scratch buffer per call; it no longer does, but this path has not been measured by D1 since, so the
-      * annotation waits for that measurement.
+    /** Calls the two passes directly and returns a primitive, like the `doublearrays` twin, so `@AllocFree` does not
+      * depend on escape analysis removing a [[vecxt.MeanAndVariance]]. See the note on `doublearrays.variance(mode)`
+      * for why that matters.
       */
-    @Thin
+    @AllocFree
     def variance(mode: VarianceMode): Double =
-      meanAndVariance(mode).variance
+      sumSqDev(mean) / VarianceMode.denominator(vec.length, mode)
+    end variance
 
     @Thin
     def meanAndVariance: MeanAndVariance =
@@ -310,42 +322,120 @@ object intarrays:
       meanAndVarianceTwoPass(mode)
     end meanAndVariance
 
-    /** Two-pass variance. The squared-deviation pass is scalar with four independent `Double` accumulators.
-      *
-      * It replaced a SIMD loop that copied each group of Ints into a per-call `Array[Double]` scratch buffer to widen
-      * them into `Double` lanes. That loop was bound by the scalar copy, not the FMA, and the buffer made every call
-      * allocate. This one allocates nothing and breaks the FMA dependency chain.
+    /** Two-pass variance: [[mean]] (exact `Long` sum), then [[sumSqDev]]. `variance(mode)` calls the two passes itself
+      * rather than going through here.
       */
     def meanAndVarianceTwoPass(mode: VarianceMode): MeanAndVariance =
-      val μ = vec.mean
-      val n = vec.length
-      val bound4 = n - (n % 4)
-      var a0 = 0.0
-      var a1 = 0.0
-      var a2 = 0.0
-      var a3 = 0.0
-      var i = 0
-      while i < bound4 do
-        val d0 = vec(i).toDouble - μ
-        val d1 = vec(i + 1).toDouble - μ
-        val d2 = vec(i + 2).toDouble - μ
-        val d3 = vec(i + 3).toDouble - μ
-        a0 = Math.fma(d0, d0, a0)
-        a1 = Math.fma(d1, d1, a1)
-        a2 = Math.fma(d2, d2, a2)
-        a3 = Math.fma(d3, d3, a3)
-        i += 4
-      end while
+      val μ = mean
+      MeanAndVariance(μ, sumSqDev(μ) / VarianceMode.denominator(vec.length, mode))
+    end meanAndVarianceTwoPass
 
-      var sumSqDiff = (a0 + a1) + (a2 + a3)
+    /** Exact sum in `Long`: the first pass of [[mean]]. It cannot overflow for any array the JVM can allocate, since
+      * 2^31 elements of magnitude at most 2^31 sum to at most 2^62.
+      *
+      * Ints are widened to `Long` in registers: a half-width Int load ([[spiHalf]]), `convertShape(I2L, part 0)`, so
+      * each load fills one `Long` vector. Four independent accumulators. Integer addition is exact, so the result is
+      * bit-identical to a sequential sum whatever the order.
+      */
+    @HotPath
+    @AllocFree
+    private[vecxt] def sumLong: Long =
+      // Module fields read once into locals: each use is otherwise a getter call.
+      val sL = spl
+      val si = spiHalf
+      val l = sL.length()
+      val n = vec.length
+      // The last load in an iteration starts at i + 3l and reads si.length() lanes.
+      val bound = n - 3 * l - si.length()
+      var a0 = LongVector.zero(sL)
+      var a1 = LongVector.zero(sL)
+      var a2 = LongVector.zero(sL)
+      var a3 = LongVector.zero(sL)
+      var i = 0
+      while i <= bound do
+        a0 = a0.add(IntVector.fromArray(si, vec, i).convertShape(VectorOperators.I2L, sL, 0).asInstanceOf[LongVector])
+        a1 =
+          a1.add(IntVector.fromArray(si, vec, i + l).convertShape(VectorOperators.I2L, sL, 0).asInstanceOf[LongVector])
+        a2 = a2.add(
+          IntVector.fromArray(si, vec, i + 2 * l).convertShape(VectorOperators.I2L, sL, 0).asInstanceOf[LongVector]
+        )
+        a3 = a3.add(
+          IntVector.fromArray(si, vec, i + 3 * l).convertShape(VectorOperators.I2L, sL, 0).asInstanceOf[LongVector]
+        )
+        i += 4 * l
+      end while
+      var t = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
       while i < n do
-        val diff = vec(i).toDouble - μ
-        sumSqDiff = Math.fma(diff, diff, sumSqDiff)
+        t += vec(i)
         i += 1
       end while
+      t
+    end sumLong
 
-      MeanAndVariance(μ, sumSqDiff / VarianceMode.denominator(n, mode))
-    end meanAndVarianceTwoPass
+    /** Sum of squared deviations from `μ`, the second pass of [[meanAndVarianceTwoPass]].
+      *
+      * Ints are widened to `Double` in registers: a half-width Int load ([[spiHalf]]), then
+      * `convertShape(I2D, part 0)`. Four independent FMA accumulators, for the latency reason given on
+      * `doublearrays.sumSqDev`. It replaced a scalar kernel with four `Double` chains, and measured about 2x faster on
+      * 2-lane NEON (`experiments`, `probe.intVarianceWiden`).
+      *
+      * Two shapes were tried and rejected:
+      *   - A full-width Int load converted as parts 0 and 1 halves the loads but was no faster than scalar on NEON.
+      *     Part 1 of an expanding conversion costs a lane shuffle.
+      *   - The original SIMD kernel copied each group of Ints through a per-call `Array[Double]` scratch buffer. It was
+      *     bound by that scalar copy, and the buffer made every call allocate.
+      */
+    @HotPath
+    @AllocFree
+    private[vecxt] def sumSqDev(μ: Double): Double =
+      // Module fields read once into locals: each use is otherwise a getter call.
+      val sd = spd
+      val si = spiHalf
+      val l = spdl
+      val n = vec.length
+      // The last load in an iteration starts at i + 3l and reads si.length() lanes.
+      val bound = n - 3 * l - si.length()
+      val μv = DoubleVector.broadcast(sd, μ)
+      var a0 = DoubleVector.zero(sd)
+      var a1 = DoubleVector.zero(sd)
+      var a2 = DoubleVector.zero(sd)
+      var a3 = DoubleVector.zero(sd)
+      var i = 0
+      while i <= bound do
+        val d0 =
+          IntVector.fromArray(si, vec, i).convertShape(VectorOperators.I2D, sd, 0).asInstanceOf[DoubleVector].sub(μv)
+        val d1 =
+          IntVector
+            .fromArray(si, vec, i + l)
+            .convertShape(VectorOperators.I2D, sd, 0)
+            .asInstanceOf[DoubleVector]
+            .sub(μv)
+        val d2 =
+          IntVector
+            .fromArray(si, vec, i + 2 * l)
+            .convertShape(VectorOperators.I2D, sd, 0)
+            .asInstanceOf[DoubleVector]
+            .sub(μv)
+        val d3 =
+          IntVector
+            .fromArray(si, vec, i + 3 * l)
+            .convertShape(VectorOperators.I2D, sd, 0)
+            .asInstanceOf[DoubleVector]
+            .sub(μv)
+        a0 = d0.fma(d0, a0)
+        a1 = d1.fma(d1, a1)
+        a2 = d2.fma(d2, a2)
+        a3 = d3.fma(d3, a3)
+        i += 4 * l
+      end while
+      var t = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
+      while i < n do
+        val d = vec(i).toDouble - μ
+        t = Math.fma(d, d, t)
+        i += 1
+      end while
+      t
+    end sumSqDev
 
     @Thin
     def std: Double = std(VarianceMode.Population)
