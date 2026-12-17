@@ -530,6 +530,9 @@ object doublearrays:
       pearsonCorrelationCoefficient(thatVector)
 
     def elementRanks: Array[Double] =
+      // The body below reads `indexed(0)` and `indexed.last`; the ranks of no elements are no ranks.
+      if vec.length == 0 then return new Array[Double](0)
+      end if
       val indexed1 = vec.zipWithIndex
       val indexed = indexed1.toArray.sorted(using Ordering.by(_._1))
 

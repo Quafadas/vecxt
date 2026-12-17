@@ -32,6 +32,9 @@ object floatarrays:
   extension (vec: Array[Array[Double]])
     @HotPath
     def horizontalSum: Array[Double] =
+      // No rows means no row to take a width from (`vec.head` would throw); the sum of nothing is empty.
+      if vec.length == 0 then return new Array[Double](0)
+      end if
       val out = new Array[Double](vec.head.length)
       var i = 0
       while i < vec.head.length do
@@ -1024,9 +1027,24 @@ object floatarrays:
       out
     end /
 
-    @Thin
+    /** True division, as `/=` on `Array[Double]` and on JS. This was `sscal(1 / d)`: multiplying by a rounded
+      * reciprocal rounds twice, and differed from `x / d` by an ulp on about a third of inputs for `d = 3`.
+      */
+    @HotPath
     def /=(d: Float): Unit =
-      blas.sscal(vec.length, 1.0f / d, vec, 1)
+      val broadcast = FloatVector.broadcast(spf, d)
+      val n = vec.length
+      val bound = spf.loopBound(n)
+      var i = 0
+      while i < bound do
+        FloatVector.fromArray(spf, vec, i).div(broadcast).intoArray(vec, i)
+        i += spfl
+      end while
+
+      while i < n do
+        vec(i) = vec(i) / d
+        i += 1
+      end while
     end /=
 
     @Thin
@@ -1254,6 +1272,9 @@ object floatarrays:
       pearsonCorrelationCoefficient(thatVector)
 
     def elementRanks: Array[Float] =
+      // The body below reads `indexed(0)` and `indexed.last`; the ranks of no elements are no ranks.
+      if vec.length == 0 then return new Array[Float](0)
+      end if
       val indexed: Array[(Float, Int)] = vec.zipWithIndex
       indexed.sortInPlace()(using Ordering.by(_._1))
 

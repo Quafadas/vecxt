@@ -505,6 +505,27 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
     assertEqualsDouble(ranks(1).toDouble, ranks(3).toDouble, tolerance.toDouble)
   }
 
+  test("float elementRanks of an empty array is empty") {
+    assertEquals(Array.empty[Float].elementRanks.length, 0)
+  }
+
+  test("float / and /= are true division, not multiplication by the reciprocal") {
+    // For d = 3, `x * (1 / d)` differs from `x / d` by an ulp on about a third of these values, so a reciprocal
+    // implementation fails here. 1000 elements also covers the SIMD body as well as the scalar tail.
+    val x = Array.tabulate(1000)(i => i.toFloat + 0.1f)
+    val d = 3.0f
+    val divided = x / d
+    val inPlace = x.clone
+    inPlace /= d
+    var i = 0
+    while i < x.length do
+      val expected = x(i) / d
+      assert(divided(i) == expected, s"/ at $i: ${divided(i)} != $expected")
+      assert(inPlace(i) == expected, s"/= at $i: ${inPlace(i)} != $expected")
+      i += 1
+    end while
+  }
+
   test("float boolean indexing (mask)") {
     val v1 = Array[Float](1.0f, 2.0f, 3.0f, 4.0f, 5.0f)
     val mask = Array[Boolean](true, false, true, false, true)
