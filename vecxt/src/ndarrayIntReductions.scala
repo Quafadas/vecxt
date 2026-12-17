@@ -13,7 +13,7 @@ object NDArrayIntReductions:
   // ── Private helper functions ──────────────────────────────────────────────
 
   /** Remove axis `k` from a shape array, producing a shape with one fewer dimension. */
-  private[NDArrayIntReductions] inline def removeAxis(shape: Array[Int], axis: Int): Array[Int] =
+  private[NDArrayIntReductions] def removeAxis(shape: Array[Int], axis: Int): Array[Int] =
     val result = new Array[Int](shape.length - 1)
     var i = 0
     var j = 0
@@ -143,7 +143,7 @@ object NDArrayIntReductions:
 
     /** Sum of all elements. */
     @targetName("ndIntSum")
-    inline def sum: Int =
+    def sum: Int =
       if a.isContiguous then
         var acc = 0
         var i = 0
@@ -156,12 +156,12 @@ object NDArrayIntReductions:
 
     /** Arithmetic mean of all elements. Returns Double since integer mean is fractional. */
     @targetName("ndIntMean")
-    inline def mean: Double =
+    def mean: Double =
       a.sum.toDouble / a.numel
 
     /** Minimum element. */
     @targetName("ndIntMin")
-    inline def min: Int =
+    def min: Int =
       if a.isContiguous then
         var acc = Int.MaxValue
         var i = 0
@@ -175,7 +175,7 @@ object NDArrayIntReductions:
 
     /** Maximum element. */
     @targetName("ndIntMax")
-    inline def max: Int =
+    def max: Int =
       if a.isContiguous then
         var acc = Int.MinValue
         var i = 0
@@ -189,7 +189,7 @@ object NDArrayIntReductions:
 
     /** Product of all elements. */
     @targetName("ndIntProduct")
-    inline def product: Int =
+    def product: Int =
       if a.isContiguous then
         var acc = 1
         var i = 0
@@ -202,7 +202,7 @@ object NDArrayIntReductions:
 
     /** Index of the maximum element (flat, col-major order). */
     @targetName("ndIntArgmax")
-    inline def argmax: Int =
+    def argmax: Int =
       val n = a.numel
       val ndim = a.ndim
       if a.isColMajor then
@@ -243,7 +243,7 @@ object NDArrayIntReductions:
 
     /** Index of the minimum element (flat, col-major order). */
     @targetName("ndIntArgmin")
-    inline def argmin: Int =
+    def argmin: Int =
       val n = a.numel
       val ndim = a.ndim
       if a.isColMajor then
@@ -286,7 +286,7 @@ object NDArrayIntReductions:
 
     /** Sum along axis `axis`. Result has one fewer dimension. */
     @targetName("ndIntSumAxis")
-    inline def sum(axis: Int): NDArray[Int] =
+    def sum(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, 0, _ + _)
@@ -294,7 +294,7 @@ object NDArrayIntReductions:
 
     /** Mean along axis `axis`. Returns NDArray[Double] since integer mean is fractional. */
     @targetName("ndIntMeanAxis")
-    inline def mean(axis: Int): NDArray[Double] =
+    def mean(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       val sumResult = reduceAxis(a, axis, 0, _ + _)
@@ -311,7 +311,7 @@ object NDArrayIntReductions:
 
     /** Min along axis `axis`. */
     @targetName("ndIntMinAxis")
-    inline def min(axis: Int): NDArray[Int] =
+    def min(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, Int.MaxValue, (acc, x) => if x < acc then x else acc)
@@ -319,7 +319,7 @@ object NDArrayIntReductions:
 
     /** Max along axis `axis`. */
     @targetName("ndIntMaxAxis")
-    inline def max(axis: Int): NDArray[Int] =
+    def max(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, Int.MinValue, (acc, x) => if x > acc then x else acc)
@@ -327,7 +327,7 @@ object NDArrayIntReductions:
 
     /** Product along axis `axis`. */
     @targetName("ndIntProductAxis")
-    inline def product(axis: Int): NDArray[Int] =
+    def product(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       reduceAxis(a, axis, 1, _ * _)
@@ -335,7 +335,7 @@ object NDArrayIntReductions:
 
     /** Argmax along axis `axis`. Returns NDArray[Int] of indices. */
     @targetName("ndIntArgmaxAxis")
-    inline def argmax(axis: Int): NDArray[Int] =
+    def argmax(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       argReduceAxis(a, axis, Int.MinValue, _ > _)
@@ -343,7 +343,7 @@ object NDArrayIntReductions:
 
     /** Argmin along axis `axis`. Returns NDArray[Int] of indices. */
     @targetName("ndIntArgminAxis")
-    inline def argmin(axis: Int): NDArray[Int] =
+    def argmin(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       argReduceAxis(a, axis, Int.MaxValue, _ < _)

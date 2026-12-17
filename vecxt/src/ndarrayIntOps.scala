@@ -201,7 +201,7 @@ object NDArrayIntOps:
 
     /** Element-wise addition. Operands must have the same shape. */
     @targetName("ndIntAdd")
-    inline def +(b: NDArray[Int]): NDArray[Int] =
+    def +(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Binary op + requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -216,7 +216,7 @@ object NDArrayIntOps:
 
     /** Element-wise subtraction. Operands must have the same shape. */
     @targetName("ndIntSub")
-    inline def -(b: NDArray[Int]): NDArray[Int] =
+    def -(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Binary op - requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -231,7 +231,7 @@ object NDArrayIntOps:
 
     /** Element-wise multiplication. Operands must have the same shape. */
     @targetName("ndIntMul")
-    inline def *(b: NDArray[Int]): NDArray[Int] =
+    def *(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Binary op * requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -246,7 +246,7 @@ object NDArrayIntOps:
 
     /** Element-wise integer division. Operands must have the same shape. */
     @targetName("ndIntDiv")
-    inline def /(b: NDArray[Int]): NDArray[Int] =
+    def /(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Binary op / requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -261,7 +261,7 @@ object NDArrayIntOps:
 
     /** Element-wise modulo. Operands must have the same shape. */
     @targetName("ndIntMod")
-    inline def %(b: NDArray[Int]): NDArray[Int] =
+    def %(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Binary op % requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -277,27 +277,27 @@ object NDArrayIntOps:
     // ── Scalar binary ops ──────────────────────────────────────────────────
 
     /** Add scalar `s` to every element. */
-    inline def +(s: Int): NDArray[Int] =
+    def +(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ + s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, _ + s)
 
     /** Subtract scalar `s` from every element. */
-    inline def -(s: Int): NDArray[Int] =
+    def -(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ - s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, _ - s)
 
     /** Multiply every element by scalar `s`. */
-    inline def *(s: Int): NDArray[Int] =
+    def *(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ * s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, _ * s)
 
     /** Divide every element by scalar `s` (integer division). */
-    inline def /(s: Int): NDArray[Int] =
+    def /(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ / s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, _ / s)
 
     /** Modulo every element by scalar `s`. */
-    inline def %(s: Int): NDArray[Int] =
+    def %(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ % s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, _ % s)
 
@@ -305,13 +305,13 @@ object NDArrayIntOps:
 
     /** Element-wise negation. */
     @targetName("ndIntNeg")
-    inline def neg: NDArray[Int] =
+    def neg: NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => -x), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, x => -x)
 
     /** Element-wise absolute value. */
     @targetName("ndIntAbs")
-    inline def abs: NDArray[Int] =
+    def abs: NDArray[Int] =
       if a.isColMajor then
         mkNDArray(flatUnaryOp(a.data, x => if x < 0 then -x else x), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, x => if x < 0 then -x else x)
@@ -320,7 +320,7 @@ object NDArrayIntOps:
 
     /** In-place element-wise addition. `a` must be contiguous; operands must have the same shape. */
     @targetName("ndIntAddAssign")
-    inline def +=(b: NDArray[Int]): Unit =
+    def +=(b: NDArray[Int]): Unit =
       if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       if !sameShape(a.shape, b.shape) then
@@ -342,7 +342,7 @@ object NDArrayIntOps:
 
     /** In-place element-wise subtraction. `a` must be contiguous; operands must have the same shape. */
     @targetName("ndIntSubAssign")
-    inline def -=(b: NDArray[Int]): Unit =
+    def -=(b: NDArray[Int]): Unit =
       if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       if !sameShape(a.shape, b.shape) then
@@ -364,7 +364,7 @@ object NDArrayIntOps:
 
     /** In-place element-wise multiplication. `a` must be contiguous; operands must have the same shape. */
     @targetName("ndIntMulAssign")
-    inline def *=(b: NDArray[Int]): Unit =
+    def *=(b: NDArray[Int]): Unit =
       if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       if !sameShape(a.shape, b.shape) then
@@ -387,7 +387,7 @@ object NDArrayIntOps:
     // ── In-place scalar ops ────────────────────────────────────────────────
 
     /** Add scalar `s` to every element in place. `a` must be contiguous. */
-    inline def +=(s: Int): Unit =
+    def +=(s: Int): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -398,7 +398,7 @@ object NDArrayIntOps:
     end +=
 
     /** Subtract scalar `s` from every element in place. `a` must be contiguous. */
-    inline def -=(s: Int): Unit =
+    def -=(s: Int): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -409,7 +409,7 @@ object NDArrayIntOps:
     end -=
 
     /** Multiply every element by scalar `s` in place. `a` must be contiguous. */
-    inline def *=(s: Int): Unit =
+    def *=(s: Int): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -423,7 +423,7 @@ object NDArrayIntOps:
 
     /** Element-wise greater-than. Operands must have the same shape. */
     @targetName("ndIntGt")
-    inline def >(b: NDArray[Int]): NDArray[Boolean] =
+    def >(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Comparison > requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -438,7 +438,7 @@ object NDArrayIntOps:
 
     /** Element-wise less-than. Operands must have the same shape. */
     @targetName("ndIntLt")
-    inline def <(b: NDArray[Int]): NDArray[Boolean] =
+    def <(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Comparison < requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -453,7 +453,7 @@ object NDArrayIntOps:
 
     /** Element-wise greater-than-or-equal. Operands must have the same shape. */
     @targetName("ndIntGe")
-    inline def >=(b: NDArray[Int]): NDArray[Boolean] =
+    def >=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Comparison >= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -468,7 +468,7 @@ object NDArrayIntOps:
 
     /** Element-wise less-than-or-equal. Operands must have the same shape. */
     @targetName("ndIntLe")
-    inline def <=(b: NDArray[Int]): NDArray[Boolean] =
+    def <=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Comparison <= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -483,7 +483,7 @@ object NDArrayIntOps:
 
     /** Element-wise equality. Operands must have the same shape. */
     @targetName("ndIntEq")
-    inline def =:=(b: NDArray[Int]): NDArray[Boolean] =
+    def =:=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Comparison =:= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -498,7 +498,7 @@ object NDArrayIntOps:
 
     /** Element-wise inequality. Operands must have the same shape. */
     @targetName("ndIntNe")
-    inline def !:=(b: NDArray[Int]): NDArray[Boolean] =
+    def !:=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Comparison !:= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
@@ -514,32 +514,32 @@ object NDArrayIntOps:
     // ── Comparison ops (array vs scalar) ──────────────────────────────────
 
     /** Element-wise greater-than scalar. */
-    inline def >(s: Int): NDArray[Boolean] =
+    def >(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ > _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else compareScalarGeneral(a, s, _ > _)
 
     /** Element-wise less-than scalar. */
-    inline def <(s: Int): NDArray[Boolean] =
+    def <(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ < _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else compareScalarGeneral(a, s, _ < _)
 
     /** Element-wise greater-than-or-equal scalar. */
-    inline def >=(s: Int): NDArray[Boolean] =
+    def >=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ >= _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else compareScalarGeneral(a, s, _ >= _)
 
     /** Element-wise less-than-or-equal scalar. */
-    inline def <=(s: Int): NDArray[Boolean] =
+    def <=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ <= _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else compareScalarGeneral(a, s, _ <= _)
 
     /** Element-wise equality with scalar. */
-    inline def =:=(s: Int): NDArray[Boolean] =
+    def =:=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ == _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else compareScalarGeneral(a, s, _ == _)
 
     /** Element-wise inequality with scalar. */
-    inline def !:=(s: Int): NDArray[Boolean] =
+    def !:=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ != _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else compareScalarGeneral(a, s, _ != _)
 
@@ -551,21 +551,21 @@ object NDArrayIntOps:
 
     /** Scalar + NDArray[Int]: equivalent to `arr + s`. */
     @targetName("intPlusNDArray")
-    inline def +(a: NDArray[Int]): NDArray[Int] = a + s
+    def +(a: NDArray[Int]): NDArray[Int] = a + s
 
     /** Scalar - NDArray[Int]: `s - arr(i)` for each element. */
     @targetName("intMinusNDArray")
-    inline def -(a: NDArray[Int]): NDArray[Int] =
+    def -(a: NDArray[Int]): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => s - x), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, x => s - x)
 
     /** Scalar * NDArray[Int]: equivalent to `arr * s`. */
     @targetName("intTimesNDArray")
-    inline def *(a: NDArray[Int]): NDArray[Int] = a * s
+    def *(a: NDArray[Int]): NDArray[Int] = a * s
 
     /** Scalar / NDArray[Int]: `s / arr(i)` for each element. */
     @targetName("intDivNDArray")
-    inline def /(a: NDArray[Int]): NDArray[Int] =
+    def /(a: NDArray[Int]): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => s / x), a.shape.clone(), colMajorStrides(a.shape), 0)
       else unaryOpGeneral(a, x => s / x)
 
