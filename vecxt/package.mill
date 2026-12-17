@@ -5,7 +5,7 @@ import mill.scalajslib.api.ModuleKind
 import com.goyeau.mill.scalafix.ScalafixModule
 import mill.api.Task.Simple
 
-import mill.contrib.scoverage.ScoverageModule
+// import mill.contrib.scoverage.ScoverageModule // uncomment with `object coverage` below
 
 object `package` extends Module:
   trait VecxtModule extends PlatformScalaModule with build.VecxtPublishModule:
@@ -46,7 +46,10 @@ object `package` extends Module:
 
   /** Opt-in code coverage for `vecxt.jvm`. Kept out of `jvm` itself because `ScoverageTests` swaps the instrumented
     * classes onto the test classpath, so every ordinary `vecxt.jvm.test` compiled the library twice and tested the
-    * instrumented copy. This module reuses `jvm`'s sources, dependencies and tests and costs nothing until invoked:
+    * instrumented copy. This module reuses `jvm`'s sources, dependencies and tests and costs nothing until invoked.
+    *
+    * Commented out so it stays out of the build (and out of `resolve`/BSP) day to day. To use it, uncomment this object
+    * and the `ScoverageModule` import at the top of this file, then:
     *
     * {{{
     * ./mill vecxt.coverage.test
@@ -54,24 +57,25 @@ object `package` extends Module:
     * jwebserver -d out/vecxt/coverage/scoverage/htmlReport.dest
     * }}}
     */
-  object coverage extends ScalaModule with ScoverageModule:
-    def scalaVersion = build.V.scalaVersion
-    def scoverageVersion = build.V.scoverageVersion
-    override def enableBsp = false
-    override def sources = Task(jvm.sources())
-    override def resources = Task(jvm.resources())
-    override def mvnDeps = Task(jvm.mvnDeps())
-    override def scalacOptions = Task(jvm.scalacOptions())
-    override def forkArgs = Task(jvm.forkArgs())
+  // object coverage extends ScalaModule with ScoverageModule:
+  //   def scalaVersion = build.V.scalaVersion
+  //   def scoverageVersion = build.V.scoverageVersion
+  //   override def enableBsp = false
+  //   override def sources = Task(jvm.sources())
+  //   override def resources = Task(jvm.resources())
+  //   override def mvnDeps = Task(jvm.mvnDeps())
+  //   override def scalacOptions = Task(jvm.scalacOptions())
+  //   override def forkArgs = Task(jvm.forkArgs())
 
-    object test extends ScalaTests, TestModule.Munit, ScoverageTests:
-      override def enableBsp = false
-      override def sources = Task(jvm.test.sources())
-      override def resources = Task(jvm.test.resources())
-      override def mvnDeps = Task(jvm.test.mvnDeps())
-      override def forkArgs = Task(jvm.test.forkArgs())
-    end test
-  end coverage
+  //   object test extends ScalaTests, TestModule.Munit, ScoverageTests:
+  //     override def enableBsp = false
+  //     override def sources = Task(jvm.test.sources())
+  //     override def resources = Task(jvm.test.resources())
+  //     override def mvnDeps = Task(jvm.test.mvnDeps())
+  //     override def forkArgs = Task(jvm.test.forkArgs())
+  //   end test
+  // end coverage
+
   object js extends VecxtModule with build.CommonJS:
     override def mvnDeps = super.mvnDeps()
     def moduleKind = ModuleKind.ESModule

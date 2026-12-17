@@ -30,7 +30,7 @@ import mill.api.Task.Simple
 // def format = mill.scalalib.scalafmt.ScalafmtModule
 // mill mill.scalalib.scalafmt/
 // mill __.compiledClassesAndSemanticDbFiles
-// mill vecxt.coverage.test && mill vecxt.coverage.scoverage.htmlReport  (opt-in coverage, see vecxt/package.mill)
+// mill vecxt.coverage.test && mill vecxt.coverage.scoverage.htmlReport  (opt-in coverage: uncomment `object coverage` in vecxt/package.mill first)
 
 object V:
   val spire: Dep = mvn"org.typelevel::spire::0.18.0"

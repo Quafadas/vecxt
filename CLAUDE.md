@@ -22,7 +22,7 @@ Each module contains it's own build definition in the package.mill file in it's 
 - Format code with `./mill mill.scalalib.scalafmt.ScalafmtModule/`. CI will enforce formatting, and will fail if code is not formatted.
 - If you see an error like this is JS `[error] @scala.scalajs.js.annotation.internal.JSType is for compiler internal use only. Do not use it yourself.`, run `./mill clean vecxt.js._` to clear the build cache.
 - To run a specific main class, use the runMain command and specify the package. `./mill experiments.runMain testCheatsheet` for example.
-- Code coverage is opt-in and lives in its own module, so ordinary test runs never compile instrumented classes: `./mill vecxt.coverage.test` then `./mill vecxt.coverage.scoverage.htmlReport` (or `consoleReport`).
+- Code coverage is opt-in and lives in its own module, `vecxt.coverage`, which is commented out in `vecxt/package.mill` so ordinary builds never compile instrumented classes. To measure coverage, uncomment it (and its import), then run `./mill vecxt.coverage.test` and `./mill vecxt.coverage.scoverage.htmlReport` (or `consoleReport`).
 
 ## Metals / BSP
 
