@@ -467,39 +467,11 @@ object doublearrays:
       newVec
     end apply
 
-    def minSIMD: Double =
-      var i = 0
-      var acc = Double.PositiveInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v < acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end minSIMD
+    def minSIMD: Double = JsNativeReductions.min(vec)
 
-    def maxSIMD: Double =
-      var i = 0
-      var acc = Double.NegativeInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v > acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end maxSIMD
+    def maxSIMD: Double = JsNativeReductions.max(vec)
 
-    def product: Double =
-      var sum = 1.0
-      var i = 0;
-      while i < vec.length do
-        sum *= vec(i)
-        i = i + 1
-      end while
-      sum
-    end product
+    def product: Double = JsNativeReductions.product(vec)
 
     def productSIMD: Double = product
 
@@ -516,26 +488,7 @@ object doublearrays:
 
     def pearsonCorrelationCoefficient(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
-      val n = vec.length
-      var i = 0
-
-      var sum_x = 0.0
-      var sum_y = 0.0
-      var sum_xy = 0.0
-      var sum_x2 = 0.0
-      var sum_y2 = 0.0
-
-      while i < n do
-        sum_x = sum_x + vec(i)
-        sum_y = sum_y + thatVector(i)
-        sum_xy = sum_xy + vec(i) * thatVector(i)
-        sum_x2 = sum_x2 + vec(i) * vec(i)
-        sum_y2 = sum_y2 + thatVector(i) * thatVector(i)
-        i = i + 1
-      end while
-      (n * sum_xy - (sum_x * sum_y)) / Math.sqrt(
-        (sum_x2 * n - sum_x * sum_x) * (sum_y2 * n - sum_y * sum_y)
-      )
+      JsNativeReductions.pearson(vec, thatVector)
     end pearsonCorrelationCoefficient
 
     def spearmansRankCorrelation(thatVector: Array[Double]): Double =
@@ -598,24 +551,7 @@ object doublearrays:
       meanAndVariance(VarianceMode.Population)
 
     def meanAndVariance(mode: VarianceMode): MeanAndVariance =
-      var mean = 0.0
-      var m2 = 0.0
-      var i = 0
-      while i < vec.length do
-        val n = i + 1
-        val delta = vec(i) - mean
-        mean += delta / n
-        val delta2 = vec(i) - mean
-        m2 += delta * delta2
-        i += 1
-      end while
-
-      val denom = mode match
-        case VarianceMode.Population => vec.length.toDouble
-        case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-      MeanAndVariance(mean, m2 / denom)
-    end meanAndVariance
+      JsNativeReductions.meanAndVariance(vec, mode)
 
     def mean: Double = vec.sumSIMD / vec.length
 
@@ -626,15 +562,7 @@ object doublearrays:
         "sumSIMD(from, len) is JVM-only (vecxt.jvm doublearrays). Use the whole-array sumSIMD, or slice the array first."
       )
 
-    def sum: Double =
-      var sum = 0.0
-      var i = 0;
-      while i < vec.length do
-        sum = sum + vec(i)
-        i = i + 1
-      end while
-      sum
-    end sum
+    def sum: Double = JsNativeReductions.sum(vec)
 
     def `cumsum!`: Unit =
       var i = 1
@@ -794,15 +722,7 @@ object doublearrays:
       )
 
     def covariance(thatVector: Array[Double]): Double =
-      val μThis = vec.mean
-      val μThat = thatVector.mean
-      var cv: Double = 0
-      var i: Int = 0;
-      while i < vec.length do
-        cv += (vec(i) - μThis) * (thatVector(i) - μThat)
-        i += 1
-      end while
-      cv / (vec.length - 1)
+      JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)
     end covariance
 
     // def max: Double = vec(blas.cblas_idamax(vec.length, vec.at(0), 1)) // No JS version

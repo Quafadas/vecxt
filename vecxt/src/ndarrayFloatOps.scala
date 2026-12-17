@@ -11,11 +11,10 @@ object NDArrayFloatOps:
 
   // ── General-case iteration kernels ──────────────────────────────────────
 
-  @HotPath
-  private[NDArrayFloatOps] def binaryOpGeneral(
+  private[NDArrayFloatOps] inline def binaryOpGeneral(
       a: NDArray[Float],
       b: NDArray[Float],
-      f: (Float, Float) => Float
+      inline f: (Float, Float) => Float
   ): NDArray[Float] =
     val n = a.numel
     val ndim = a.ndim
@@ -202,7 +201,7 @@ object NDArrayFloatOps:
     /** Element-wise addition. Operands must have the same shape. If either operand is 0-d, it is treated as a scalar.
       */
     @targetName("ndFloatAdd")
-    inline def +(b: NDArray[Float]): NDArray[Float] =
+    def +(b: NDArray[Float]): NDArray[Float] =
       if a.ndim == 0 then b + a.data(a.offset)
       else if b.ndim == 0 then a + b.data(b.offset)
       else
@@ -230,7 +229,7 @@ object NDArrayFloatOps:
       * scalar.
       */
     @targetName("ndFloatSub")
-    inline def -(b: NDArray[Float]): NDArray[Float] =
+    def -(b: NDArray[Float]): NDArray[Float] =
       if a.ndim == 0 then (a.data(a.offset): Float) - b
       else if b.ndim == 0 then a - b.data(b.offset)
       else
@@ -258,7 +257,7 @@ object NDArrayFloatOps:
       * scalar.
       */
     @targetName("ndFloatMul")
-    inline def *(b: NDArray[Float]): NDArray[Float] =
+    def *(b: NDArray[Float]): NDArray[Float] =
       if a.ndim == 0 then b * a.data(a.offset)
       else if b.ndim == 0 then a * b.data(b.offset)
       else
@@ -285,7 +284,7 @@ object NDArrayFloatOps:
     /** Element-wise division. Operands must have the same shape. If either operand is 0-d, it is treated as a scalar.
       */
     @targetName("ndFloatDiv")
-    inline def /(b: NDArray[Float]): NDArray[Float] =
+    def /(b: NDArray[Float]): NDArray[Float] =
       if a.ndim == 0 then (a.data(a.offset): Float) / b
       else if b.ndim == 0 then a / b.data(b.offset)
       else
@@ -311,22 +310,22 @@ object NDArrayFloatOps:
     // ── Scalar binary ops ──────────────────────────────────────────────────
 
     /** Add scalar `s` to every element. */
-    inline def +(s: Float): NDArray[Float] =
+    def +(s: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.+(a.data)(s), a.shape, a.strides, 0)
       else unaryOpGeneral(a, _ + s)
 
     /** Subtract scalar `s` from every element. */
-    inline def -(s: Float): NDArray[Float] =
+    def -(s: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.-(a.data)(s), a.shape, a.strides, 0)
       else unaryOpGeneral(a, _ - s)
 
     /** Multiply every element by scalar `s`. */
-    inline def *(s: Float): NDArray[Float] =
+    def *(s: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.*(a.data)(s), a.shape, a.strides, 0)
       else unaryOpGeneral(a, _ * s)
 
     /** Divide every element by scalar `s`. */
-    inline def /(s: Float): NDArray[Float] =
+    def /(s: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays./(a.data)(s), a.shape, a.strides, 0)
       else unaryOpGeneral(a, _ / s)
 
@@ -334,61 +333,61 @@ object NDArrayFloatOps:
 
     /** Element-wise negation. */
     @targetName("ndFloatNeg")
-    inline def neg: NDArray[Float] =
+    def neg: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.unary_-(a.data), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => -x)
 
     /** Element-wise absolute value. */
     @targetName("ndFloatAbs")
-    inline def abs: NDArray[Float] =
+    def abs: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.abs(a.data), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => Math.abs(x))
 
     /** Element-wise natural exponential. */
     @targetName("ndFloatExp")
-    inline def exp: NDArray[Float] =
+    def exp: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.exp(a.data), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => Math.exp(x).toFloat)
 
     /** Element-wise natural logarithm. */
     @targetName("ndFloatLog")
-    inline def log: NDArray[Float] =
+    def log: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.log(a.data), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => Math.log(x).toFloat)
 
     /** Element-wise square root. */
     @targetName("ndFloatSqrt")
-    inline def sqrt: NDArray[Float] =
+    def sqrt: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.sqrt(a.data), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => Math.sqrt(x).toFloat)
 
     /** Element-wise hyperbolic tangent. */
     @targetName("ndFloatTanh")
-    inline def tanh: NDArray[Float] =
+    def tanh: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.tanh(a.data), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => Math.tanh(x).toFloat)
 
     /** Element-wise sine. */
     @targetName("ndFloatSin")
-    inline def sin: NDArray[Float] =
+    def sin: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.sin(a.data), a.shape.clone(), a.strides.clone(), 0)
       else unaryOpGeneral(a, x => Math.sin(x).toFloat)
 
     /** Element-wise cosine. */
     @targetName("ndFloatCos")
-    inline def cos: NDArray[Float] =
+    def cos: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.cos(a.data), a.shape.clone(), a.strides.clone(), 0)
       else unaryOpGeneral(a, x => Math.cos(x).toFloat)
 
     /** Element-wise arc tangent. */
     @targetName("ndFloatAtan")
-    inline def atan: NDArray[Float] =
+    def atan: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.atan(a.data), a.shape.clone(), a.strides.clone(), 0)
       else unaryOpGeneral(a, x => Math.atan(x).toFloat)
 
     /** Element-wise sigmoid: `1 / (1 + exp(-x))`. */
     @targetName("ndFloatSigmoid")
-    inline def sigmoid: NDArray[Float] =
+    def sigmoid: NDArray[Float] =
       val sig = (x: Float) => (1.0 / (1.0 + Math.exp(-x))).toFloat
       if a.isContiguous then mkNDArray(flatUnaryOp(a.data, sig), a.shape, a.strides, 0)
       else unaryOpGeneral(a, sig)
@@ -401,7 +400,7 @@ object NDArrayFloatOps:
       * scalar value is added to every element of `a`.
       */
     @targetName("ndFloatAddAssign")
-    inline def +=(b: NDArray[Float]): Unit =
+    def +=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a += b.data(b.offset)
       else
         if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
@@ -428,7 +427,7 @@ object NDArrayFloatOps:
       * scalar value is subtracted from every element of `a`.
       */
     @targetName("ndFloatSubAssign")
-    inline def -=(b: NDArray[Float]): Unit =
+    def -=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a -= b.data(b.offset)
       else
         if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
@@ -455,7 +454,7 @@ object NDArrayFloatOps:
       * every element of `a` is multiplied by `b`'s scalar value.
       */
     @targetName("ndFloatMulAssign")
-    inline def *=(b: NDArray[Float]): Unit =
+    def *=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a *= b.data(b.offset)
       else
         if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
@@ -482,7 +481,7 @@ object NDArrayFloatOps:
       * element of `a` is divided by `b`'s scalar value.
       */
     @targetName("ndFloatDivAssign")
-    inline def /=(b: NDArray[Float]): Unit =
+    def /=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a /= b.data(b.offset)
       else
         if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
@@ -508,7 +507,7 @@ object NDArrayFloatOps:
     // ── In-place scalar ops ────────────────────────────────────────────────
 
     /** Add scalar `s` to every element in place. `a` must be contiguous. */
-    inline def +=(s: Float): Unit =
+    def +=(s: Float): Unit =
       if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -519,7 +518,7 @@ object NDArrayFloatOps:
     end +=
 
     /** Subtract scalar `s` from every element in place. `a` must be contiguous. */
-    inline def -=(s: Float): Unit =
+    def -=(s: Float): Unit =
       if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -530,7 +529,7 @@ object NDArrayFloatOps:
     end -=
 
     /** Multiply every element by scalar `s` in place. `a` must be contiguous. */
-    inline def *=(s: Float): Unit =
+    def *=(s: Float): Unit =
       if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -541,7 +540,7 @@ object NDArrayFloatOps:
     end *=
 
     /** Divide every element by scalar `s` in place. `a` must be contiguous. */
-    inline def /=(s: Float): Unit =
+    def /=(s: Float): Unit =
       if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
       end if
       var i = 0
@@ -557,7 +556,7 @@ object NDArrayFloatOps:
       * scalar.
       */
     @targetName("ndFloatGt")
-    inline def >(b: NDArray[Float]): NDArray[Boolean] =
+    def >(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b < a.data(a.offset)
       else if b.ndim == 0 then a > b.data(b.offset)
       else
@@ -577,7 +576,7 @@ object NDArrayFloatOps:
     /** Element-wise less-than. Operands must have the same shape. If either operand is 0-d, it is treated as a scalar.
       */
     @targetName("ndFloatLt")
-    inline def <(b: NDArray[Float]): NDArray[Boolean] =
+    def <(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b > a.data(a.offset)
       else if b.ndim == 0 then a < b.data(b.offset)
       else
@@ -598,7 +597,7 @@ object NDArrayFloatOps:
       * as a scalar.
       */
     @targetName("ndFloatGe")
-    inline def >=(b: NDArray[Float]): NDArray[Boolean] =
+    def >=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b <= a.data(a.offset)
       else if b.ndim == 0 then a >= b.data(b.offset)
       else
@@ -619,7 +618,7 @@ object NDArrayFloatOps:
       * scalar.
       */
     @targetName("ndFloatLe")
-    inline def <=(b: NDArray[Float]): NDArray[Boolean] =
+    def <=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b >= a.data(a.offset)
       else if b.ndim == 0 then a <= b.data(b.offset)
       else
@@ -639,7 +638,7 @@ object NDArrayFloatOps:
     /** Element-wise equality. Operands must have the same shape. If either operand is 0-d, it is treated as a scalar.
       */
     @targetName("ndFloatEq")
-    inline def =:=(b: NDArray[Float]): NDArray[Boolean] =
+    def =:=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b =:= a.data(a.offset)
       else if b.ndim == 0 then a =:= b.data(b.offset)
       else
@@ -659,7 +658,7 @@ object NDArrayFloatOps:
     /** Element-wise inequality. Operands must have the same shape. If either operand is 0-d, it is treated as a scalar.
       */
     @targetName("ndFloatNe")
-    inline def !:=(b: NDArray[Float]): NDArray[Boolean] =
+    def !:=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b !:= a.data(a.offset)
       else if b.ndim == 0 then a !:= b.data(b.offset)
       else
@@ -679,32 +678,32 @@ object NDArrayFloatOps:
     // ── Comparison ops (array vs scalar) ──────────────────────────────────
 
     /** Element-wise greater-than scalar. */
-    inline def >(s: Float): NDArray[Boolean] =
+    def >(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ > _), a.shape, a.strides, 0)
       else compareScalarGeneral(a, s, _ > _)
 
     /** Element-wise less-than scalar. */
-    inline def <(s: Float): NDArray[Boolean] =
+    def <(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ < _), a.shape, a.strides, 0)
       else compareScalarGeneral(a, s, _ < _)
 
     /** Element-wise greater-than-or-equal scalar. */
-    inline def >=(s: Float): NDArray[Boolean] =
+    def >=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ >= _), a.shape, a.strides, 0)
       else compareScalarGeneral(a, s, _ >= _)
 
     /** Element-wise less-than-or-equal scalar. */
-    inline def <=(s: Float): NDArray[Boolean] =
+    def <=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ <= _), a.shape, a.strides, 0)
       else compareScalarGeneral(a, s, _ <= _)
 
     /** Element-wise equality with scalar. */
-    inline def =:=(s: Float): NDArray[Boolean] =
+    def =:=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ == _), a.shape, a.strides, 0)
       else compareScalarGeneral(a, s, _ == _)
 
     /** Element-wise inequality with scalar. */
-    inline def !:=(s: Float): NDArray[Boolean] =
+    def !:=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ != _), a.shape, a.strides, 0)
       else compareScalarGeneral(a, s, _ != _)
 
@@ -716,21 +715,21 @@ object NDArrayFloatOps:
 
     /** Scalar + NDArray[Float]: equivalent to `arr + s`. */
     @targetName("floatPlusNDArray")
-    inline def +(a: NDArray[Float]): NDArray[Float] = a + s
+    def +(a: NDArray[Float]): NDArray[Float] = a + s
 
     /** Scalar - NDArray[Float]: `s - arr(i)` for each element. */
     @targetName("floatMinusNDArray")
-    inline def -(a: NDArray[Float]): NDArray[Float] =
+    def -(a: NDArray[Float]): NDArray[Float] =
       if a.isContiguous then mkNDArray(flatUnaryOp(a.data, x => s - x), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => s - x)
 
     /** Scalar * NDArray[Float]: equivalent to `arr * s`. */
     @targetName("floatTimesNDArray")
-    inline def *(a: NDArray[Float]): NDArray[Float] = a * s
+    def *(a: NDArray[Float]): NDArray[Float] = a * s
 
     /** Scalar / NDArray[Float]: `s / arr(i)` for each element. */
     @targetName("floatDivNDArray")
-    inline def /(a: NDArray[Float]): NDArray[Float] =
+    def /(a: NDArray[Float]): NDArray[Float] =
       if a.isContiguous then mkNDArray(flatUnaryOp(a.data, x => s / x), a.shape, a.strides, 0)
       else unaryOpGeneral(a, x => s / x)
 

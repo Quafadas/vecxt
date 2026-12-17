@@ -397,8 +397,7 @@ object floatarrays:
       while i < spf.loopBound(vec.length) do
         val values = FloatVector.fromArray(spf, vec, i)
         val mask = values.compare(op, initial)
-        vecAcc.intoArray(vec, i, mask)
-        values.intoArray(vec, i, mask.not())
+        values.blend(vecAcc, mask).intoArray(vec, i)
         i += spfl
       end while
 
@@ -424,9 +423,9 @@ object floatarrays:
         val values = FloatVector.fromArray(spf, vec, i)
         val maskGt = values.compare(VectorOperators.GT, vecCeil)
         val maskLt = values.compare(VectorOperators.LT, vecFloor)
-        vecCeil.intoArray(vec, i, maskGt)
-        vecFloor.intoArray(vec, i, maskLt)
-        values.intoArray(vec, i, maskGt.or(maskLt).not())
+        // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
+        // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
+        values.blend(vecCeil, maskGt).blend(vecFloor, maskLt).intoArray(vec, i)
         i += spfl
       end while
 
@@ -479,18 +478,32 @@ object floatarrays:
       end if
     end argmin
 
+    /** MAX / MIN over four independent vector accumulators; see the `doublearrays` twin. */
     private inline def reduceFloatOp(inline op: VectorOperators.Binary, inline initial: Float): Float =
+      val sp = spf
+      val l = spfl
+      val n = vec.length
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      var a0 = FloatVector.broadcast(sp, initial)
+      var a1 = FloatVector.broadcast(sp, initial)
+      var a2 = FloatVector.broadcast(sp, initial)
+      var a3 = FloatVector.broadcast(sp, initial)
       var i = 0
-      var vecAcc = FloatVector.broadcast(spf, initial)
 
-      while i < spf.loopBound(vec.length) do
-        vecAcc = vecAcc.lanewise(op, FloatVector.fromArray(spf, vec, i))
-        i += spfl
+      while i < bound4 do
+        a0 = a0.lanewise(op, FloatVector.fromArray(sp, vec, i))
+        a1 = a1.lanewise(op, FloatVector.fromArray(sp, vec, i + l))
+        a2 = a2.lanewise(op, FloatVector.fromArray(sp, vec, i + 2 * l))
+        a3 = a3.lanewise(op, FloatVector.fromArray(sp, vec, i + 3 * l))
+        i += step
       end while
 
-      var result = vecAcc.reduceLanes(op.asInstanceOf[VectorOperators.Associative])
+      // No single-vector loop: see the `doublearrays` twin. The scalar tail covers at most `4 * l - 1` elements.
+      var result =
+        a0.lanewise(op, a1).lanewise(op, a2.lanewise(op, a3)).reduceLanes(op.asInstanceOf[VectorOperators.Associative])
 
-      while i < vec.length do
+      while i < n do
         result = inline op match
           case VectorOperators.MAX => Math.max(result, vec(i))
           case VectorOperators.MIN => Math.min(result, vec(i))
@@ -505,25 +518,46 @@ object floatarrays:
 
     inline def min: Float = minSIMD
 
-    inline def maxSIMD: Float =
+    // Not `inline`: see the `doublearrays` twin.
+    def maxSIMD: Float =
       reduceFloatOp(VectorOperators.MAX, Float.MinValue)
 
-    inline def minSIMD: Float =
+    def minSIMD: Float =
       reduceFloatOp(VectorOperators.MIN, Float.MaxValue)
 
+    /** Four independent accumulators: with one, every add waits on the previous result and the loop runs at FP-add
+      * latency rather than issue rate. See the `doublearrays` twin.
+      */
     @HotPath
     @AllocFree
     def sumSIMD: Float =
+      val sp = spf
+      val l = spfl
+      val n = vec.length
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      var a0 = FloatVector.zero(sp)
+      var a1 = FloatVector.zero(sp)
+      var a2 = FloatVector.zero(sp)
+      var a3 = FloatVector.zero(sp)
       var i: Int = 0
-      var acc = FloatVector.zero(spf)
 
-      val bound = spf.loopBound(vec.length)
-      while i < bound do
-        acc = acc.add(FloatVector.fromArray(spf, vec, i))
-        i += spfl
+      while i < bound4 do
+        a0 = a0.add(FloatVector.fromArray(sp, vec, i))
+        a1 = a1.add(FloatVector.fromArray(sp, vec, i + l))
+        a2 = a2.add(FloatVector.fromArray(sp, vec, i + 2 * l))
+        a3 = a3.add(FloatVector.fromArray(sp, vec, i + 3 * l))
+        i += step
       end while
-      var temp = acc.reduceLanes(VectorOperators.ADD)
-      while i < vec.length do
+
+      val bound = sp.loopBound(n)
+      while i < bound do
+        a0 = a0.add(FloatVector.fromArray(sp, vec, i))
+        i += l
+      end while
+
+      var temp = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
+      while i < n do
         temp += vec(i)
         i += 1
       end while
@@ -532,18 +566,37 @@ object floatarrays:
 
     inline def sum: Float = sumSIMD
 
+    /** Four independent accumulators; see the `doublearrays` twin, including the note on overflow. */
     @HotPath
     @AllocFree
     def productSIMD: Float =
+      val sp = spf
+      val l = spfl
+      val n = vec.length
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      var a0 = FloatVector.broadcast(sp, 1.0f)
+      var a1 = FloatVector.broadcast(sp, 1.0f)
+      var a2 = FloatVector.broadcast(sp, 1.0f)
+      var a3 = FloatVector.broadcast(sp, 1.0f)
       var i: Int = 0
-      var acc = FloatVector.broadcast(spf, 1.0f)
-      val bound = spf.loopBound(vec.length)
-      while i < bound do
-        acc = acc.mul(FloatVector.fromArray(spf, vec, i))
-        i += spfl
+
+      while i < bound4 do
+        a0 = a0.mul(FloatVector.fromArray(sp, vec, i))
+        a1 = a1.mul(FloatVector.fromArray(sp, vec, i + l))
+        a2 = a2.mul(FloatVector.fromArray(sp, vec, i + 2 * l))
+        a3 = a3.mul(FloatVector.fromArray(sp, vec, i + 3 * l))
+        i += step
       end while
-      var temp = acc.reduceLanes(VectorOperators.MUL)
-      while i < vec.length do
+
+      val bound = sp.loopBound(n)
+      while i < bound do
+        a0 = a0.mul(FloatVector.fromArray(sp, vec, i))
+        i += l
+      end while
+
+      var temp = a0.mul(a1).mul(a2.mul(a3)).reduceLanes(VectorOperators.MUL)
+      while i < n do
         temp *= vec(i)
         i += 1
       end while
@@ -596,34 +649,44 @@ object floatarrays:
       meanAndVarianceTwoPass(mode)
     end meanAndVariance
 
+    /** Two-pass variance. The squared-deviation pass keeps four independent FMA accumulators, for the latency reason
+      * given on the `doublearrays` twin.
+      */
     def meanAndVarianceTwoPass(mode: VarianceMode): MeanAndVarianceF =
       val μ = vec.mean.toDouble
-      val μVec = FloatVector.broadcast(spf, μ.toFloat)
-
+      val sp = spf
+      val l = spfl
+      val n = vec.length
+      val μVec = FloatVector.broadcast(sp, μ.toFloat)
+      var a0 = FloatVector.zero(sp)
+      var a1 = FloatVector.zero(sp)
+      var a2 = FloatVector.zero(sp)
+      var a3 = FloatVector.zero(sp)
       var i = 0
-      var acc = FloatVector.zero(spf)
+      val step = 4 * l
+      val bound4 = n - (n % step)
 
-      val bound = spf.loopBound(vec.length)
-      while i < bound do
-        val v = FloatVector.fromArray(spf, vec, i)
-        val diff = v.sub(μVec)
-        acc = diff.fma(diff, acc)
-        i += spfl
+      while i < bound4 do
+        val d0 = FloatVector.fromArray(sp, vec, i).sub(μVec)
+        val d1 = FloatVector.fromArray(sp, vec, i + l).sub(μVec)
+        val d2 = FloatVector.fromArray(sp, vec, i + 2 * l).sub(μVec)
+        val d3 = FloatVector.fromArray(sp, vec, i + 3 * l).sub(μVec)
+        a0 = d0.fma(d0, a0)
+        a1 = d1.fma(d1, a1)
+        a2 = d2.fma(d2, a2)
+        a3 = d3.fma(d3, a3)
+        i += step
       end while
 
-      var sumSqDiff = acc.reduceLanes(VectorOperators.ADD).toDouble
+      var sumSqDiff = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD).toDouble
 
-      while i < vec.length do
+      while i < n do
         val diff = vec(i).toDouble - μ
         sumSqDiff += diff * diff
         i += 1
       end while
 
-      val denom = mode match
-        case VarianceMode.Population => vec.length.toDouble
-        case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-      MeanAndVarianceF(μ.toFloat, (sumSqDiff / denom).toFloat)
+      MeanAndVarianceF(μ.toFloat, (sumSqDiff / VarianceMode.denominator(n, mode)).toFloat)
     end meanAndVarianceTwoPass
 
     inline def variance: Float = variance(VarianceMode.Population)
@@ -1033,21 +1096,41 @@ object floatarrays:
       idx
     end logicalFloatIdx
 
+    /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass. */
     def covariance(thatVector: Array[Float]): Float =
       val μThis = vec.mean
       val μThat = thatVector.mean
+      val sp = spf
+      val l = spfl
       val n = vec.length
+      val μA = FloatVector.broadcast(sp, μThis)
+      val μB = FloatVector.broadcast(sp, μThat)
+      var a0 = FloatVector.zero(sp)
+      var a1 = FloatVector.zero(sp)
+      var a2 = FloatVector.zero(sp)
+      var a3 = FloatVector.zero(sp)
       var i = 0
-      var acc = FloatVector.zero(spf)
+      val step = 4 * l
+      val bound4 = n - (n % step)
 
-      while i < spf.loopBound(n) do
-        val v1 = FloatVector.fromArray(spf, vec, i).sub(μThis)
-        val v2 = FloatVector.fromArray(spf, thatVector, i).sub(μThat)
-        acc = v1.fma(v2, acc)
-        i += spfl
+      while i < bound4 do
+        a0 = FloatVector.fromArray(sp, vec, i).sub(μA).fma(FloatVector.fromArray(sp, thatVector, i).sub(μB), a0)
+        a1 = FloatVector
+          .fromArray(sp, vec, i + l)
+          .sub(μA)
+          .fma(FloatVector.fromArray(sp, thatVector, i + l).sub(μB), a1)
+        a2 = FloatVector
+          .fromArray(sp, vec, i + 2 * l)
+          .sub(μA)
+          .fma(FloatVector.fromArray(sp, thatVector, i + 2 * l).sub(μB), a2)
+        a3 = FloatVector
+          .fromArray(sp, vec, i + 3 * l)
+          .sub(μA)
+          .fma(FloatVector.fromArray(sp, thatVector, i + 3 * l).sub(μB), a3)
+        i += step
       end while
 
-      var cv = acc.reduceLanes(VectorOperators.ADD).toDouble
+      var cv = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD).toDouble
       while i < n do
         cv += (vec(i) - μThis) * (thatVector(i) - μThat)
         i += 1
@@ -1056,30 +1139,64 @@ object floatarrays:
       (cv / (n - 1)).toFloat
     end covariance
 
-    inline def pearsonCorrelationCoefficient(thatVector: Array[Float]): Float =
+    /** Pearson's r, two-pass, in `Double`; see the `doublearrays` twin for why two-pass.
+      *
+      * The means are accumulated in `Double` too: a `Float`-precision mean at an offset of 1e8 is off by more than the
+      * spread of the data, which would undo the centring. The deviation sums keep two independent sets of three
+      * accumulators (six chains).
+      */
+    def pearsonCorrelationCoefficient(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
       val n = vec.length
+      val bound2 = n - (n % 2)
+      var sx0 = 0.0
+      var sx1 = 0.0
+      var sy0 = 0.0
+      var sy1 = 0.0
       var i = 0
-
-      var sum_x = 0.0
-      var sum_y = 0.0
-      var sum_xy = 0.0
-      var sum_x2 = 0.0
-      var sum_y2 = 0.0
-
-      while i < n do
-        val x = vec(i).toDouble
-        val y = thatVector(i).toDouble
-        sum_x = sum_x + x
-        sum_y = sum_y + y
-        sum_xy = Math.fma(x, y, sum_xy)
-        sum_x2 = Math.fma(x, x, sum_x2)
-        sum_y2 = Math.fma(y, y, sum_y2)
-        i = i + 1
+      while i < bound2 do
+        sx0 += vec(i)
+        sx1 += vec(i + 1)
+        sy0 += thatVector(i)
+        sy1 += thatVector(i + 1)
+        i += 2
       end while
-      ((n * sum_xy - (sum_x * sum_y)) / Math.sqrt(
-        (sum_x2 * n - sum_x * sum_x) * (sum_y2 * n - sum_y * sum_y)
-      )).toFloat
+      if i < n then
+        sx0 += vec(i)
+        sy0 += thatVector(i)
+      end if
+      val μx = (sx0 + sx1) / n
+      val μy = (sy0 + sy1) / n
+
+      var xy0 = 0.0
+      var xx0 = 0.0
+      var yy0 = 0.0
+      var xy1 = 0.0
+      var xx1 = 0.0
+      var yy1 = 0.0
+      i = 0
+      while i < bound2 do
+        val dx0 = vec(i) - μx
+        val dy0 = thatVector(i) - μy
+        val dx1 = vec(i + 1) - μx
+        val dy1 = thatVector(i + 1) - μy
+        xy0 = Math.fma(dx0, dy0, xy0)
+        xx0 = Math.fma(dx0, dx0, xx0)
+        yy0 = Math.fma(dy0, dy0, yy0)
+        xy1 = Math.fma(dx1, dy1, xy1)
+        xx1 = Math.fma(dx1, dx1, xx1)
+        yy1 = Math.fma(dy1, dy1, yy1)
+        i += 2
+      end while
+      if i < n then
+        val dx = vec(i) - μx
+        val dy = thatVector(i) - μy
+        xy0 = Math.fma(dx, dy, xy0)
+        xx0 = Math.fma(dx, dx, xx0)
+        yy0 = Math.fma(dy, dy, yy0)
+      end if
+
+      ((xy0 + xy1) / Math.sqrt((xx0 + xx1) * (yy0 + yy1))).toFloat
     end pearsonCorrelationCoefficient
 
     inline def spearmansRankCorrelation(thatVector: Array[Float]): Float =

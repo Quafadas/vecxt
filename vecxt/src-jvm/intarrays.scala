@@ -293,10 +293,9 @@ object intarrays:
       * `doublearrays.variance(mode)`, where C3 measured the tuple-destructuring version at 37 bytes against a 35-byte
       * `MaxInlineSize`.
       *
-      * Not `@AllocFree`, unlike the `doublearrays` twin: this one routes through the `intarrays` copy of
-      * `meanAndVarianceTwoPass`, which allocates a `new Array[Double](spdl)` scratch buffer per call to widen Ints into
-      * Double lanes. That buffer, not the result object, is what stops the path being allocation-free, and removing it
-      * is its own piece of work.
+      * Not `@AllocFree`, unlike the `doublearrays` twin. The `intarrays` copy of `meanAndVarianceTwoPass` used to
+      * allocate a scratch buffer per call; it no longer does, but this path has not been measured by D1 since, so the
+      * annotation waits for that measurement.
       */
     @Thin
     def variance(mode: VarianceMode): Double =
@@ -311,45 +310,41 @@ object intarrays:
       meanAndVarianceTwoPass(mode)
     end meanAndVariance
 
-    /** 231] Benchmark (len) Mode Cnt Score Error Units 231] VarianceBenchmark.var_simd_twopass 1000 thrpt 3 1087302.435
-      * ± 16013.286 ops/s 231] VarianceBenchmark.var_simd_twopass 100000 thrpt 3 9578.869 ± 334.606 ops/s 231]
-      * VarianceBenchmark.var_simd_welford 1000 thrpt 3 436244.559 ± 6158.585 ops/s 231]
-      * VarianceBenchmark.var_simd_welford 100000 thrpt 3 4187.715 ± 203.266 ops/s
+    /** Two-pass variance. The squared-deviation pass is scalar with four independent `Double` accumulators.
+      *
+      * It replaced a SIMD loop that copied each group of Ints into a per-call `Array[Double]` scratch buffer to widen
+      * them into `Double` lanes. That loop was bound by the scalar copy, not the FMA, and the buffer made every call
+      * allocate. This one allocates nothing and breaks the FMA dependency chain.
       */
     def meanAndVarianceTwoPass(mode: VarianceMode): MeanAndVariance =
       val μ = vec.mean
-      val μVec = DoubleVector.broadcast(spd, μ)
-
+      val n = vec.length
+      val bound4 = n - (n % 4)
+      var a0 = 0.0
+      var a1 = 0.0
+      var a2 = 0.0
+      var a3 = 0.0
       var i = 0
-      var acc = DoubleVector.zero(spd)
-      val tmp = new Array[Double](spdl)
-      val bound = spd.loopBound(vec.length)
-      while i < bound do
-        var lane = 0
-        while lane < spdl do
-          tmp(lane) = vec(i + lane).toDouble
-          lane += 1
-        end while
-
-        val v = DoubleVector.fromArray(spd, tmp, 0)
-        val diff = v.sub(μVec)
-        acc = diff.fma(diff, acc)
-        i += spdl
+      while i < bound4 do
+        val d0 = vec(i).toDouble - μ
+        val d1 = vec(i + 1).toDouble - μ
+        val d2 = vec(i + 2).toDouble - μ
+        val d3 = vec(i + 3).toDouble - μ
+        a0 = Math.fma(d0, d0, a0)
+        a1 = Math.fma(d1, d1, a1)
+        a2 = Math.fma(d2, d2, a2)
+        a3 = Math.fma(d3, d3, a3)
+        i += 4
       end while
 
-      var sumSqDiff = acc.reduceLanes(VectorOperators.ADD)
-
-      while i < vec.length do
+      var sumSqDiff = (a0 + a1) + (a2 + a3)
+      while i < n do
         val diff = vec(i).toDouble - μ
         sumSqDiff = Math.fma(diff, diff, sumSqDiff)
         i += 1
       end while
 
-      val denom = mode match
-        case VarianceMode.Population => vec.length.toDouble
-        case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-      MeanAndVariance(μ, sumSqDiff / denom)
+      MeanAndVariance(μ, sumSqDiff / VarianceMode.denominator(n, mode))
     end meanAndVarianceTwoPass
 
     @Thin
@@ -365,22 +360,32 @@ object intarrays:
     @Thin
     def stdDev(mode: VarianceMode): Double = std(mode)
 
+    /** Four independent accumulators, so consecutive multiply-adds do not wait on each other. Integer addition wraps
+      * exactly, so unlike the floating point reductions the result is bit-identical to the single-accumulator one.
+      */
     @HotPath
     @AllocFree
     def dot(vec2: Array[Int]): Int =
       dimCheck(vec, vec2)
+      val sp = spi
+      val l = spil
+      val n = vec.length
+      val step = 4 * l
+      val bound4 = n - (n % step)
+      var a0 = IntVector.zero(sp)
+      var a1 = IntVector.zero(sp)
+      var a2 = IntVector.zero(sp)
+      var a3 = IntVector.zero(sp)
       var i = 0
-      var acc = IntVector.zero(spi)
-      val bound = spi.loopBound(vec.length)
-      while i < bound do
-        acc = IntVector
-          .fromArray(spi, vec, i)
-          .mul(IntVector.fromArray(spi, vec2, i))
-          .add(acc)
-        i += spil
+      while i < bound4 do
+        a0 = IntVector.fromArray(sp, vec, i).mul(IntVector.fromArray(sp, vec2, i)).add(a0)
+        a1 = IntVector.fromArray(sp, vec, i + l).mul(IntVector.fromArray(sp, vec2, i + l)).add(a1)
+        a2 = IntVector.fromArray(sp, vec, i + 2 * l).mul(IntVector.fromArray(sp, vec2, i + 2 * l)).add(a2)
+        a3 = IntVector.fromArray(sp, vec, i + 3 * l).mul(IntVector.fromArray(sp, vec2, i + 3 * l)).add(a3)
+        i += step
       end while
 
-      var temp = acc.reduceLanes(VectorOperators.ADD)
+      var temp = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
 
       while i < vec.length do
         temp += vec(i) * vec2(i)

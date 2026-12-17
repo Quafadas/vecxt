@@ -8,9 +8,9 @@ import vecxt.all.{*, given}
   * Runs {@link D1Suite}'s kernels with escape analysis disabled ({@code -XX:-DoEscapeAnalysis}), plus a canary for the
   * flag itself. This is a check D1Suite cannot make, for the reason set out below.
   *
-  * <p>Coverage is every {@code @AllocFree} kernel except {@code variance(mode)}, which appears here as the flag canary
-  * instead — see its comment. The two suites cannot be factored into a shared collection: the assertion helpers have to
-  * stay {@code inline} so each call site gets a monomorphic measurement loop, and driving the kernels from a
+  * <p>Coverage is every {@code @AllocFree} kernel. The flag canary uses {@code meanAndVariance(mode).variance} rather
+  * than a kernel — see its comment. The two suites cannot be factored into a shared collection: the assertion helpers
+  * have to stay {@code inline} so each call site gets a monomorphic measurement loop, and driving the kernels from a
   * {@code List[() => Unit]} would reintroduce the megamorphic {@code Function0.apply()} dispatch that stops C2 inlining
   * through to the Vector API calls. So the two lists are kept in step by hand, and drifting apart is a real hazard:
   * this suite sat at fourteen kernels while D1Suite grew to twenty-nine.
@@ -127,18 +127,18 @@ class D1EAOffSuite extends FunSuite:
   /** Proves `-XX:-DoEscapeAnalysis` reached the JVM. Without this the whole scope is unfalsifiable — the absence of
     * such a check is the most likely reason the CI step for it sat commented out.
     *
-    * `variance(mode)` is the one kernel in D1Suite whose zero comes from escape analysis rather than from
-    * intrinsification. Its body reads one field out of the [[vecxt.MeanAndVariance]] that `meanAndVarianceTwoPass`
-    * returns and discards the other, so the object is dead and EA removes it — D1Suite measures 0 bytes/op. That object
-    * is an ordinary `final class`, not a `Vector`, so nothing intrinsifies it away. With EA off it must reach the heap.
+    * `meanAndVariance(mode).variance` reads one field out of the [[vecxt.MeanAndVariance]] and discards the other, so
+    * the object is dead and EA removes it. That object is an ordinary `final class`, not a `Vector`, so nothing
+    * intrinsifies it away. With EA off it must reach the heap.
     *
-    * Which is also why it is absent from the kernel assertions below rather than merely inverted here: asserting "≤ 8
-    * bytes/op with EA off" for an EA-dependent kernel would be asserting the opposite of what the flag does.
+    * This was `variance(mode)` until that method stopped building the pair: it now calls the two passes directly and
+    * returns a primitive, so its zero no longer depends on EA and it sits with the kernel assertions below. The canary
+    * keeps the shape `variance(mode)` used to have.
     */
-  test("D1-EAOff canary: doublearrays.variance(mode) must allocate with EA off") {
+  test("D1-EAOff canary: meanAndVariance(mode).variance must allocate with EA off") {
     val arr = Array.tabulate(N)(i => (i % 100).toDouble)
-    assertAllocatesWithEAOff("doublearrays.variance(mode)") {
-      doubleSink = arr.variance(VarianceMode.Population)
+    assertAllocatesWithEAOff("meanAndVariance(mode).variance") {
+      doubleSink = arr.meanAndVariance(VarianceMode.Population).variance
     }
   }
 
@@ -147,6 +147,13 @@ class D1EAOffSuite extends FunSuite:
   test("D1-EAOff: doublearrays.sumSIMD") {
     val arr = Array.tabulate(N)(_.toDouble)
     assertAllocFreeWithEAOff("doublearrays.sumSIMD") { doubleSink = arr.sumSIMD }
+  }
+
+  test("D1-EAOff: doublearrays.variance(mode)") {
+    val arr = Array.tabulate(N)(i => (i % 100).toDouble)
+    assertAllocFreeWithEAOff("doublearrays.variance(mode)") {
+      doubleSink = arr.variance(VarianceMode.Population)
+    }
   }
 
   test("D1-EAOff: doublearrays.productSIMD") {

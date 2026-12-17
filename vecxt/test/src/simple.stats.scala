@@ -57,6 +57,21 @@ class StatsSuite extends munit.FunSuite:
 
   }
 
+  test("pearson correlation coefficient is shift invariant") {
+    // r is unchanged by adding a constant. The one-pass `n·Σxy − Σx·Σy` form cancels catastrophically once the offset
+    // is large relative to the spread: on this data it gave 0.5231 at 1e8, and NaN on noisier data.
+    val v1 = Array[Double](43.0, 21.0, 25.0, 42.0, 57.0, 59.0)
+    val v2 = Array[Double](99.0, 65.0, 79.0, 75.0, 87.0, 81.0)
+    for offset <- Seq(1e6, 1e8, 1e10) do
+      assertEqualsDouble(
+        (v1 + offset).pearsonCorrelationCoefficient(v2 + offset),
+        0.529809,
+        0.0001,
+        clue = s"offset $offset"
+      )
+    end for
+  }
+
   test("element rank") {
     val v = Array[Double](1.0, 5.0, 3.0, 6.0, 1.0, 5.0)
     /*
@@ -92,6 +107,24 @@ class StatsSuite extends munit.FunSuite:
     val v1 = Array[Double](1.0, 1, 1, 1, 1, 0, 0)
     val v2 = Array[Double](0.0, 0, 1.0, 1.0, 0, 1.0, 1.0)
     assertEqualsDouble(cosineSimilarity(v1, v2), 0.44721, 0.0001)
+  }
+
+  // Lengths 1..40 span every vector-body / scalar-tail split for 2-, 4- and 8-lane species with 4 accumulators.
+  test("max and min find the extremum at every position, Double and Float") {
+    for
+      n <- 1 to 40
+      k <- 0 until n
+    do
+      val base = Array.tabulate(n)(i => ((i * 37) % 23 - 11).toDouble)
+      val hi = base.clone()
+      hi(k) = 1000.0
+      val lo = base.clone()
+      lo(k) = -1000.0
+      assertEquals(hi.max, 1000.0, s"Double max n=$n k=$k")
+      assertEquals(lo.min, -1000.0, s"Double min n=$n k=$k")
+      assertEquals(hi.map(_.toFloat).max, 1000.0f, s"Float max n=$n k=$k")
+      assertEquals(lo.map(_.toFloat).min, -1000.0f, s"Float min n=$n k=$k")
+    end for
   }
 
 end StatsSuite

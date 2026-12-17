@@ -479,6 +479,17 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
     assertEqualsDouble(v3.pearsonCorrelationCoefficient(v4).toDouble, -1.0, 1e-4)
   }
 
+  test("float pearsonCorrelationCoefficient is shift invariant") {
+    // Offsets stay below 2^24 so every value is exact in Float. The one-pass form gave 0.5133 at 8e6 on this data.
+    val base1 = Array[Float](43.0f, 21.0f, 25.0f, 42.0f, 57.0f, 59.0f)
+    val base2 = Array[Float](99.0f, 65.0f, 79.0f, 75.0f, 87.0f, 81.0f)
+    for offset <- Seq(1e6f, 8e6f) do
+      val v1 = Array.tabulate(6000)(i => base1(i % 6) + offset)
+      val v2 = Array.tabulate(6000)(i => base2(i % 6) + offset)
+      assertEqualsDouble(v1.pearsonCorrelationCoefficient(v2).toDouble, 0.529809, 1e-4, clue = s"offset $offset")
+    end for
+  }
+
   test("float covariance") {
     val v1 = Array[Float](1.0f, 2.0f, 3.0f, 4.0f, 5.0f)
     val v2 = Array[Float](2.0f, 4.0f, 6.0f, 8.0f, 10.0f)

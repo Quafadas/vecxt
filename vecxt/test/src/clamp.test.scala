@@ -109,4 +109,32 @@ class ClampSuite extends munit.FunSuite:
     val clampedMax = single.clampMax(2.0)
     assertEqualsDouble(clampedMax(0), 2.0, 0.0001) // clamped down
   }
+
+  // Lengths 1..40 cover every vector-body / scalar-tail split; NaN must pass through unchanged everywhere.
+  test("clamp family matches the scalar definition, incl. NaN, Double and Float") {
+    val pool =
+      Array(-5.0, -2.0, -1.5, 0.5, 1.0, 2.5, 3.0, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    def same(a: Double, b: Double) = (a.isNaN && b.isNaN) || a == b
+    for n <- 1 to 40 do
+      val d = Array.tabulate(n)(i => pool((i * 7 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      def ref(x: Double, lo: Double, hi: Double) = if x > hi then hi else if x < lo then lo else x
+      val c = d.clamp(-1.5, 2.5)
+      val cMin = d.clampMin(-1.5)
+      val cMax = d.clampMax(2.5)
+      val fc = f.clamp(-1.5f, 2.5f)
+      val fMin = f.clampMin(-1.5f)
+      val fMax = f.clampMax(2.5f)
+      for i <- 0 until n do
+        val x = d(i)
+        assert(same(c(i), ref(x, -1.5, 2.5)), s"Double clamp n=$n i=$i x=$x got ${c(i)}")
+        assert(same(cMin(i), ref(x, -1.5, Double.PositiveInfinity)), s"Double clampMin n=$n i=$i x=$x")
+        assert(same(cMax(i), ref(x, Double.NegativeInfinity, 2.5)), s"Double clampMax n=$n i=$i x=$x")
+        assert(same(fc(i).toDouble, ref(x, -1.5, 2.5)), s"Float clamp n=$n i=$i x=$x got ${fc(i)}")
+        assert(same(fMin(i).toDouble, ref(x, -1.5, Double.PositiveInfinity)), s"Float clampMin n=$n i=$i x=$x")
+        assert(same(fMax(i).toDouble, ref(x, Double.NegativeInfinity, 2.5)), s"Float clampMax n=$n i=$i x=$x")
+      end for
+    end for
+  }
+
 end ClampSuite

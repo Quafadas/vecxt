@@ -160,55 +160,19 @@ object floatarrays:
       end if
     end argmin
 
-    def minSIMD: Float =
-      var i = 0
-      var acc = Float.PositiveInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v < acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end minSIMD
+    def minSIMD: Float = JsNativeReductions.minF(vec)
 
-    def maxSIMD: Float =
-      var i = 0
-      var acc = Float.NegativeInfinity
-      while i < vec.length do
-        val v = vec(i)
-        if v > acc then acc = v
-        end if
-        i += 1
-      end while
-      acc
-    end maxSIMD
+    def maxSIMD: Float = JsNativeReductions.maxF(vec)
 
     def min: Float = minSIMD
 
     def max: Float = maxSIMD
 
-    def sumSIMD: Float =
-      var sum = 0.0
-      var i = 0
-      while i < vec.length do
-        sum += vec(i)
-        i += 1
-      end while
-      sum.toFloat
-    end sumSIMD
+    def sumSIMD: Float = JsNativeReductions.sumF(vec).toFloat
 
     def sum: Float = sumSIMD
 
-    def productSIMD: Float =
-      var prod = 1.0
-      var i = 0
-      while i < vec.length do
-        prod *= vec(i)
-        i += 1
-      end while
-      prod.toFloat
-    end productSIMD
+    def productSIMD: Float = JsNativeReductions.productF(vec).toFloat
 
     // inline def product: Float = productSIMD
 
@@ -635,23 +599,7 @@ object floatarrays:
       meanAndVariance(VarianceMode.Population)
 
     def meanAndVariance(mode: VarianceMode): MeanAndVarianceF =
-      var mean = 0.0
-      var m2 = 0.0
-      var i = 0
-      while i < vec.length do
-        val n = i + 1
-        val delta = vec(i).toDouble - mean
-        mean += delta / n
-        val delta2 = vec(i).toDouble - mean
-        m2 += delta * delta2
-        i += 1
-      end while
-      val denom = mode match
-        case VarianceMode.Population => vec.length.toDouble
-        case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-      MeanAndVarianceF(mean.toFloat, (m2 / denom).toFloat)
-    end meanAndVariance
+      JsNativeReductions.meanAndVarianceF(vec, mode)
 
     def std: Float = std(VarianceMode.Population)
 
@@ -754,26 +702,7 @@ object floatarrays:
 
     def pearsonCorrelationCoefficient(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
-      val n = vec.length
-      var i = 0
-
-      var sum_x = 0.0
-      var sum_y = 0.0
-      var sum_xy = 0.0
-      var sum_x2 = 0.0
-      var sum_y2 = 0.0
-
-      while i < n do
-        sum_x = sum_x + vec(i)
-        sum_y = sum_y + thatVector(i)
-        sum_xy = sum_xy + vec(i) * thatVector(i)
-        sum_x2 = sum_x2 + vec(i) * vec(i)
-        sum_y2 = sum_y2 + thatVector(i) * thatVector(i)
-        i = i + 1
-      end while
-      ((n * sum_xy - (sum_x * sum_y)) / Math.sqrt(
-        (sum_x2 * n - sum_x * sum_x) * (sum_y2 * n - sum_y * sum_y)
-      )).toFloat
+      JsNativeReductions.pearsonF(vec, thatVector).toFloat
     end pearsonCorrelationCoefficient
 
     def spearmansRankCorrelation(thatVector: Array[Float]): Float =
@@ -817,15 +746,7 @@ object floatarrays:
     end elementRanks
 
     def covariance(thatVector: Array[Float]): Float =
-      val μThis = vec.mean
-      val μThat = thatVector.mean
-      var cv: Double = 0
-      var i: Int = 0
-      while i < vec.length do
-        cv += (vec(i) - μThis) * (thatVector(i) - μThat)
-        i += 1
-      end while
-      (cv / (vec.length - 1)).toFloat
+      (JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)).toFloat
     end covariance
 
     inline def `zeroWhere!`(
