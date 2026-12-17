@@ -50,16 +50,6 @@ object DoubleArraysX:
 
         result
 
-    inline private def leq(a: Double, b: Double): Boolean =
-      val na = java.lang.Double.isNaN(a)
-      val nb = java.lang.Double.isNaN(b)
-      if na && nb then true
-      else if na then false // NaN is treated as larger → goes last
-      else if nb then true
-      else a <= b
-      end if
-    end leq
-
     /** Sorts the given array in ascending order, with NaN values sorted to the end.
       *
       * This follows the IEEE total ordering implemented by `java.lang.Double.compare`, ensuring deterministic placement
