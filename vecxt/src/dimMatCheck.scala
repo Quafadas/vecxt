@@ -101,7 +101,7 @@ object indexCheckMat:
 end indexCheckMat
 
 object dimMatInstantiateCheck:
-  inline def apply[A](raw: Array[A], dim: RowCol) =
+  def apply[A](raw: Array[A], dim: RowCol) =
     val len = genericArray.length(raw)
     if dim._1 < 0 || dim._2 < 0 || dim._1 * dim._2 != len
     then throw InvalidMatrix(dim._1, dim._2, len)

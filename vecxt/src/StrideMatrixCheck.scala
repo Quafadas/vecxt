@@ -101,7 +101,7 @@ object strideMatInstantiateCheck:
   // Neither `.length` (ScalaRunTime.array_length, check C6a) nor `.size` (the same call one frame down inside
   // ArrayOps.size$extension, check C6b) is right here. The concrete overloads below use `.length`, which is a
   // single `arraylength` instruction, and overload resolution picks them whenever the caller's type is concrete.
-  inline def apply[A](raw: Array[A], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
+  def apply[A](raw: Array[A], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
     checkLengths(genericArray.length(raw), rows, cols, rowStride, colStride, offset)
 
   def apply(raw: Array[Double], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =

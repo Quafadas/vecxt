@@ -88,10 +88,10 @@ object MatrixHelper:
     transparent inline def eye[A: ClassTag](dim: RowCol)(using inline onz: OneAndZero[A]): Matrix[A] =
       eyeOf(onz.one, dim)(onz.zero)
 
-    transparent inline def ones[A: ClassTag](dim: RowCol)(using inline onz: OneAndZero[A]): Matrix[A] =
+    def ones[A: ClassTag](dim: RowCol)(using onz: OneAndZero[A]): Matrix[A] =
       fill(onz.one, dim)
 
-    transparent inline def fill[A](singleton: A, dim: RowCol)(using ClassTag[A]): Matrix[A] =
+    def fill[A](singleton: A, dim: RowCol)(using ClassTag[A]): Matrix[A] =
       val (rows, cols) = dim
       val newArr = genericArray.filled[A](rows * cols, singleton)
       Matrix(newArr, dim)
@@ -131,7 +131,7 @@ object MatrixHelper:
       Matrix[A](newArr, row_col)
     end eyeOf
 
-    transparent inline def zeros[A: ClassTag](dim: RowCol)(using onz: OneAndZero[A]): Matrix[A] = fill(onz.zero, dim)
+    def zeros[A: ClassTag](dim: RowCol)(using onz: OneAndZero[A]): Matrix[A] = fill(onz.zero, dim)
 
     transparent inline def zerosOf[A: ClassTag: OneAndZero](zero: A, dim: RowCol): Matrix[A] =
       val (rows, cols) = dim
