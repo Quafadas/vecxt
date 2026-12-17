@@ -204,6 +204,20 @@ class CanarySuite extends munit.FunSuite:
     )
   }
 
+  test("canary — C9 does not count inline$ accessors as library operations") {
+    val desc = "(Lvecxt/ndarray$;[I)[I"
+    def m(calls: CallSite*) =
+      MethodInfo("experiments", "Cheat$", Ratchet.cheatsheet, "run", "()V", 1, 100, Set.empty, false, 0, calls)
+
+    val real = CallSite("vecxt/all$", "sum", "([D)D", 1)
+    // One accessor per inlined copy: exactly the pattern that inflated the #150 denominator.
+    val accessors = (1 to 3).map(i => CallSite("vecxt/NDArrayIntOps$", s"inline$$colMajorStrides$$i$i", desc, 1))
+    val r = Ratchet.of(Seq(m((real +: accessors)*)))
+
+    assertEquals(r.distinctOps, 1, "inline$ accessors were counted, so inlining would grow the denominator")
+    assertEquals(r.totalBytes, 100L, "excluding accessors from the count must not drop the bytes they sit in")
+  }
+
   test("canary — A1 fails an annotation on an inline def") {
     val fs = Checks.a1(sites, methods)
     assert(
