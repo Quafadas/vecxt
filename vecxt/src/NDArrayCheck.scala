@@ -98,7 +98,7 @@ end dimNDArrayCheck
 
 /** shapeCheck validates that all dimensions are > 0. A 0-length shape (0-d array) is valid. */
 object shapeCheck:
-  inline def apply(
+  def apply(
       shape: Array[Int]
   ): Unit =
 

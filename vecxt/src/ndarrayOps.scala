@@ -9,7 +9,7 @@ import vecxt.rangeExtender.MatrixRange.*
 
 object ndarrayOps:
 
-  inline def sameAndContiguousMemoryLayout(a: NDArray[?], b: NDArray[?]): Boolean =
+  def sameAndContiguousMemoryLayout(a: NDArray[?], b: NDArray[?]): Boolean =
     (a.isColMajor && b.isColMajor) || (a.isRowMajor && b.isRowMajor)
 
   extension [A](arr: NDArray[A])
