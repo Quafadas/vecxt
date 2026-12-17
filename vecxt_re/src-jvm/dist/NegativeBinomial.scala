@@ -130,10 +130,10 @@ case class NegativeBinomial(a: Double, b: Double)
 end NegativeBinomial
 
 object NegativeBinomial:
-  inline def fromMeanDispersion(mu: Double, b: Double): NegativeBinomial =
+  def fromMeanDispersion(mu: Double, b: Double): NegativeBinomial =
     NegativeBinomial(mu / b, b)
 
-  inline def poisson(mu: Double): NegativeBinomial =
+  def poisson(mu: Double): NegativeBinomial =
     NegativeBinomial(mu / 1e-12, 1e-12)
 
   /** An NB fit is returned only if its log-likelihood beats Poisson by more than this fraction of Σᵢ (nᵢ·|log μᵢ| +
@@ -518,7 +518,7 @@ object NegativeBinomial:
     end solveEta
 
     // (log(1 + x) − x/(1 + x)) / x², by series for small x to avoid cancellation.
-    inline def fOverX2(x: Double): Double =
+    def fOverX2(x: Double): Double =
       if x < 0.05 then
         // Σ_{j≥2} (−1)ʲ (j − 1)/j · x^(j−2), truncated at j = 14 (error < x¹²)
         var acc = 0.0
@@ -661,7 +661,7 @@ object NegativeBinomial:
     end if
   end volweightedMle
 
-  inline def mleVolumeWeighted(
+  def mleVolumeWeighted(
       observations: Array[Int],
       volumes: Array[Double],
       maxIter: Int = 100,

@@ -278,7 +278,7 @@ object Mixed:
     * @param paretoShape
     *   The Pareto shape parameter for the tail
     */
-  inline def fromValues(values: Array[Double], mixingPoint: Double, paretoShape: Double): Mixed =
+  def fromValues(values: Array[Double], mixingPoint: Double, paretoShape: Double): Mixed =
     Mixed(Empirical.equalWeights(values), mixingPoint, paretoShape)
 
   /** Create a mixed distribution from weighted empirical data.
@@ -292,7 +292,7 @@ object Mixed:
     * @param paretoShape
     *   The Pareto shape parameter for the tail
     */
-  inline def fromWeightedValues(
+  def fromWeightedValues(
       values: Array[Double],
       weights: Array[Double],
       mixingPoint: Double,

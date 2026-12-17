@@ -5,7 +5,7 @@ import mill.scalajslib.api.ModuleKind
 import com.goyeau.mill.scalafix.ScalafixModule
 import mill.api.Task.Simple
 
-import mill.contrib.scoverage.ScoverageModule
+// import mill.contrib.scoverage.ScoverageModule // uncomment with `object coverage` below
 
 object `package` extends Module:
   trait VecxtModule extends PlatformScalaModule with build.VecxtPublishModule:
@@ -27,9 +27,8 @@ object `package` extends Module:
     (os.sub / "src-jvm-native")
   }
 
-  object jvm extends VecxtModule with ScoverageModule:
+  object jvm extends VecxtModule:
     override def scalaVersion = build.V.scalaVersion
-    def scoverageVersion = build.V.scoverageVersion
     override def forkArgs = super.forkArgs() ++ build.vecIncubatorFlag
     override def enableBsp = build.V.jvmBSP
     def mvnDeps = super.mvnDeps() ++ Seq(
@@ -38,13 +37,50 @@ object `package` extends Module:
     )
     def sources = Task(super.sources() ++ jvmNativeSharedSources())
 
-    object test extends VecxtTest, ScalaTests, ScoverageTests:
+    object test extends VecxtTest, ScalaTests:
       def moduleDeps = Seq(jvm)
       override def forkArgs: Simple[Seq[String]] = super.forkArgs() ++ build.vecIncubatorFlag
       override def enableBsp = build.V.jvmBSP
     end test
   end jvm
+
+  /** Opt-in code coverage for `vecxt.jvm`. Kept out of `jvm` itself because `ScoverageTests` swaps the instrumented
+    * classes onto the test classpath, so every ordinary `vecxt.jvm.test` compiled the library twice and tested the
+    * instrumented copy. This module reuses `jvm`'s sources, dependencies and tests and costs nothing until invoked.
+    *
+    * Commented out so it stays out of the build (and out of `resolve`/BSP) day to day. To use it, uncomment this object
+    * and the `ScoverageModule` import at the top of this file, then:
+    *
+    * {{{
+    * ./mill vecxt.coverage.test
+    * ./mill vecxt.coverage.scoverage.htmlReport   # or xmlReport / consoleReport
+    * jwebserver -d out/vecxt/coverage/scoverage/htmlReport.dest
+    * }}}
+    */
+  // object coverage extends ScalaModule with ScoverageModule:
+  //   def scalaVersion = build.V.scalaVersion
+  //   def scoverageVersion = build.V.scoverageVersion
+  //   override def enableBsp = false
+  //   override def sources = Task(jvm.sources())
+  //   override def resources = Task(jvm.resources())
+  //   override def mvnDeps = Task(jvm.mvnDeps())
+  //   override def scalacOptions = Task(jvm.scalacOptions())
+  //   override def forkArgs = Task(jvm.forkArgs())
+
+  //   object test extends ScalaTests, TestModule.Munit, ScoverageTests:
+  //     override def enableBsp = false
+  //     override def sources = Task(jvm.test.sources())
+  //     override def resources = Task(jvm.test.resources())
+  //     override def mvnDeps = Task(jvm.test.mvnDeps())
+  //     override def forkArgs = Task(jvm.test.forkArgs())
+  //   end test
+  // end coverage
+
   object js extends VecxtModule with build.CommonJS:
+    // Tests only check semantics, which the Scala.js optimizer does not change: skipping it makes a test relink after an
+    // edit ~10x faster (3.3 s -> 0.3 s for vecxt). Published artifacts are IR, unaffected. Set here, not on `test`,
+    // because `ScalaJSTests` inherits it from the outer module and overriding it on `test` trips a Mill bug.
+    override def scalaJSOptimizer = Task { false }
     override def mvnDeps = super.mvnDeps()
     def moduleKind = ModuleKind.ESModule
     def sources = Task(super.sources() ++ jsNativeSharedSources())
@@ -62,6 +98,10 @@ object `package` extends Module:
     override def enableBsp = build.V.nativeBSP
 
     object test extends ScalaNativeTests, VecxtTest:
+      // Faster test relinks (11.7 s -> ~7 s for vecxt after an edit); tests check semantics, not speed. Published
+      // artifacts are NIR, unaffected; benchmark.native links with its own settings.
+      override def nativeOptimize = Task { false }
+      override def nativeIncrementalCompilation = Task { true }
       override def moduleDeps = Seq(native)
       override def enableBsp = build.V.nativeBSP
     end test

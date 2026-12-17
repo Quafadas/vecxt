@@ -233,16 +233,16 @@ object TrendAnalysis:
   private val normDist = NormalDistribution.of(0.0, 1.0)
 
   /** Two-tailed p-value from z-statistic using normal approximation */
-  private inline def pValueFromZ(z: Double): Double =
+  private def pValueFromZ(z: Double): Double =
     if z.isNaN || z.isInfinite then Double.NaN
     else 2.0 * (1.0 - normalCdf(math.abs(z)))
 
   /** Standard normal CDF using Apache Commons Math */
-  private inline def normalCdf(x: Double): Double =
+  private def normalCdf(x: Double): Double =
     normDist.cumulativeProbability(x)
 
   /** F-distribution p-value: P(F > f) for right-tailed test */
-  private inline def fDistPValue(f: Double, df1: Int, df2: Int): Double =
+  private def fDistPValue(f: Double, df1: Int, df2: Int): Double =
     if f <= 0 || df1 <= 0 || df2 <= 0 then 1.0
     else
       val fDist = FDistribution.of(df1.toDouble, df2.toDouble)
@@ -251,11 +251,11 @@ object TrendAnalysis:
   private val chiSq1 = ChiSquaredDistribution.of(1.0)
 
   /** Chi-squared(1) p-value: P(X > x) */
-  private inline def chiSq1PValue(x: Double): Double =
+  private def chiSq1PValue(x: Double): Double =
     if x <= 0 then 1.0 else chiSq1.survivalProbability(x)
 
   /** Regularized incomplete beta function using Apache Commons Math */
-  private inline def incompleteBeta(a: Double, b: Double, x: Double): Double =
+  private def incompleteBeta(a: Double, b: Double, x: Double): Double =
     RegularizedBeta.value(x, a, b)
 
   extension (p: Poisson)

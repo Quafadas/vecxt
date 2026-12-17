@@ -20,7 +20,7 @@ object Price:
 
   extension (x: Price)
     /** The canonical value, where `1.0` is par. */
-    inline def canonical: Double = x
+    def canonical: Double = x
 
     /** The price expressed in unit `u`, e.g. `Price(1.02, PriceUnit.One).in(PriceUnit.Pts) == 102.0` */
     def in(u: PriceUnit): Double = PriceUnit.One.convert(x, u)

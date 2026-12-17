@@ -25,7 +25,7 @@ case class RateChangesPerPeriod(factors: Array[Double]):
   end cumulativeFactorsAll
 
   /** Number of periods available */
-  inline def numPeriods: Int = factors.length
+  def numPeriods: Int = factors.length
 
   /** Get the change factor for a specific period.
     *
@@ -36,7 +36,7 @@ case class RateChangesPerPeriod(factors: Array[Double]):
     * @throws IndexOutOfBoundsException
     *   if period is outside the available range
     */
-  inline def factorAt(period: Int): Double = factors(period)
+  def factorAt(period: Int): Double = factors(period)
 
   /** Calculate the cumulative on-leveling factor from a historical period to the current period.
     *
@@ -55,7 +55,7 @@ case class RateChangesPerPeriod(factors: Array[Double]):
     * @return
     *   The cumulative factor to on-level from that period to current
     */
-  inline def cumulativeToCurrentFrom(fromPeriod: Int): Double =
+  def cumulativeToCurrentFrom(fromPeriod: Int): Double =
     if fromPeriod <= 0 then 1.0
     else if fromPeriod >= cumulativeFactorsAll.length then cumulativeFactorsAll.last
     else cumulativeFactorsAll(fromPeriod)
@@ -68,7 +68,7 @@ case class RateChangesPerPeriod(factors: Array[Double]):
     * @return
     *   Array where result(i) is the cumulative factor from period i to current
     */
-  inline def cumulativeFactors(upToPeriod: Int): Array[Double] =
+  def cumulativeFactors(upToPeriod: Int): Array[Double] =
     val n = math.min(upToPeriod, cumulativeFactorsAll.length)
     if n == cumulativeFactorsAll.length then cumulativeFactorsAll.clone()
     else Array.tabulate(n)(i => cumulativeFactorsAll(i))
@@ -84,7 +84,7 @@ case class RateChangesPerPeriod(factors: Array[Double]):
     * @return
     *   Array of on-leveled values
     */
-  inline def onLevel(values: Array[Double], periods: Array[Int]): Array[Double] =
+  def onLevel(values: Array[Double], periods: Array[Int]): Array[Double] =
     require(values.length == periods.length, "values and periods must have the same length")
     // Map periods to cumulative factors, clamping to valid range
     val factors: Array[Double] = Array.tabulate(periods.length) { i =>
@@ -109,7 +109,7 @@ object RateChangesPerPeriod:
     * @return
     *   RateChangesPerPeriod with the rate changes converted to factors
     */
-  inline def fromRateChanges(rateChanges: Array[Double]): RateChangesPerPeriod =
+  def fromRateChanges(rateChanges: Array[Double]): RateChangesPerPeriod =
     RateChangesPerPeriod((rateChanges / 100.0) + 1.0)
   end fromRateChanges
 
@@ -122,7 +122,7 @@ object RateChangesPerPeriod:
     * @return
     *   RateChangesPerPeriod with constant factors
     */
-  inline def constant(numPeriods: Int, factor: Double): RateChangesPerPeriod =
+  def constant(numPeriods: Int, factor: Double): RateChangesPerPeriod =
     RateChangesPerPeriod(Array.fill(numPeriods)(factor))
   end constant
 

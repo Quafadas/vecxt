@@ -9,18 +9,18 @@ trait Rand[T]:
     */
   def draw: T
 
-  inline def get = draw
+  def get = draw
 
   /** Overridden by filter/map/flatmap for monadic invocations. Basically, rejection samplers will return None here */
   def drawOpt: Option[T] = Some(draw)
 
   /** Gets one sample from the distribution. Equivalent to get
     */
-  inline def sample = get
+  def sample = get
 
   /** Gets n samples from the distribution.
     */
-  inline def sample(n: Int): IndexedSeq[T] = IndexedSeq.fill(n)(draw)
+  def sample(n: Int): IndexedSeq[T] = IndexedSeq.fill(n)(draw)
 
   /** Gets n samples from the distribution into a specified collection type.
     */
@@ -41,7 +41,7 @@ trait Rand[T]:
     * @return
     *   an iterator that repeatedly samples
     */
-  inline def samples: Iterator[T] = Iterator.continually(draw)
+  def samples: Iterator[T] = Iterator.continually(draw)
 
   /** Converts a random sampler of one type to a random sampler of another type. Examples: uniform.map(_*2) gives a
     * Rand[Double] in the range [0,2] Equivalently, for(x <- uniform) yield 2*x

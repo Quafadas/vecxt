@@ -19,17 +19,17 @@ import vecxt.all.*
 object ReReporting:
   extension (calcd: (layer: Layer, cededToLayer: Array[Double]))
 
-    inline def attachmentProbability(numIterations: Int, years: Array[Int]): Double =
+    def attachmentProbability(numIterations: Int, years: Array[Int]): Double =
       (groupSum(years, calcd.cededToLayer, numIterations) > 0).trues / numIterations.toDouble
 
-    inline def exhaustionProbability(numIterations: Int, years: Array[Int]): Double =
+    def exhaustionProbability(numIterations: Int, years: Array[Int]): Double =
       val exhaust = exhaustThreshold(calcd.layer)
       (groupSum(years, calcd.cededToLayer, numIterations) > exhaust).trues / numIterations.toDouble
     end exhaustionProbability
 
-    inline def expectedLoss(numIterations: Int): Double = calcd.cededToLayer.sumSIMD / numIterations
+    def expectedLoss(numIterations: Int): Double = calcd.cededToLayer.sumSIMD / numIterations
 
-    inline def std(numIterations: Int, years: Array[Int]): Double =
+    def std(numIterations: Int, years: Array[Int]): Double =
       groupSum(years, calcd.cededToLayer, numIterations).stdDev
 
     /** Efficient single-pass loss report computation.
@@ -50,7 +50,7 @@ object ReReporting:
       * @return
       *   Named tuple with (name, limit, el, stdDev, attachProb, exhaustProb). `limit` is the full (100%) limit.
       */
-    inline def lossReport(
+    def lossReport(
         numIterations: Int,
         years: Array[Int],
         limit: ReportDenominator

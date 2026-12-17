@@ -44,6 +44,10 @@ object `package` extends Module:
   end jvm
 
   object js extends VecxtensionModule with build.CommonJS:
+    // Tests only check semantics, which the Scala.js optimizer does not change: skipping it makes a test relink after an
+    // edit ~10x faster (3.3 s -> 0.3 s for vecxt). Published artifacts are IR, unaffected. Set here, not on `test`,
+    // because `ScalaJSTests` inherits it from the outer module and overriding it on `test` trips a Mill bug.
+    override def scalaJSOptimizer = Task { false }
     def moduleDeps = Seq(build.vecxt.js)
     override def mvnDeps = super.mvnDeps() ++ Seq(
       build.V.laminar,
@@ -66,6 +70,10 @@ object `package` extends Module:
     def enableBsp = false
 
     object test extends ScalaNativeTests, VecxtTest:
+      // Faster test relinks (11.7 s -> ~7 s for vecxt after an edit); tests check semantics, not speed. Published
+      // artifacts are NIR, unaffected; benchmark.native links with its own settings.
+      override def nativeOptimize = Task { false }
+      override def nativeIncrementalCompilation = Task { true }
       override def moduleDeps = Seq(native)
       override def enableBsp = false
     end test

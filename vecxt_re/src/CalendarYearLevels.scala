@@ -29,13 +29,13 @@ case class CalendarYearLevels private (currentYear: Int, years: Array[Int], leve
   require(levels.forall(_ > 0.0), s"all index levels must be > 0, got ${levels.mkString("[", ", ", "]")}")
 
   /** Number of years covered by this index */
-  inline def numYears: Int = years.length
+  def numYears: Int = years.length
 
   /** The earliest year covered */
-  inline def earliestYear: Int = years.last
+  def earliestYear: Int = years.last
 
   /** The latest year covered (always equals currentYear) */
-  inline def latestYear: Int = years.head
+  def latestYear: Int = years.head
 
   /** Get the index level for a specific year.
     *

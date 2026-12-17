@@ -8,11 +8,11 @@ import vecxt.all.*
 
 /** Matrix CSV serialization: each line stores one matrix row. */
 object MatrixIO:
-  private inline def dropLeadingRows(lines: Seq[String], dropRows: Int): Seq[String] =
+  private def dropLeadingRows(lines: Seq[String], dropRows: Int): Seq[String] =
     if dropRows < 0 then throw new IllegalArgumentException(s"dropRows must be non-negative, got $dropRows")
     else lines.drop(dropRows)
 
-  private inline def splitLine(line: String, seperator: Char): Array[String] =
+  private def splitLine(line: String, seperator: Char): Array[String] =
     line.split(java.util.regex.Pattern.quote(seperator.toString), -1).map(_.trim)
 
   // See ArrayIO.parseValue: generic in `A`, but it touches no array at all.
