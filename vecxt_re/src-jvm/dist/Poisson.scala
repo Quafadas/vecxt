@@ -39,7 +39,7 @@ case class Poisson(lambda: Double)
   private val poissonSampler = poissonDistribution.createSampler(rng)
 
   /** Draw a sample from the Poisson distribution */
-  inline def draw: Int = poissonSampler.sample()
+  def draw: Int = poissonSampler.sample()
 
   /** PMF: P(X = k) = λ^k * e^(-λ) / k! */
   def probabilityOf(x: Int): Double =
@@ -51,9 +51,9 @@ case class Poisson(lambda: Double)
     if x < 0 then Double.NegativeInfinity
     else x * logLambda - lambda - LogGamma.value(x + 1)
 
-  inline def mean: Double = lambda
+  def mean: Double = lambda
 
-  inline def variance: Double = lambda
+  def variance: Double = lambda
 
   override def probability(x: Int, y: Int): Double =
     if x >= y then 0.0
@@ -108,7 +108,7 @@ object Poisson:
     * @return
     *   a Poisson distribution with the given mean
     */
-  inline def fromMean(mu: Double): Poisson = Poisson(mu)
+  def fromMean(mu: Double): Poisson = Poisson(mu)
 
   /** Maximum likelihood estimation for Poisson parameter.
     *
@@ -161,7 +161,7 @@ object Poisson:
     (Poisson(lambdaHat), true)
   end volweightedMle
 
-  inline def mleVolumeWeighted(
+  def mleVolumeWeighted(
       observations: Array[Int],
       volumes: Array[Double]
   ): (dist: Poisson, converged: Boolean) = volweightedMle(observations, volumes)
@@ -219,7 +219,7 @@ object Poisson:
     expected(expected.length - 1) = n * (1.0 - poisson.cdf(expected.length - 2))
 
     // Combine adjacent bins until each cell has expected >= minExpected
-    inline def term(o: Int, e: Double): Double = (o - e) * (o - e) / e
+    def term(o: Int, e: Double): Double = (o - e) * (o - e) / e
     var chiSq = 0.0
     var cells = 0
     var obsAccum = 0

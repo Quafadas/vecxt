@@ -27,7 +27,7 @@ object PlatformReporting:
     * @return
     *   Named tuple with all loss report metrics
     */
-  inline def lossReportFast(
+  def lossReportFast(
       calcd: (layer: Layer, cededToLayer: Array[Double]),
       numIterations: Int,
       years: Array[Int],

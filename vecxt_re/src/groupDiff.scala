@@ -6,7 +6,7 @@ package vecxt_re
   *   - Returns differences between consecutive elements within each group
   *   - Each group starts with its first value
   */
-inline def groupDiff(groups: Array[Int], values: Array[Double]): Array[Double] =
+def groupDiff(groups: Array[Int], values: Array[Double]): Array[Double] =
 
   val n = groups.length
   if n == 0 then Array.empty[Double]
@@ -37,7 +37,7 @@ end groupDiff
 
 /** In-place version that modifies the input array directly. More efficient when the original values are not needed.
   */
-inline def groupDiffInPlace(groups: Array[Int], values: Array[Double]): Unit =
+def groupDiffInPlace(groups: Array[Int], values: Array[Double]): Unit =
   val n = groups.length
   if n > 0 then
     var i = 0

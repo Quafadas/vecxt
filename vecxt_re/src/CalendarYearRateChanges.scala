@@ -32,16 +32,16 @@ case class CalendarYearRateChanges private (currentYear: Int, years: Array[Int],
   private val underlying: RateChangesPerPeriod = RateChangesPerPeriod(factors)
 
   /** Number of years covered by this index */
-  inline def numYears: Int = years.length
+  def numYears: Int = years.length
 
   /** The earliest year covered */
-  inline def earliestYear: Int = years.last
+  def earliestYear: Int = years.last
 
   /** The latest year covered (always equals currentYear) */
-  inline def latestYear: Int = years.head
+  def latestYear: Int = years.head
 
   /** The earliest data year which can be on-levelled using only the factors in this index. */
-  inline def earliestOnLevelYear: Int = earliestYear - 1
+  def earliestOnLevelYear: Int = earliestYear - 1
 
   /** Get the change factor for a specific year.
     *

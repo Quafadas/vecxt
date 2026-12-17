@@ -16,7 +16,7 @@ import vecxt.dimensionExtender.DimensionExtender.Dimension
 opaque type LossMatrix = Matrix[Double]
 
 object LossMatrix:
-  inline def apply(m: Matrix[Double]): LossMatrix = m
+  def apply(m: Matrix[Double]): LossMatrix = m
 end LossMatrix
 
 extension (m: LossMatrix)

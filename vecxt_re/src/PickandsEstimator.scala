@@ -224,7 +224,7 @@ object PickandsEstimatorExtensions:
       * @return
       *   The estimated extreme value index γ
       */
-    inline def pickandsEstimator(k: Int): Double = PickandsEstimator(vec, k)
+    def pickandsEstimator(k: Int): Double = PickandsEstimator(vec, k)
 
     /** Computes the Pareto tail index α using the Pickands estimator.
       *
@@ -233,7 +233,7 @@ object PickandsEstimatorExtensions:
       * @return
       *   The estimated tail index α = 1/γ
       */
-    inline def pickandsTailIndex(k: Int): Double = PickandsEstimator.tailIndex(vec, k)
+    def pickandsTailIndex(k: Int): Double = PickandsEstimator.tailIndex(vec, k)
 
     /** Computes a Pickands plot for this data.
       *
@@ -246,7 +246,7 @@ object PickandsEstimatorExtensions:
       * @return
       *   PickandsPlotResult with k values and estimates
       */
-    inline def pickandsPlot(
+    def pickandsPlot(
         kMin: Int = 1,
         kMax: Int = -1,
         step: Int = 1

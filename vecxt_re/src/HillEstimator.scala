@@ -256,7 +256,7 @@ object HillEstimatorExtensions:
       * @return
       *   The estimated tail index α
       */
-    inline def hillEstimator(k: Int, convention: HillConvention = HillConvention.MaxLikelihood): Double =
+    def hillEstimator(k: Int, convention: HillConvention = HillConvention.MaxLikelihood): Double =
       HillEstimator(vec, k, convention)
 
     /** Computes a Hill plot for this data.
@@ -272,7 +272,7 @@ object HillEstimatorExtensions:
       * @return
       *   HillPlotResult with k values and estimates
       */
-    inline def hillPlot(
+    def hillPlot(
         kMin: Int = -1,
         kMax: Int = -1,
         step: Int = 1,

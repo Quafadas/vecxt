@@ -28,7 +28,7 @@ object Rel:
 
   extension (x: Rel)
     /** The canonical value, where `1.0` is 100%. */
-    inline def canonical: Double = x
+    def canonical: Double = x
 
     /** The value expressed in unit `u`, e.g. `Rel(0.005, PriceUnit.One).in(PriceUnit.Bps) == 50.0` */
     def in(u: PriceUnit): Double = PriceUnit.One.convert(x, u)
@@ -54,7 +54,7 @@ object Rel:
   // vecxt is called by its qualified name: importing its operators here would clash with the ones defined above.
   extension (xs: Array[? <: Rel])
     @targetName("canonicalArr")
-    inline def canonical: Array[Double] = xs.asInstanceOf[Array[Double]]
+    def canonical: Array[Double] = xs.asInstanceOf[Array[Double]]
   end extension
 
   extension [R <: Rel](xs: Array[? <: R])

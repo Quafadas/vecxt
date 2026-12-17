@@ -4,11 +4,11 @@ import scala.math.Numeric
 import scala.reflect.ClassTag
 
 object ArrayIO:
-  private inline def dropLeadingRows(lines: Seq[String], dropRows: Int): Seq[String] =
+  private def dropLeadingRows(lines: Seq[String], dropRows: Int): Seq[String] =
     if dropRows < 0 then throw new IllegalArgumentException(s"dropRows must be non-negative, got $dropRows")
     else lines.drop(dropRows)
 
-  private inline def splitLine(line: String, seperator: Char): Array[String] =
+  private def splitLine(line: String, seperator: Char): Array[String] =
     line.split(java.util.regex.Pattern.quote(seperator.toString), -1).map(_.trim)
 
   // Generic, but there is no array in sight: it summons `Numeric[A]` and parses a `String`. `inline` here was the
