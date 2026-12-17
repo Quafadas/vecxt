@@ -1,8 +1,0 @@
-{
-  "servers": {
-    "vecxt-metals": {
-      "url": "http://localhost:51891/mcp",
-      "type": "http"
-    }
-  }
-}

@@ -45,3 +45,6 @@ scripts/cellar
 experiments/src/bhd.scala
 
 .cellar/
+
+# Metals writes a per-session port here
+.vscode/mcp.json
