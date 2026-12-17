@@ -22,6 +22,17 @@ Each module contains it's own build definition in the package.mill file in it's 
 - Format code with `./mill mill.scalalib.scalafmt.ScalafmtModule/`. CI will enforce formatting, and will fail if code is not formatted.
 - If you see an error like this is JS `[error] @scala.scalajs.js.annotation.internal.JSType is for compiler internal use only. Do not use it yourself.`, run `./mill clean vecxt.js._` to clear the build cache.
 - To run a specific main class, use the runMain command and specify the package. `./mill experiments.runMain testCheatsheet` for example.
+- Code coverage is opt-in and lives in its own module, so ordinary test runs never compile instrumented classes: `./mill vecxt.coverage.test` then `./mill vecxt.coverage.scoverage.htmlReport` (or `consoleReport`).
+
+## Metals / BSP
+
+A Metals MCP server may be configured in `.mcp.json` (`vecxt-metals`). It only sees modules that are exposed over BSP, and most non-JVM modules are hidden to keep IDE import and build times down:
+
+- `build.mill` (`object V`): `jvmBSP = true`, `jsBSP = false`, `nativeBSP = false`. These flags drive `vecxt`, `vecxt_io` and `jsSite`.
+- `vecxt_re` and `vecxtensions` hard-code `enableBsp = false` for their JS and Native modules (and tests).
+- `benchmark` and `benchmark_vs_breeze` set `enableBsp = false`.
+
+So Metals tools (compile, inspect, usages, test) cover JVM code only. For JS, Native or benchmark code, use `./mill` directly. If a task is substantially cross-platform, consider flipping `jsBSP` / `nativeBSP` (and the hard-coded flags above) to `true` and re-importing the build, at the cost of slower imports.
 
 ## Inlining
 
