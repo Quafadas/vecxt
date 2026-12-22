@@ -9,7 +9,8 @@ import vecxt.decimal64.Decimal64Arrays.*
   *
   *   - `cents`: every value has scale 2, as when parsing "12.30". The case the kernel is for.
   *   - `canonized`: the same amounts without trailing zeros, as arithmetic returns them, so about 10% have another
-  *     exponent. The kernel tries every block, then falls back to `+`: this measures the cost of a wrong guess.
+  *     exponent and every block is rescaled.
+  *   - `scattered`: scales from -20 to 20, so sums round and every block falls back to `+`: the cost of a wrong guess.
   *
   * {{{
   * ./mill decimal64.benchmark.microbench Decimal64Sum -wi 3 -i 5 -w 1 -r 1 -f 1
@@ -22,7 +23,7 @@ class Decimal64SumBenchmark:
   @Param(Array("10", "1000", "100000"))
   var len: Int = 0
 
-  @Param(Array("cents", "canonized"))
+  @Param(Array("cents", "canonized", "scattered"))
   var data: String = ""
 
   var arr: Array[Decimal64] = Array.empty
@@ -31,7 +32,8 @@ class Decimal64SumBenchmark:
   def setup(): Unit =
     val rand = new scala.util.Random(0)
     arr = Array.fill(len) {
-      val x = Decimal64.fromBigDecimal(java.math.BigDecimal.valueOf(rand.nextLong(2000000L) - 1000000L, 2))
+      val scale = if data == "scattered" then rand.nextInt(41) - 20 else 2
+      val x = Decimal64.fromBigDecimal(java.math.BigDecimal.valueOf(rand.nextLong(2000000L) - 1000000L, scale))
       if data == "canonized" then x.canonize() else x
       end if
     }

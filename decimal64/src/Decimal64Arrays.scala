@@ -27,8 +27,17 @@ object Decimal64Arrays:
   /** Keeps sums of significands far from overflow: 512 * 2^53 = 2^62. */
   private final val BlockSize = 512
 
-  /** 10^0 to 10^15 */
-  private final val Pow10s: Array[Long] = Array.iterate(1L, 16)(_ * 10L)
+  /** The largest power of 10 below 2^53 is 10^15. */
+  private final val MaxRescale = 15
+
+  /** Indexed by the distance between any two exponents: the factor to rescale a significand, and the largest
+    * significand for which the product stays below 2^53. Beyond `MaxRescale` both are 0, so only zeros pass.
+    */
+  private final val Pow10s: Array[Long] = Array.tabulate(1024)(d => if d <= MaxRescale then pow10(d) else 0L)
+  private final val RescaleLimits: Array[Long] =
+    Array.tabulate(1024)(d => if d <= MaxRescale then SignificandMask / pow10(d) else 0L)
+
+  private def pow10(n: Int): Long = (0 until n).foldLeft(1L)((p, _) => p * 10L)
 
   extension (xs: Array[Decimal64])
     /** The same array seen as raw bits, without copying. */
@@ -37,8 +46,9 @@ object Decimal64Arrays:
     /** Sum of all elements, canonized; zero for an empty array.
       *
       * Bit for bit the result of `xs.foldLeft(Decimal64.fromInt(0))(_ + _)`, including where that rounds. Blocks whose
-      * elements share one exponent (e.g. a column of amounts in cents) and whose partial sums cannot round are added
-      * with SIMD, the rest with `+`.
+      * elements share one exponent (e.g. a column of amounts in cents) are added with SIMD. Blocks of nearby exponents
+      * (e.g. the same amounts without trailing zeros) are rescaled to the smallest one first. Blocks in which a partial
+      * sum could round are added with `+`.
       */
     def sum: Decimal64 =
       val arr = xs.bits
@@ -86,13 +96,55 @@ object Decimal64Arrays:
       end while
 
       if (difference & ExponentMask) == 0L && isExact(acc, exponent, magnitude) then
-        val total = signed + inUnitsOf(acc, exponent)
-        val sum = (total & SignMask) | exponent | Math.abs(total)
-        Decimal64.toUnderlying(Decimal64.fromUnderlying(sum).canonize())
-      else addBlockScalar(acc, arr, from, until)
+        canonicalSum(signed + inUnitsOf(acc, exponent), exponent)
+      else if magnitude > SignificandMask then addBlockScalar(acc, arr, from, until) // rescaling only increases it
+      else addBlockRescaled(acc, arr, from, until)
       end if
     end if
   end addBlock
+
+  /** As `addBlock`, for elements with different exponents: rescales them, and `acc`, to the smallest exponent. */
+  private def addBlockRescaled(acc: Long, arr: Array[Long], from: Int, until: Int): Long =
+    var minV = LongVector.broadcast(Species, if acc == Zero then ExponentMask else acc & ExponentMask)
+    val vectorEnd = from + Species.loopBound(until - from)
+    var i = from
+    while i < vectorEnd do
+      minV = minV.min(LongVector.fromArray(Species, arr, i).and(ExponentMask))
+      i += Lanes
+    end while
+    var exponent = minV.reduceLanes(VectorOperators.MIN)
+    while i < until do
+      exponent = Math.min(exponent, arr(i) & ExponentMask)
+      i += 1
+    end while
+
+    // Scalar, because it needs a table lookup and a 64-bit multiplication per lane.
+    var signed = 0L
+    var magnitude = 0L
+    var invalid = 0L // negative if any element isn't small, or is too large to rescale
+    i = from
+    while i < until do
+      val x = arr(i)
+      val m = x & SignificandMask
+      val s = x >> 63
+      val distance = (((x & ExponentMask) - exponent) >>> ExponentShift).toInt
+      val rescaled = m * Pow10s(distance)
+      signed += (rescaled ^ s) - s
+      magnitude += rescaled
+      invalid |= (RescaleLimits(distance) - m) | ((x << 1) & (x << 2))
+      i += 1
+    end while
+
+    // If `invalid` isn't set, then `magnitude` didn't overflow: it is at most 512 * 2^53
+    if invalid >= 0L && isExact(acc, exponent, magnitude) then canonicalSum(signed + inUnitsOf(acc, exponent), exponent)
+    else addBlockScalar(acc, arr, from, until)
+    end if
+  end addBlockRescaled
+
+  private def canonicalSum(total: Long, exponent: Long): Long =
+    Decimal64.toUnderlying(
+      Decimal64.fromUnderlying((total & SignMask) | exponent | Math.abs(total)).canonize()
+    )
 
   /** Whether elements with this exponent and this sum of absolute significands can be added to the canonical `acc` in
     * any order without rounding: every partial sum is then a multiple of 10^exponent below 2^53 units.
@@ -103,7 +155,7 @@ object Decimal64Arrays:
     else if (acc & LargeMask) == LargeMask then false
     else
       val k = ((acc & ExponentMask) - exponent) >> ExponentShift
-      k >= 0 && k < Pow10s.length && (acc & SignificandMask) <= (SignificandMask - magnitude) / Pow10s(k.toInt)
+      k >= 0 && k <= MaxRescale && (acc & SignificandMask) <= (SignificandMask - magnitude) / Pow10s(k.toInt)
 
   /** Signed significand of `acc` rescaled to the given exponent. Requires `isExact`. */
   private def inUnitsOf(acc: Long, exponent: Long): Long =

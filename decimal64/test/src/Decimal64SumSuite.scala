@@ -67,6 +67,19 @@ class Decimal64SumSuite extends munit.FunSuite:
   checkAll("scale changes between blocks")((r, i) => dec(r.nextLong(20000000L) - 10000000L, i / 512))
   checkAll("scale changes in the other direction")((r, i) => dec(r.nextLong(20000000L) - 10000000L, 4 - i / 512))
   checkAll("blocks far apart in scale")((r, i) => dec(r.nextLong(20000L), if i / 512 % 2 == 0 then -20 else 20))
+  checkAll("nearby scales, sums cross 2^53 and round")((r, _) => dec(r.nextLong(20000000000L), r.nextInt(5)))
+  checkAll("rescaled significands near 2^53")((r, i) =>
+    val d = r.nextInt(17)
+    if i % 200 == 3 then dec(Math.max(0L, maxSmall / BigDecimal.TEN.pow(d).longValue + r.nextInt(3) - 1), 2 - d)
+    else dec(0L, 2)
+    end if
+  )
+  checkAll("nearby scales with distant zeros")((r, _) =>
+    if r.nextInt(5) == 0 then dec(0L, -300) else dec(r.nextLong(2000L) - 1000L, r.nextInt(3))
+  )
+  checkAll("nearby scales and rare large significands")((r, _) =>
+    if r.nextInt(500) == 0 then dec(maxSignificand - r.nextInt(3), 0) else dec(r.nextLong(1000L), r.nextInt(3))
+  )
   checkAll("a rare odd scale")((r, _) => dec(r.nextLong(2000000L), if r.nextInt(600) == 0 then 3 else 2))
   checkAll("zeros of both signs")((r, _) =>
     Decimal64.fromUnderlying(0x31a0000000000000L | (if r.nextBoolean() then Long.MinValue else 0L))
