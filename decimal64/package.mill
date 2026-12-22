@@ -12,7 +12,7 @@ import microbench.mill.*
   *
   * {{{
   * ./mill decimal64.test                   # our tests
-  * ./mill decimal64.conformance            # upstream's spec: as is, and again with `+` / `-` routed through our kernel
+  * ./mill decimal64.conformance            # upstream's spec: as is, and again with its operators routed through our kernels
   * ./mill decimal64.benchmark.microbench   # against a loop over upstream's `+`
   * }}}
   */
@@ -77,8 +77,8 @@ object `package` extends ScalaModule:
     /** One JVM per copy of the spec: they are independent and take a while. */
     override def testForkGrouping = Task { discoveredTestClasses().map(Seq(_)) }
 
-    /** Upstream's spec twice: untouched, and moved to our package, where `ArrayBackedDecimal64.scala` shadows `+` and
-      * `-`. Only the package clause changes (plus an import of `Decimal64`), and the build fails if it isn't found.
+    /** Upstream's spec twice: untouched, and moved to our package, where `ArrayBackedDecimal64.scala` shadows the
+      * operators. Only the package clause changes (plus an import of `Decimal64`), and the build fails if it isn't found.
       */
     override def generatedSources = Task {
       val spec = os.read(
