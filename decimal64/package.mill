@@ -14,6 +14,7 @@ import microbench.mill.*
   * ./mill decimal64.test                   # our tests
   * ./mill decimal64.conformance            # upstream's spec: as is, and again with its operators routed through our kernels
   * ./mill decimal64.benchmark.microbench   # against a loop over upstream's `+`
+  * ./mill decimal64.proposal.test          # the scalar `sum` proposed to upstream, see `proposal/sum.patch`
   * }}}
   */
 object `package` extends ScalaModule:
@@ -44,6 +45,30 @@ object `package` extends ScalaModule:
       Seq(PathRef(upstreamCheckout().path / "jsoniter-scala-decimal64" / "jvm-native" / "src" / "main" / "scala-3"))
     }
   end upstream
+
+  /** Upstream with `sum.patch` applied: a plain scalar `Decimal64.sum(Array[Decimal64])`, without the Vector API. It shows
+    * what upstream could gain from the algorithm alone.
+    */
+  object proposal extends UpstreamModule:
+    def patch = Task.Source("sum.patch")
+
+    override def generatedSources = Task {
+      val rel = os.sub / "jsoniter-scala-decimal64" / "jvm-native"
+      os.copy(upstreamCheckout().path / rel, Task.dest / rel, createFolders = true)
+      os.call(("git", "apply", patch().path), cwd = Task.dest, env = Map("GIT_CEILING_DIRECTORIES" -> Task.dest.toString))
+      Seq(PathRef(Task.dest / rel / "src" / "main" / "scala-3"))
+    }
+
+    object test extends ScalaTests, TestModule.Munit:
+      override def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scalameta::munit::${build.V.munitVersion}")
+    end test
+
+    object benchmark extends ScalaModule with MicrobenchJvmModule:
+      def scalaVersion: Simple[String] = build.V.scalaVersion
+      override def enableBsp = false
+      override def moduleDeps = Seq(proposal)
+    end benchmark
+  end proposal
 
   /** Only used by upstream's spec, which cross-checks against its JSON codec. */
   object upstreamCore extends UpstreamModule:

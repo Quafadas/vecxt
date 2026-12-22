@@ -59,6 +59,21 @@ class Decimal64OpsBenchmark:
   def max_kernel(bh: Blackhole): Unit = bh.consume(Decimal64.toUnderlying(arr.max))
 
   @Benchmark
+  def min_loop(bh: Blackhole): Unit =
+    var best = arr(0)
+    var i = 1
+    while i < arr.length do
+      if Decimal64.<(arr(i))(best) then best = arr(i)
+      end if
+      i += 1
+    end while
+    bh.consume(Decimal64.toUnderlying(best))
+  end min_loop
+
+  @Benchmark
+  def min_kernel(bh: Blackhole): Unit = bh.consume(Decimal64.toUnderlying(arr.min))
+
+  @Benchmark
   def dot_loop(bh: Blackhole): Unit =
     var acc = Decimal64.fromInt(0)
     var i = 0
@@ -113,6 +128,20 @@ class Decimal64OpsBenchmark:
 
   @Benchmark
   def add_kernel(bh: Blackhole): Unit = bh.consume(arr + others)
+
+  @Benchmark
+  def sub_loop(bh: Blackhole): Unit =
+    val out = new Array[Decimal64](arr.length)
+    var i = 0
+    while i < arr.length do
+      out(i) = Decimal64.-(arr(i))(others(i))
+      i += 1
+    end while
+    bh.consume(out)
+  end sub_loop
+
+  @Benchmark
+  def sub_kernel(bh: Blackhole): Unit = bh.consume(arr - others)
 
   /** The kernel, then the removal of trailing zeros that it avoids, for the same bits as `add_loop`. */
   @Benchmark
