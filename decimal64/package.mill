@@ -1,0 +1,134 @@
+package build.decimal64
+
+import mill.*, scalalib.*
+import mill.api.Task.Simple
+import microbench.mill.*
+
+/** Experiment: Vector API kernels over `Array[Decimal64]`, JVM only, unpublished.
+  *
+  * `Decimal64` comes from jsoniter-scala, which has not released it yet, so it is compiled from a pinned upstream
+  * commit rather than copied here. To pick up upstream changes, bump [[upstreamCommit]]. Once it is on Maven Central,
+  * `upstream` and `upstreamCore` can become ordinary `mvnDeps`; only the spec would still come from git.
+  *
+  * {{{
+  * ./mill decimal64.test                   # our tests
+  * ./mill decimal64.conformance            # upstream's spec: as is, and again with its operators routed through our kernels
+  * ./mill decimal64.benchmark.microbench   # against a loop over upstream's `+`
+  * ./mill decimal64.proposal.test          # the scalar `sum` proposed to upstream, see `proposal/sum.patch`
+  * }}}
+  */
+object `package` extends ScalaModule:
+  def scalaVersion: Simple[String] = build.V.scalaVersion
+  override def moduleDeps = Seq(upstream)
+  override def forkArgs: Simple[Seq[String]] = super.forkArgs() ++ build.vecIncubatorFlag
+
+  def upstreamCommit: Simple[String] = "ec2a85df9626dda46b131052292e063465384a7f"
+
+  /** Upstream checkout. The commit hash pins the content, so no separate checksum is needed. */
+  def upstreamCheckout: Simple[PathRef] = Task {
+    def git(args: String*) = os.call("git" +: args, cwd = Task.dest, stdout = os.Pipe, stderr = os.Inherit)
+    git("init", "-q")
+    git("fetch", "-q", "--depth", "1", "https://github.com/plokhotnyuk/jsoniter-scala.git", upstreamCommit())
+    git("checkout", "-q", "FETCH_HEAD")
+    os.remove.all(Task.dest / ".git")
+    PathRef(Task.dest)
+  }
+
+  trait UpstreamModule extends ScalaModule:
+    def scalaVersion: Simple[String] = build.V.scalaVersion
+    override def scalacOptions = super.scalacOptions() ++ Seq("-source:3.3", "-nowarn")
+    override def enableBsp = false
+  end UpstreamModule
+
+  object upstream extends UpstreamModule:
+    override def generatedSources = Task {
+      Seq(PathRef(upstreamCheckout().path / "jsoniter-scala-decimal64" / "jvm-native" / "src" / "main" / "scala-3"))
+    }
+  end upstream
+
+  /** Upstream with `sum.patch` applied: a plain scalar `Decimal64.sum(Array[Decimal64])`, without the Vector API. It shows
+    * what upstream could gain from the algorithm alone.
+    */
+  object proposal extends UpstreamModule:
+    def patch = Task.Source("sum.patch")
+
+    override def generatedSources = Task {
+      val rel = os.sub / "jsoniter-scala-decimal64" / "jvm-native"
+      os.copy(upstreamCheckout().path / rel, Task.dest / rel, createFolders = true)
+      os.call(("git", "apply", patch().path), cwd = Task.dest, env = Map("GIT_CEILING_DIRECTORIES" -> Task.dest.toString))
+      Seq(PathRef(Task.dest / rel / "src" / "main" / "scala-3"))
+    }
+
+    object test extends ScalaTests, TestModule.Munit:
+      override def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scalameta::munit::${build.V.munitVersion}")
+    end test
+
+    object benchmark extends ScalaModule with MicrobenchJvmModule:
+      def scalaVersion: Simple[String] = build.V.scalaVersion
+      override def enableBsp = false
+      override def moduleDeps = Seq(proposal)
+    end benchmark
+  end proposal
+
+  /** Only used by upstream's spec, which cross-checks against its JSON codec. */
+  object upstreamCore extends UpstreamModule:
+    override def generatedSources = Task {
+      val core = upstreamCheckout().path / "jsoniter-scala-core"
+      Seq(
+        PathRef(core / "shared" / "src" / "main" / "scala"),
+        PathRef(core / "jvm-native" / "src" / "main" / "scala"),
+        PathRef(core / "jvm" / "src" / "main" / "scala"),
+        PathRef(core / "jvm" / "src" / "main" / "java")
+      )
+    }
+  end upstreamCore
+
+  object test extends ScalaTests, TestModule.Munit:
+    override def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scalameta::munit::${build.V.munitVersion}")
+    override def forkArgs: Simple[Seq[String]] = super.forkArgs() ++ build.vecIncubatorFlag
+  end test
+
+  object conformance extends ScalaTests, TestModule.ScalaTest:
+    override def moduleDeps = super.moduleDeps ++ Seq(upstreamCore)
+    override def mvnDeps = super.mvnDeps() ++ Seq(
+      mvn"org.scalatest::scalatest::3.2.20",
+      mvn"org.scalatestplus::scalacheck-1-19::3.2.20.0"
+    )
+    override def forkArgs: Simple[Seq[String]] = super.forkArgs() ++ build.vecIncubatorFlag
+
+    override def scalacOptions = super.scalacOptions() ++ Seq("-source:3.3", "-nowarn")
+
+
+    /** One JVM per copy of the spec: they are independent and take a while. */
+    override def testForkGrouping = Task { discoveredTestClasses().map(Seq(_)) }
+
+    /** Upstream's spec twice: untouched, and moved to our package, where `ArrayBackedDecimal64.scala` shadows the
+      * operators. Only the package clause changes (plus an import of `Decimal64`), and the build fails if it isn't found.
+      */
+    override def generatedSources = Task {
+      val spec = os.read(
+        upstreamCheckout().path / "jsoniter-scala-decimal64" / "shared" / "src" / "test" / "scala-3" / "com" / "github" /
+          "plokhotnyuk" / "jsoniter_scala" / "decimal64" / "Decimal64Spec.scala"
+      )
+      val clause = "\npackage com.github.plokhotnyuk.jsoniter_scala.decimal64\n"
+      require(spec.split(clause, -1).length == 2, "upstream's spec moved to another package")
+      os.write(Task.dest / "upstream" / "Decimal64Spec.scala", spec, createFolders = true)
+      os.write(
+        Task.dest / "arrays" / "Decimal64Spec.scala",
+        spec.replace(
+          clause,
+          "\npackage vecxt.decimal64.conformance\n\nimport com.github.plokhotnyuk.jsoniter_scala.decimal64.Decimal64\n"
+        ),
+        createFolders = true
+      )
+      Seq(PathRef(Task.dest))
+    }
+  end conformance
+
+  object benchmark extends ScalaModule with MicrobenchJvmModule:
+    def scalaVersion: Simple[String] = build.V.scalaVersion
+    override def enableBsp = false
+    override def moduleDeps = Seq(build.decimal64)
+    override def forkArgs: Simple[Seq[String]] = super.forkArgs() ++ build.vecIncubatorFlag
+  end benchmark
+end `package`
