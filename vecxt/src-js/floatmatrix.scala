@@ -111,16 +111,8 @@ object JsFloatMatrix:
 
     end `matmulInPlace!`
 
-    /** Writes `alpha * (m @@ vec) + beta * y` into `y` in place, via the stdlib `sgemv` shim. JS counterpart of
-      * `JvmFloatMatrix.*=`; see `JvmDoubleMatrix.*=` for the reasoning behind the guards.
-      *
-      * Like the `Double` shim, `sgemv` takes an `order` argument, so a layout is stated rather than corrected for: a
-      * `colStride == 1` operand is `"row-major"` with `lda = rowStride`, a `rowStride == 1` one is `"column-major"`
-      * with `lda = colStride`, and both keep `"no-transpose"` and the natural `(rows, cols)`.
-      *
-      * Offset views take the elementwise branch, as they do for `Double` here: the facade has no offset parameter and
-      * slicing to fake one would add another copy to a path that already marshals the whole backing array into a
-      * `Float32Array` and the result back out.
+    /** Writes `alpha * (m @@ vec) + beta * y` into `y` in place, for any layout. JS counterpart of `JvmFloatMatrix.*=`,
+      * using the plain loops in [[JsGemv]].
       *
       * @param vec
       *   the vector to multiply by; must have length `m.cols`
@@ -134,44 +126,7 @@ object JsFloatMatrix:
       if y.length != m.rows then
         throw new IllegalArgumentException(s"Destination length ${y.length} != expected ${m.rows}")
       end if
-      val nonEmpty = m.rows > 0 && m.cols > 0
-      val asColMajor = nonEmpty && m.offset == 0 && m.rowStride == 1 && m.colStride >= m.rows
-      val asRowMajor = nonEmpty && m.offset == 0 && m.colStride == 1 && m.rowStride >= m.cols
-
-      if asColMajor || asRowMajor then
-        val yBuf = new Float32Array(y.toJSArray)
-        sgemv(
-          if asColMajor then "column-major" else "row-major",
-          "no-transpose",
-          m.rows,
-          m.cols,
-          alpha,
-          new Float32Array(m.raw.toJSArray),
-          if asColMajor then m.colStride else m.rowStride,
-          new Float32Array(vec.toJSArray),
-          1,
-          beta,
-          yBuf,
-          1
-        )
-        var i = 0
-        while i < m.rows do
-          y(i) = yBuf(i)
-          i += 1
-        end while
-      else
-        var i = 0
-        while i < m.rows do
-          var acc = 0.0f
-          var j = 0
-          while j < m.cols do
-            acc += m.raw(m.layout.linearIndex(i, j)) * vec(j)
-            j += 1
-          end while
-          y(i) = if beta == 0.0f then alpha * acc else alpha * acc + beta * y(i)
-          i += 1
-        end while
-      end if
+      JsGemv(m.rows, m.cols, alpha, m.raw, m.offset, m.rowStride, m.colStride, vec, beta, y)
     end *=
 
     /** Matrix-vector product: returns `m @@ vec` as a fresh array. Wrapper over [[*=]] with `beta = 0`. Two arities
