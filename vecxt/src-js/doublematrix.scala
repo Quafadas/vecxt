@@ -1,8 +1,5 @@
 package vecxt
 
-import scala.scalajs.js.JSConverters.*
-import scala.scalajs.js.typedarray.Float64Array
-
 import vecxt.MatrixInstance.*
 import vecxt.matrix.*
 
@@ -135,93 +132,41 @@ object JsDoubleMatrix:
 
     end +=
 
-    /** Writes `alpha * (m @@ b) + beta * c` into `c` in place, via a JS `dgemm` shim.
+    /** Writes `alpha * (m @@ b) + beta * c` into `c` in place, using the plain loops in [[JsGemm]].
       *
-      * `c` must already be shaped `(m.rows, b.cols)` and dense column-major — `ldc` is hardcoded to `m.rows` below, and
-      * `dgemm` also reads `c` when `beta != 0`, so any other shape or layout would be silently written to (or read
-      * from) incorrectly rather than rejected. Use `matmul`/`@@` instead if you don't already have a conforming `c` to
-      * write into; they allocate one for you.
+      * `c` must already be shaped `(m.rows, b.cols)` and dense column-major — `JsGemm` assumes it, and also reads `c`
+      * when `beta != 0`, so any other shape or layout would be silently written to (or read from) incorrectly rather
+      * than rejected. Use `matmul`/`@@` instead if you don't already have a conforming `c` to write into; they allocate
+      * one for you.
       */
     def `matmulInPlace!`(b: Matrix[Double], c: Matrix[Double], alpha: Double = 1.0, beta: Double = 0.0): Unit =
       dimMatCheck(m, b)
       matmulOutputCheck(m, b, c)
-      println("PERFORMING WARNING in matmul on JS")
-      println("THIS method copies into native JS types. Then copies back out. Expect catastrophic performance.")
 
-      if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
-        val lda = if m.isDenseColMajor then m.rows else m.cols
-        val ldb = if b.isDenseColMajor then b.rows else b.cols
-
-        val transB = if b.isDenseColMajor then "no-transpose" else "transpose"
-        val transA = if m.isDenseColMajor then "no-transpose" else "transpose"
-
-        // `order` is always "column-major" here, deliberately, even when both operands are dense row-major:
-        // `transA`/`transB`/`lda`/`ldb` above are the standard "always column-major" transpose trick (checked
-        // against @stdlib/blas's own dgemm source — order alone selects the (stride1, stride2) pair, independent
-        // of trans; trans then says whether to read that pair as (row, col) or swap them). Switching `order` to
-        // "row-major" here without also inverting `transA`/`transB` would ask dgemm to apply the transpose trick
-        // *and* reinterpret the raw strides as row-major, i.e. transpose twice.
-        val outArr = new Float64Array(c.raw.toJSArray)
-        dgemm(
-          "column-major",
-          transA,
-          transB,
-          m.rows,
-          b.cols,
-          m.cols,
-          alpha,
-          new Float64Array(m.raw.toJSArray),
-          lda,
-          new Float64Array(b.raw.toJSArray),
-          ldb,
-          beta,
-          outArr,
-          m.rows
-        )
-        // copy result back into c.raw (Scala Array[Double]) element-wise
-        val copyLen = Math.min(outArr.length, c.raw.length)
-        var ci = 0
-        while ci < copyLen do
-          c.raw(ci) = outArr(ci)
-          ci += 1
-        end while
-      else if blasLeadingDimensionCheck(m) && blasLeadingDimensionCheck(b) then
-        val transB = if b.rowStride == 1 then "no-transpose" else "transpose"
-        val transA = if m.rowStride == 1 then "no-transpose" else "transpose"
-
-        // See the fully-dense branch above: `order` stays "column-major" regardless of m/b's own orientation,
-        // since transA/transB/lda/ldb already implement the transpose trick for that fixed order.
-        val outArr = new Float64Array(c.raw.toJSArray)
-        dgemm(
-          "column-major",
-          transA,
-          transB,
-          m.rows,
-          b.cols,
-          m.cols,
-          alpha,
-          // convert backing Scala Array[Double] to Float64Array slice (copies)
-          new Float64Array(m.raw.toJSArray).subarray(m.offset),
-          if m.rowStride == 1 then m.colStride else m.rowStride,
-          new Float64Array(b.raw.toJSArray).subarray(b.offset),
-          if b.rowStride == 1 then b.colStride else b.rowStride,
-          beta,
-          outArr,
-          m.rows
-        )
-        // copy result back into c.raw (Scala Array[Double]) element-wise
-        val copyLen2 = Math.min(outArr.length, c.raw.length)
-        var cj = 0
-        while cj < copyLen2 do
-          c.raw(cj) = outArr(cj)
-          cj += 1
-        end while
-      else
+      val bothDense = m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout
+      if !bothDense && !(blasLeadingDimensionCheck(m) && blasLeadingDimensionCheck(b)) then
         throw UnsupportedLayoutException(
           s"matmulInPlace! does not support this combination of matrix layouts. m: ${m.layoutString}, b: ${b.layoutString}"
         )
       end if
 
+      JsGemm(
+        m.rows,
+        b.cols,
+        m.cols,
+        alpha,
+        m.raw,
+        m.offset,
+        m.rowStride,
+        m.colStride,
+        b.raw,
+        b.offset,
+        b.rowStride,
+        b.colStride,
+        beta,
+        c.raw,
+        c.offset
+      )
     end `matmulInPlace!`
 
     /** Writes `alpha * (m @@ vec) + beta * y` into `y` in place, for any layout. JS counterpart of

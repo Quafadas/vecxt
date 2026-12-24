@@ -52,8 +52,8 @@ object JvmDoubleMatrix:
           m.rows
         )
       else if blasLeadingDimensionCheck(m) && blasLeadingDimensionCheck(b) then
-        val mStr = if m.rowStride == 1 then "N" else "T"
-        val bStr = if b.rowStride == 1 then "N" else "T"
+        val mStr = if blasIsColumnMajor(m) then "N" else "T"
+        val bStr = if blasIsColumnMajor(b) then "N" else "T"
         // If the matrix has an offset, then a call to blas.dgemm complains.
         // https://github.com/luhenry/netlib/issues/23
         blas.dgemm(
@@ -65,14 +65,10 @@ object JvmDoubleMatrix:
           alpha,
           m.raw,
           m.offset,
-          if m.rowStride == 1 then m.colStride else m.rowStride,
+          if blasIsColumnMajor(m) then m.colStride else m.rowStride,
           b.raw,
           b.offset,
-          // Checks b.rowStride (not b.colStride) to match bStr above and the equivalent JS/Native expressions:
-          // numerically identical to `if b.colStride == 1 then b.rowStride else b.colStride` once exactly one of
-          // b's strides is 1 (guaranteed by the guard above), but written so a future edit to one platform's
-          // condition doesn't silently diverge from the others.
-          if b.rowStride == 1 then b.colStride else b.rowStride,
+          if blasIsColumnMajor(b) then b.colStride else b.rowStride,
           beta,
           c.raw,
           c.offset,

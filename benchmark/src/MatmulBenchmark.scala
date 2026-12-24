@@ -6,14 +6,10 @@ import vecxt.all.*
 
 /** Portable matrix-matrix (`@@`) and matrix-vector (`*`) products on square n × n matrices, for Double and Float.
   *
-  * Each platform has its own backend: netlib BLAS on the JVM, CBLAS on Native, and the `@stdlib/blas` shims on JS,
-  * which copy every operand into a typed array and the result back out.
+  * Each platform has its own backend: netlib BLAS on the JVM, CBLAS on Native and plain loops on JS.
   *
   *   - `*_loop` - plain column-major scalar loops, the baseline a BLAS call has to beat
   *   - `double_gemm_transposed` - `a.T @@ b`, where `a.T` is a dense row-major view, so BLAS runs with `transA = "T"`
-  *
-  * On JS, `@@` prints a two-line warning on every call, enough output to crash the harness, so [[quietly]] discards it
-  * there.
   *
   * {{{
   * ./mill benchmark.jvm.microbench    MatmulBenchmark -wi 3 -i 5 -f 1
@@ -36,15 +32,6 @@ class MatmulBenchmark:
   var xd: Array[Double] = Array.empty
   var xf: Array[Float] = Array.empty
 
-  private val onJs = System.getProperty("java.vm.name") == "Scala.js"
-  private val discard = java.io.PrintStream(new java.io.OutputStream:
-    def write(b: Int): Unit = ()
-    override def write(b: Array[Byte], off: Int, len: Int): Unit = ())
-
-  /** Runs `product`, dropping what it prints on JS. Elsewhere `@@` prints nothing and this is only a branch. */
-  private inline def quietly[A](inline product: A): A =
-    if onJs then Console.withOut(discard)(product) else product
-
   @Setup(Level.Trial)
   def setup(): Unit =
     val rand = new scala.util.Random(0)
@@ -56,7 +43,7 @@ class MatmulBenchmark:
     xd = Array.fill(n)(rand.nextDouble())
     xf = Array.fill(n)(rand.nextFloat())
     // The loops are only a fair baseline if they compute the same thing.
-    checkClose("gemm", quietly(ad @@ bd).raw, gemmLoop(ad.raw, bd.raw, n))
+    checkClose("gemm", (ad @@ bd).raw, gemmLoop(ad.raw, bd.raw, n))
     checkClose("gemv", ad * xd, gemvLoop(ad.raw, xd, n))
   end setup
 
@@ -109,13 +96,13 @@ class MatmulBenchmark:
   def double_gemm_loop(bh: Blackhole): Unit = bh.consume(gemmLoop(ad.raw, bd.raw, n))
 
   @Benchmark
-  def double_gemm(bh: Blackhole): Unit = bh.consume(quietly(ad @@ bd))
+  def double_gemm(bh: Blackhole): Unit = bh.consume(ad @@ bd)
 
   @Benchmark
-  def double_gemm_transposed(bh: Blackhole): Unit = bh.consume(quietly(adT @@ bd))
+  def double_gemm_transposed(bh: Blackhole): Unit = bh.consume(adT @@ bd)
 
   @Benchmark
-  def float_gemm(bh: Blackhole): Unit = bh.consume(quietly(af @@ bf))
+  def float_gemm(bh: Blackhole): Unit = bh.consume(af @@ bf)
 
   @Benchmark
   def double_gemv_loop(bh: Blackhole): Unit = bh.consume(gemvLoop(ad.raw, xd, n))

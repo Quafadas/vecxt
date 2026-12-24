@@ -31,11 +31,6 @@ object `package` extends Module:
 
   object js extends Shared with MicrobenchJsModule with build.CommonJS:
     override def moduleDeps = Seq(build.vecxt.js)
-
-    /** Lets Node load the `@stdlib/blas` facades; without it any benchmark that reaches `dgemm` fails to start. */
-    def stdlibResolveHook = Task.Source("stdlib-resolve.mjs")
-    override def microbenchNodeOptions: Simple[Seq[String]] =
-      Task(Seq("--import", stdlibResolveHook().path.toURL.toString))
   end js
 
   object native extends Shared with MicrobenchNativeModule:

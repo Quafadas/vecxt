@@ -56,6 +56,16 @@ object blasLeadingDimensionCheck:
     (m.rowStride == 1 && m.colStride >= m.rows) || (m.colStride == 1 && m.rowStride >= m.cols)
 end blasLeadingDimensionCheck
 
+/** Which half of [[blasLeadingDimensionCheck]] holds: true to pass `m` to BLAS untransposed with `lda = colStride`,
+  * false to pass it transposed with `lda = rowStride`.
+  *
+  * `rowStride == 1` alone does not decide it. A row-major n x 1 matrix has both strides equal to 1, and is only valid
+  * transposed: untransposed, its `lda` of 1 is smaller than its n rows and BLAS rejects the call.
+  */
+object blasIsColumnMajor:
+  def apply(m: Matrix[?]): Boolean = m.rowStride == 1 && m.colStride >= m.rows
+end blasIsColumnMajor
+
 /** If this is true, then we can use the same memory layout for element-wise operations
   */
 object sameDenseElementWiseMemoryLayoutCheck:
