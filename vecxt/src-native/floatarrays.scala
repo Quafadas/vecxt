@@ -124,96 +124,16 @@ object floatarrays:
       end while
     end `clamp!`
 
-    /** Index of the first maximum, or -1 if empty. NaNs after the first element are ignored.
-      *
-      * Clang turns the plain `if vec(i) > maxVal` update into a conditional select, making every iteration wait on the
-      * last. Testing four elements against an unchanged `maxVal`, and rescanning only when one beats it, avoids that.
-      */
+    /** Index of the first maximum, or -1 if empty. NaNs after the first element are ignored. */
     def argmax: Int =
-      val n = vec.length
-      if n == 0 then -1
-      else
-        var maxIdx = 0
-        var maxVal = vec(0)
-        var i = 1
-        // Scalar head: covers small arrays, and the early elements where the maximum changes often.
-        val head = Math.min(n, 16)
-        while i < head do
-          if vec(i) > maxVal then
-            maxVal = vec(i)
-            maxIdx = i
-          end if
-          i += 1
-        end while
-
-        while i < n - 3 do
-          // Non-short-circuiting `|`: one branch per block, almost never taken.
-          if (vec(i) > maxVal) | (vec(i + 1) > maxVal) | (vec(i + 2) > maxVal) | (vec(i + 3) > maxVal) then
-            var j = i
-            while j < i + 4 do
-              if vec(j) > maxVal then
-                maxVal = vec(j)
-                maxIdx = j
-              end if
-              j += 1
-            end while
-          end if
-          i += 4
-        end while
-
-        while i < n do
-          if vec(i) > maxVal then
-            maxVal = vec(i)
-            maxIdx = i
-          end if
-          i += 1
-        end while
-        maxIdx
-      end if
+      if vec.length == 0 then -1
+      else ArgExtrema.argmax(vec, vec(0))
     end argmax
 
-    /** Index of the first minimum, or -1 if empty. NaNs after the first element are ignored. See `argmax`. */
+    /** Index of the first minimum, or -1 if empty. NaNs after the first element are ignored. */
     def argmin: Int =
-      val n = vec.length
-      if n == 0 then -1
-      else
-        var minIdx = 0
-        var minVal = vec(0)
-        var i = 1
-        // Scalar head: covers small arrays, and the early elements where the minimum changes often.
-        val head = Math.min(n, 16)
-        while i < head do
-          if vec(i) < minVal then
-            minVal = vec(i)
-            minIdx = i
-          end if
-          i += 1
-        end while
-
-        while i < n - 3 do
-          // Non-short-circuiting `|`: one branch per block, almost never taken.
-          if (vec(i) < minVal) | (vec(i + 1) < minVal) | (vec(i + 2) < minVal) | (vec(i + 3) < minVal) then
-            var j = i
-            while j < i + 4 do
-              if vec(j) < minVal then
-                minVal = vec(j)
-                minIdx = j
-              end if
-              j += 1
-            end while
-          end if
-          i += 4
-        end while
-
-        while i < n do
-          if vec(i) < minVal then
-            minVal = vec(i)
-            minIdx = i
-          end if
-          i += 1
-        end while
-        minIdx
-      end if
+      if vec.length == 0 then -1
+      else ArgExtrema.argmin(vec, vec(0))
     end argmin
 
     def minSIMD: Float = JsNativeReductions.minF(vec)
