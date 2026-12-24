@@ -243,18 +243,7 @@ object NDArrayFloatReductions:
     def argmax: Int =
       val n = a.numel
       val ndim = a.ndim
-      if a.isColMajor then
-        var bestIdx = 0
-        var bestVal = Float.NegativeInfinity
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) > bestVal then
-            bestVal = a.data(i)
-            bestIdx = i
-          end if
-          i += 1
-        end while
-        bestIdx
+      if a.isColMajor then ArgExtrema.argmax(a.data, Float.NegativeInfinity)
       else
         val cumProd = colMajorStrides(a.shape)
         var bestIdx = 0
@@ -284,18 +273,7 @@ object NDArrayFloatReductions:
     def argmin: Int =
       val n = a.numel
       val ndim = a.ndim
-      if a.isColMajor then
-        var bestIdx = 0
-        var bestVal = Float.PositiveInfinity
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) < bestVal then
-            bestVal = a.data(i)
-            bestIdx = i
-          end if
-          i += 1
-        end while
-        bestIdx
+      if a.isColMajor then ArgExtrema.argmin(a.data, Float.PositiveInfinity)
       else
         val cumProd = colMajorStrides(a.shape)
         var bestIdx = 0
