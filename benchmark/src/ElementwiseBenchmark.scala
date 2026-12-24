@@ -7,7 +7,8 @@ import vecxt.all.*
 /** Portable benchmark for single elementwise operations on `Array[Double]` and `Array[Float]`.
   *
   * The operations take different routes: array `+` is BLAS `daxpy` / `saxpy` on the JVM and Native, `*` is a Vector API
-  * loop on the JVM and a scalar loop elsewhere, and `exp` is bound by the platform's math library rather than by memory.
+  * loop on the JVM and a scalar loop elsewhere, and `exp` is bound by the platform's math library rather than by
+  * memory.
   *
   *   - `double_add_loop` - one plain allocating loop, the baseline for `double_add`
   *   - `double_add_inplace` - `+=`, so the gap to `double_add` is the cost of the fresh output array

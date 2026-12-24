@@ -6,8 +6,8 @@ import vecxt.all.*
 
 /** Portable matrix-matrix (`@@`) and matrix-vector (`*`) products on square n × n matrices, for Double and Float.
   *
-  * Each platform has its own backend: netlib BLAS on the JVM, CBLAS on Native, and the `@stdlib/blas` shims on JS, which
-  * copy every operand into a typed array and the result back out.
+  * Each platform has its own backend: netlib BLAS on the JVM, CBLAS on Native, and the `@stdlib/blas` shims on JS,
+  * which copy every operand into a typed array and the result back out.
   *
   *   - `*_loop` - plain column-major scalar loops, the baseline a BLAS call has to beat
   *   - `double_gemm_transposed` - `a.T @@ b`, where `a.T` is a dense row-major view, so BLAS runs with `transA = "T"`
