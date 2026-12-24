@@ -97,7 +97,7 @@ object `package` extends Module:
     def sources = Task(super.sources() ++ jsNativeSharedSources() ++ jvmNativeSharedSources())
     override def enableBsp = build.V.nativeBSP
 
-    object test extends ScalaNativeTests, VecxtTest:
+    object test extends ScalaNativeTests, VecxtTest, build.NativeTestsMustReport:
       // Faster test relinks (11.7 s -> ~7 s for vecxt after an edit); tests check semantics, not speed. Published
       // artifacts are NIR, unaffected; benchmark.native links with its own settings.
       override def nativeOptimize = Task { false }
