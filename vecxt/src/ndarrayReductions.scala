@@ -116,7 +116,8 @@ object NDArrayReductions:
   /** Axis arg-reduction kernel: returns the index along `axis` of the extremum at each output position.
     *
     * `initial` should be `Double.NegativeInfinity` for argmax, `Double.PositiveInfinity` for argmin. `compare(newVal,
-    * bestSoFar)` should return `true` when `newVal` is a better candidate.
+    * bestSoFar)` should return `true` when `newVal` is a better candidate. Elements along `axis` are visited in
+    * increasing order, so a `compare` that takes a NaN and then never replaces one gives numpy's first-NaN rule.
     *
     * Output is `NDArray[Int]` of integral indices.
     */
@@ -244,7 +245,9 @@ object NDArrayReductions:
             k += 1
           end while
           val v = a.data(pos)
-          if v > bestVal then
+          if !(v <= bestVal) then // a strictly better value, or NaN
+            if v != v then return j
+            end if
             bestVal = v
             bestIdx = j
           end if
@@ -271,7 +274,9 @@ object NDArrayReductions:
             k += 1
           end while
           val v = a.data(pos)
-          if v < bestVal then
+          if !(v >= bestVal) then // a strictly better value, or NaN
+            if v != v then return j
+            end if
             bestVal = v
             bestIdx = j
           end if
@@ -327,14 +332,14 @@ object NDArrayReductions:
     def argmax(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      argReduceAxis(a, axis, Double.NegativeInfinity, _ > _)
+      argReduceAxis(a, axis, Double.NegativeInfinity, (x, best) => best == best && !(x <= best))
     end argmax
 
     /** Argmin along axis `axis`. Returns NDArray[Int] of indices. */
     def argmin(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      argReduceAxis(a, axis, Double.PositiveInfinity, _ < _)
+      argReduceAxis(a, axis, Double.PositiveInfinity, (x, best) => best == best && !(x >= best))
     end argmin
 
     // ── Linear algebra ─────────────────────────────────────────────────────

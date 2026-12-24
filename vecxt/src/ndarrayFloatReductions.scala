@@ -248,8 +248,11 @@ object NDArrayFloatReductions:
         var bestVal = Float.NegativeInfinity
         var i = 0
         while i < a.data.length do
-          if a.data(i) > bestVal then
-            bestVal = a.data(i)
+          val v = a.data(i)
+          if !(v <= bestVal) then // a strictly better value, or NaN
+            if v != v then return i
+            end if
+            bestVal = v
             bestIdx = i
           end if
           i += 1
@@ -269,7 +272,9 @@ object NDArrayFloatReductions:
             k += 1
           end while
           val v = a.data(pos)
-          if v > bestVal then
+          if !(v <= bestVal) then // a strictly better value, or NaN
+            if v != v then return j
+            end if
             bestVal = v
             bestIdx = j
           end if
@@ -289,8 +294,11 @@ object NDArrayFloatReductions:
         var bestVal = Float.PositiveInfinity
         var i = 0
         while i < a.data.length do
-          if a.data(i) < bestVal then
-            bestVal = a.data(i)
+          val v = a.data(i)
+          if !(v >= bestVal) then // a strictly better value, or NaN
+            if v != v then return i
+            end if
+            bestVal = v
             bestIdx = i
           end if
           i += 1
@@ -310,7 +318,9 @@ object NDArrayFloatReductions:
             k += 1
           end while
           val v = a.data(pos)
-          if v < bestVal then
+          if !(v >= bestVal) then // a strictly better value, or NaN
+            if v != v then return j
+            end if
             bestVal = v
             bestIdx = j
           end if
@@ -374,7 +384,7 @@ object NDArrayFloatReductions:
     def argmax(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      argReduceAxis(a, axis, Float.NegativeInfinity, _ > _)
+      argReduceAxis(a, axis, Float.NegativeInfinity, (x, best) => best == best && !(x <= best))
     end argmax
 
     /** Argmin along axis `axis`. Returns NDArray[Int] of indices. */
@@ -382,7 +392,7 @@ object NDArrayFloatReductions:
     def argmin(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      argReduceAxis(a, axis, Float.PositiveInfinity, _ < _)
+      argReduceAxis(a, axis, Float.PositiveInfinity, (x, best) => best == best && !(x >= best))
     end argmin
 
   end extension

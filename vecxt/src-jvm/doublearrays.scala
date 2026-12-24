@@ -1684,14 +1684,19 @@ object doublearrays:
     /** Returns the index of the maximum element in the array using SIMD operations for performance.
       *
       * This method processes the array in blocks to maximize instruction-level parallelism (ILP) and minimize
-      * synchronization overhead.
+      * synchronization overhead. A block is only rescanned element by element when its lanewise max could beat the
+      * running max.
       *
       * https://en.algorithmica.org/hpc/algorithms/argmin/
       *
-      * For small arrays, perhaps 2x slower. For larger arrays (e.g. 1000 elements, at least 2x faster)
+      * For small arrays, perhaps 2x slower. For larger arrays (e.g. 1000 elements, at least 2x faster). On monotone
+      * data every block is rescanned, and it is slower than a scalar loop.
+      *
+      * NaN follows numpy: the index of the first NaN is returned.
       *
       * @return
-      *   The index of the maximum element, or -1 if the array is empty.
+      *   The index of the maximum element (first occurrence), the index of the first NaN if there is one, or -1 if the
+      *   array is empty.
       */
     def argmax: Int =
       val n = vec.length
@@ -1700,35 +1705,34 @@ object doublearrays:
       if n == 1 then return 0
       end if
 
-      // Algorithmica.org approach: block-based with infrequent updates
-      val blockSize = spd.length() * 4 // Process many elements per block for optimal ILP
+      val blockSize = spd.length() * 4
       var globalMax = Double.NegativeInfinity
       var blockWithMax = 0
 
       var i = 0
       val loopBound = n - (n % blockSize)
-
-      // Broadcast current max for SIMD comparison
       var maxVec = DoubleVector.broadcast(spd, globalMax)
 
-      // Main SIMD loop processing 32 elements per iteration
       while i < loopBound do
-        // Load 4 SIMD vectors (32 elements total)
         val v1 = DoubleVector.fromArray(spd, vec, i)
         val v2 = DoubleVector.fromArray(spd, vec, i + spdl)
         val v3 = DoubleVector.fromArray(spd, vec, i + 2 * spdl)
         val v4 = DoubleVector.fromArray(spd, vec, i + 3 * spdl)
 
-        // Find block maximum using tree reduction
-        val max12 = v1.max(v2)
-        val max34 = v3.max(v4)
-        val blockMax = max12.max(max34)
+        // `max` propagates NaN lanewise (as Math.max does), and NOT(<=) is true for a NaN lane, so a
+        // block holding a NaN is always rescanned. Testing `GT` instead would let a NaN hide a real maximum in
+        // the same lane.
+        val blockMax = v1.max(v2).max(v3.max(v4))
+        val mask = blockMax.compare(VectorOperators.LE, maxVec).not()
 
-        // Check if any element in this block is greater than global max
-        val mask = blockMax.compare(VectorOperators.GT, maxVec)
-
-        if mask.anyTrue() then // Check if any element is greater - rarely executed
-          // Update global maximum within this block
+        if mask.anyTrue() then // rarely executed on unsorted data
+          // A NaN lane in `blockMax` means the block holds a NaN, and earlier blocks held none: return the first one.
+          if blockMax.test(VectorOperators.IS_NAN).anyTrue() then
+            var j = i
+            while vec(j) == vec(j) do j += 1
+            end while
+            return j
+          end if
           var j = i
           while j < i + blockSize do
             if vec(j) > globalMax then globalMax = vec(j)
@@ -1742,39 +1746,45 @@ object doublearrays:
         i += blockSize
       end while
 
-      // Handle remaining elements
       while i < n do
-        if vec(i) > globalMax then
-          globalMax = vec(i)
-          blockWithMax = (i / blockSize) * blockSize // Start of block containing this element
+        val x = vec(i)
+        if !(x <= globalMax) then
+          if x != x then return i
+          end if
+          globalMax = x
+          blockWithMax = (i / blockSize) * blockSize
         end if
         i += 1
       end while
 
-      // Find exact index within the block containing the maximum
-      var exactIdx = blockWithMax
-      val searchEnd = Math.min(blockWithMax + blockSize, n)
+      // Find the first occurrence within the block holding the maximum
       var j = blockWithMax
+      val searchEnd = Math.min(blockWithMax + blockSize, n)
       while j < searchEnd do
-        if vec(j) == globalMax then
-          exactIdx = j
-          return exactIdx // Return first occurrence
+        if vec(j) == globalMax then return j
         end if
         j += 1
       end while
 
-      exactIdx
+      blockWithMax
     end argmax
 
     /** Returns the index of the minimum element in the array using SIMD operations for performance.
       *
       * This method processes the array in blocks to maximize instruction-level parallelism (ILP) and minimize
-      * synchronization overhead.
+      * synchronization overhead. A block is only rescanned element by element when its lanewise min could beat the
+      * running min.
       *
-      * For small arrays, perhaps 2x slower. For larger arrays (e.g. 1000 elements, at least 2x faster)
+      * https://en.algorithmica.org/hpc/algorithms/argmin/
+      *
+      * For small arrays, perhaps 2x slower. For larger arrays (e.g. 1000 elements, at least 2x faster). On monotone
+      * data every block is rescanned, and it is slower than a scalar loop.
+      *
+      * NaN follows numpy: the index of the first NaN is returned.
       *
       * @return
-      *   The index of the minimum element, or -1 if the array is empty.
+      *   The index of the minimum element (first occurrence), the index of the first NaN if there is one, or -1 if the
+      *   array is empty.
       */
     def argmin: Int =
       val n = vec.length
@@ -1792,22 +1802,25 @@ object doublearrays:
       var minVec = DoubleVector.broadcast(spd, globalMin)
 
       while i < loopBound do
-        // Load 4 SIMD vectors (32 elements total)
         val v1 = DoubleVector.fromArray(spd, vec, i)
         val v2 = DoubleVector.fromArray(spd, vec, i + spdl)
         val v3 = DoubleVector.fromArray(spd, vec, i + 2 * spdl)
         val v4 = DoubleVector.fromArray(spd, vec, i + 3 * spdl)
 
-        // Find block minimum using tree reduction
-        val min12 = v1.min(v2)
-        val min34 = v3.min(v4)
-        val blockMin = min12.min(min34)
+        // `min` propagates NaN lanewise (as Math.min does), and NOT(>=) is true for a NaN lane, so a
+        // block holding a NaN is always rescanned. Testing `LT` instead would let a NaN hide a real minimum in
+        // the same lane.
+        val blockMin = v1.min(v2).min(v3.min(v4))
+        val mask = blockMin.compare(VectorOperators.GE, minVec).not()
 
-        // Check if any element in this block is less than global min
-        val mask = blockMin.compare(VectorOperators.LT, minVec)
-
-        if mask.anyTrue() then // Check if any element is smaller - rarely executed
-          // Update global minimum within this block
+        if mask.anyTrue() then // rarely executed on unsorted data
+          // A NaN lane in `blockMin` means the block holds a NaN, and earlier blocks held none: return the first one.
+          if blockMin.test(VectorOperators.IS_NAN).anyTrue() then
+            var j = i
+            while vec(j) == vec(j) do j += 1
+            end while
+            return j
+          end if
           var j = i
           while j < i + blockSize do
             if vec(j) < globalMin then globalMin = vec(j)
@@ -1822,26 +1835,26 @@ object doublearrays:
       end while
 
       while i < n do
-        if vec(i) < globalMin then
-          globalMin = vec(i)
+        val x = vec(i)
+        if !(x >= globalMin) then
+          if x != x then return i
+          end if
+          globalMin = x
           blockWithMin = (i / blockSize) * blockSize
         end if
-
         i += 1
       end while
 
-      var exactIdx = blockWithMin
-      val searchEnd = Math.min(blockWithMin + blockSize, n)
+      // Find the first occurrence within the block holding the minimum
       var j = blockWithMin
+      val searchEnd = Math.min(blockWithMin + blockSize, n)
       while j < searchEnd do
-        if vec(j) == globalMin then
-          exactIdx = j
-          return exactIdx
+        if vec(j) == globalMin then return j
         end if
         j += 1
       end while
 
-      exactIdx
+      blockWithMin
     end argmin
 
     // def max: Double =
