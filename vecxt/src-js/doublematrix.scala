@@ -134,10 +134,10 @@ object JsDoubleMatrix:
 
     /** Writes `alpha * (m @@ b) + beta * c` into `c` in place, using the plain loops in [[JsGemm]].
       *
-      * `c` must already be shaped `(m.rows, b.cols)` and dense column-major — `JsGemm` assumes it, and also
-      * reads `c` when `beta != 0`, so any other shape or layout would be silently written to (or read from) incorrectly
-      * rather than rejected. Use `matmul`/`@@` instead if you don't already have a conforming `c` to write into; they
-      * allocate one for you.
+      * `c` must already be shaped `(m.rows, b.cols)` and dense column-major — `JsGemm` assumes it, and also reads `c`
+      * when `beta != 0`, so any other shape or layout would be silently written to (or read from) incorrectly rather
+      * than rejected. Use `matmul`/`@@` instead if you don't already have a conforming `c` to write into; they allocate
+      * one for you.
       */
     def `matmulInPlace!`(b: Matrix[Double], c: Matrix[Double], alpha: Double = 1.0, beta: Double = 0.0): Unit =
       dimMatCheck(m, b)

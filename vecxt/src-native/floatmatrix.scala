@@ -62,8 +62,8 @@ object NativeFloatMatrix:
           m.rows
         )
       else if blasLeadingDimensionCheck(m) && blasLeadingDimensionCheck(b) then
-        val transB = if b.rowStride == 1 then blasEnums.CblasNoTrans else blasEnums.CblasTrans
-        val transA = if m.rowStride == 1 then blasEnums.CblasNoTrans else blasEnums.CblasTrans
+        val transB = if blasIsColumnMajor(b) then blasEnums.CblasNoTrans else blasEnums.CblasTrans
+        val transA = if blasIsColumnMajor(m) then blasEnums.CblasNoTrans else blasEnums.CblasTrans
         // See the fully-dense branch above: order stays CblasColMajor regardless of m/b's own orientation.
         blas.cblas_sgemm(
           blasEnums.CblasColMajor,
@@ -74,9 +74,9 @@ object NativeFloatMatrix:
           m.cols,
           alpha,
           m.raw.at(m.offset),
-          if m.rowStride == 1 then m.colStride else m.rowStride,
+          if blasIsColumnMajor(m) then m.colStride else m.rowStride,
           b.raw.at(b.offset),
-          if b.rowStride == 1 then b.colStride else b.rowStride,
+          if blasIsColumnMajor(b) then b.colStride else b.rowStride,
           beta,
           c.raw.at(c.offset),
           m.rows

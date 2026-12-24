@@ -25,10 +25,10 @@ object JsFloatMatrix:
       * of `JsDoubleMatrix.matmulInPlace!`; see there for the reasoning behind the layout choices, which carries over
       * unchanged aside from element type.
       *
-      * `c` must already be shaped `(m.rows, b.cols)` and dense column-major — `JsGemmF` assumes it, and also
-      * reads `c` when `beta != 0`, so any other shape or layout would be silently written to (or read from) incorrectly
-      * rather than rejected. Use `matmul`/`@@` instead if you don't already have a conforming `c` to write into; they
-      * allocate one for you.
+      * `c` must already be shaped `(m.rows, b.cols)` and dense column-major — `JsGemmF` assumes it, and also reads `c`
+      * when `beta != 0`, so any other shape or layout would be silently written to (or read from) incorrectly rather
+      * than rejected. Use `matmul`/`@@` instead if you don't already have a conforming `c` to write into; they allocate
+      * one for you.
       */
     @targetName("matmulFloatInPlace")
     def `matmulInPlace!`(b: Matrix[Float], c: Matrix[Float], alpha: Float, beta: Float): Unit =
