@@ -160,29 +160,13 @@ object NDArrayFloatReductions:
     /** Minimum element. */
     @targetName("ndFloatMin")
     def min: Float =
-      if a.isContiguous then
-        var acc = Float.PositiveInfinity
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) < acc then acc = a.data(i)
-          end if
-          i += 1
-        end while
-        acc
+      if a.isContiguous then FloatExtrema.min(a.data)
       else reduceGeneral(a, Float.PositiveInfinity, (acc, x) => if x < acc then x else acc)
 
     /** Maximum element. */
     @targetName("ndFloatMax")
     def max: Float =
-      if a.isContiguous then
-        var acc = Float.NegativeInfinity
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) > acc then acc = a.data(i)
-          end if
-          i += 1
-        end while
-        acc
+      if a.isContiguous then FloatExtrema.max(a.data)
       else reduceGeneral(a, Float.NegativeInfinity, (acc, x) => if x > acc then x else acc)
 
     /** Product of all elements. */
