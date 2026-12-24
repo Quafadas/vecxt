@@ -34,8 +34,8 @@ object `package` extends Module:
   end js
 
   object native extends Shared with MicrobenchNativeModule:
-    // SMH needs Scala Native 0.5.13 or newer; the published modules stay on build.CommonNative's version.
-    def scalaNativeVersion: Simple[String] = "0.5.13"
+    // SMH needs Scala Native 0.5.13 or newer.
+    def scalaNativeVersion: Simple[String] = build.vecxt.native.scalaNativeVersion
     override def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.ekrich::sblas::0.7.0")
     override def moduleDeps = Seq(build.vecxt.native)
   end native
