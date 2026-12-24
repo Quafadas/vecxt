@@ -4,6 +4,15 @@ import scala.annotation.targetName
 
 import vecxt.ndarray.*
 
+/** `Array[Float]` methods whose names clash with the `NDArray` extensions below. */
+private[vecxt] object NDArrayFloatReductionHelpers:
+  import vecxt.floatarrays.*
+
+  def argmax(d: Array[Float]): Int = d.argmax
+  def argmin(d: Array[Float]): Int = d.argmin
+
+end NDArrayFloatReductionHelpers
+
 object NDArrayFloatReductions:
 
   // ── Private helper functions ──────────────────────────────────────────────
@@ -160,29 +169,13 @@ object NDArrayFloatReductions:
     /** Minimum element. */
     @targetName("ndFloatMin")
     def min: Float =
-      if a.isContiguous then
-        var acc = Float.PositiveInfinity
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) < acc then acc = a.data(i)
-          end if
-          i += 1
-        end while
-        acc
+      if a.isContiguous then FloatExtrema.min(a.data)
       else reduceGeneral(a, Float.PositiveInfinity, (acc, x) => if x < acc then x else acc)
 
     /** Maximum element. */
     @targetName("ndFloatMax")
     def max: Float =
-      if a.isContiguous then
-        var acc = Float.NegativeInfinity
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) > acc then acc = a.data(i)
-          end if
-          i += 1
-        end while
-        acc
+      if a.isContiguous then FloatExtrema.max(a.data)
       else reduceGeneral(a, Float.NegativeInfinity, (acc, x) => if x > acc then x else acc)
 
     /** Product of all elements. */
@@ -243,21 +236,7 @@ object NDArrayFloatReductions:
     def argmax: Int =
       val n = a.numel
       val ndim = a.ndim
-      if a.isColMajor then
-        var bestIdx = 0
-        var bestVal = Float.NegativeInfinity
-        var i = 0
-        while i < a.data.length do
-          val v = a.data(i)
-          if !(v <= bestVal) then // a strictly better value, or NaN
-            if v != v then return i
-            end if
-            bestVal = v
-            bestIdx = i
-          end if
-          i += 1
-        end while
-        bestIdx
+      if a.isColMajor then NDArrayFloatReductionHelpers.argmax(a.data)
       else
         val cumProd = colMajorStrides(a.shape)
         var bestIdx = 0
@@ -289,21 +268,7 @@ object NDArrayFloatReductions:
     def argmin: Int =
       val n = a.numel
       val ndim = a.ndim
-      if a.isColMajor then
-        var bestIdx = 0
-        var bestVal = Float.PositiveInfinity
-        var i = 0
-        while i < a.data.length do
-          val v = a.data(i)
-          if !(v >= bestVal) then // a strictly better value, or NaN
-            if v != v then return i
-            end if
-            bestVal = v
-            bestIdx = i
-          end if
-          i += 1
-        end while
-        bestIdx
+      if a.isColMajor then NDArrayFloatReductionHelpers.argmin(a.data)
       else
         val cumProd = colMajorStrides(a.shape)
         var bestIdx = 0
