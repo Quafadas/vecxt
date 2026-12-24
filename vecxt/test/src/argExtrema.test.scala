@@ -2,8 +2,8 @@ package vecxt
 
 import all.*
 
-/** Native `argmax` / `argmin` test four elements at a time; they must agree exactly with a one-at-a-time scan. */
-class ArgExtremaBlocksSuite extends munit.FunSuite:
+/** Array `argmax` / `argmin` must agree exactly with a plain scan at every length, on every platform. */
+class ArgExtremaSuite extends munit.FunSuite:
 
   /** The first NaN if there is one, else the first element that beats every earlier one. */
   private def scan[A](v: Array[A], isNaN: A => Boolean)(better: (A, A) => Boolean): Int =
@@ -53,4 +53,4 @@ class ArgExtremaBlocksSuite extends munit.FunSuite:
     end for
   }
 
-end ArgExtremaBlocksSuite
+end ArgExtremaSuite

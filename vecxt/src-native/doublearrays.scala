@@ -136,26 +136,6 @@ object doublearrays:
       var bestIdx = 0
       var bestVal = Double.NegativeInfinity
       var i = 0
-      // Four elements per branch. The block test is almost never taken, so a scan costs about a quarter of the branches.
-      // Keep the early `return`s: without one, clang turns the update into a conditional select, making every iteration
-      // wait on the last (about 2x slower than branching).
-      while i < n - 3 do
-        if !(vec(i) <= bestVal) | !(vec(i + 1) <= bestVal) | !(vec(i + 2) <= bestVal) | !(vec(i + 3) <= bestVal) then
-          var j = i
-          while j < i + 4 do
-            val x = vec(j)
-            if !(x <= bestVal) then // a strictly better value, or NaN
-              if x != x then return j
-              end if
-              bestVal = x
-              bestIdx = j
-            end if
-            j += 1
-          end while
-        end if
-        i += 4
-      end while
-
       while i < n do
         val x = vec(i)
         if !(x <= bestVal) then // a strictly better value, or NaN
@@ -178,24 +158,6 @@ object doublearrays:
       var bestIdx = 0
       var bestVal = Double.PositiveInfinity
       var i = 0
-      // Four elements per branch; see `argmax`.
-      while i < n - 3 do
-        if !(vec(i) >= bestVal) | !(vec(i + 1) >= bestVal) | !(vec(i + 2) >= bestVal) | !(vec(i + 3) >= bestVal) then
-          var j = i
-          while j < i + 4 do
-            val x = vec(j)
-            if !(x >= bestVal) then // a strictly better value, or NaN
-              if x != x then return j
-              end if
-              bestVal = x
-              bestIdx = j
-            end if
-            j += 1
-          end while
-        end if
-        i += 4
-      end while
-
       while i < n do
         val x = vec(i)
         if !(x >= bestVal) then // a strictly better value, or NaN
