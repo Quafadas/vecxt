@@ -18,6 +18,8 @@
 
 package build
 
+import mill.javalib.testrunner.{TestResult, TestRunnerUtils}
+import mill.scalanativelib.TestScalaNativeModule
 import mill.util.VcsVersion
 import com.goyeau.mill.scalafix.ScalafixModule
 
@@ -96,6 +98,33 @@ trait CommonNative extends ScalaNativeModule with VecxtPublishModule:
   )
   def scalaNativeVersion: Simple[String] = "0.5.12"
 end CommonNative
+
+/** Fails a Native test run in which any suite reported no result.
+  *
+  * Mill runs Native tests in a separate process and fails only if a test reports a failure. If that process dies, the
+  * suites it had not finished report nothing at all, and Mill calls the run a success. Mix this into every
+  * `ScalaNativeTests` module.
+  *
+  * One case still gets through: a crash part-way through the last suite, after some of its tests have reported.
+  */
+trait NativeTestsMustReport extends TestScalaNativeModule:
+  override protected def testTask(
+      args: Task[Seq[String]],
+      globSelectors: Task[Seq[String]]
+  ): Task[(msg: String, results: Seq[TestResult])] = Task.Anon {
+    val run = super.testTask(args, globSelectors)()
+    val selected = TestRunnerUtils.globFilter(globSelectors())
+    val silent = discoveredTestClasses().filter { suite =>
+      selected(suite) && !run.results.exists(_.fullyQualifiedName.startsWith(suite + "."))
+    }
+    if silent.nonEmpty then
+      Task.fail(
+        s"${silent.size} Native test suites reported no result, so the test process probably crashed: ${silent.mkString(", ")}"
+      )
+    else run
+    end if
+  }
+end NativeTestsMustReport
 
 trait ShareCompileResources extends ScalaModule:
   override def compileResources = super.compileResources() ++ resources()
