@@ -399,13 +399,17 @@ object doublearrays:
     ): Array[Boolean] =
       val n = vec.length
       val idx = new Array[Boolean](n)
-
-      var i = 0
-      while i < n do
-        if op(vec(i), num) then idx(i) = true
-        end if
-        i = i + 1
-      end while
+      if n > 0 then
+        // Stores every result instead of branching on it, so random data costs no mispredictions. Reads and writes
+        // through pointers because the bounds checks would cost more than the comparison.
+        val in = vec.at(0)
+        val out = idx.at(0)
+        var i = 0
+        while i < n do
+          !(out + i) = op(!(in + i), num)
+          i = i + 1
+        end while
+      end if
       idx
     end logicalIdx
   end extension
@@ -418,19 +422,9 @@ object doublearrays:
     //   sum
     // end trues
 
-    def &&(thatIdx: Array[Boolean]): Array[Boolean] =
-      val result: Array[Boolean] = new Array[Boolean](vec.length)
-      for i <- 0 until vec.length do result(i) = vec(i) && thatIdx(i)
-      end for
-      result
-    end &&
+    def &&(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.and(vec, thatIdx)
 
-    def ||(thatIdx: Array[Boolean]): Array[Boolean] =
-      val result: Array[Boolean] = new Array[Boolean](vec.length)
-      for i <- 0 until vec.length do result(i) = vec(i) || thatIdx(i)
-      end for
-      result
-    end ||
+    def ||(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.or(vec, thatIdx)
 
     // def copy: Array[Boolean] =
     //   val copyOfThisVector: Array[Boolean] = new Array[Boolean](vec.length)
