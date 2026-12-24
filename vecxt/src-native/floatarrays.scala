@@ -124,16 +124,86 @@ object floatarrays:
       end while
     end `clamp!`
 
-    /** Index of the first maximum, or -1 if empty. NaNs after the first element are ignored. */
+    /** Index of the maximum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
+      */
     def argmax: Int =
-      if vec.length == 0 then -1
-      else ArgExtrema.argmax(vec, vec(0))
+      val n = vec.length
+      if n == 0 then return -1
+      end if
+      var bestIdx = 0
+      var bestVal = Float.NegativeInfinity
+      var i = 0
+      // Four elements per branch. The block test is almost never taken, so a scan costs about a quarter of the branches.
+      // Keep the early `return`s: without one, clang turns the update into a conditional select, making every iteration
+      // wait on the last (about 2x slower than branching).
+      while i < n - 3 do
+        if !(vec(i) <= bestVal) | !(vec(i + 1) <= bestVal) | !(vec(i + 2) <= bestVal) | !(vec(i + 3) <= bestVal) then
+          var j = i
+          while j < i + 4 do
+            val x = vec(j)
+            if !(x <= bestVal) then // a strictly better value, or NaN
+              if x != x then return j
+              end if
+              bestVal = x
+              bestIdx = j
+            end if
+            j += 1
+          end while
+        end if
+        i += 4
+      end while
+
+      while i < n do
+        val x = vec(i)
+        if !(x <= bestVal) then // a strictly better value, or NaN
+          if x != x then return i
+          end if
+          bestVal = x
+          bestIdx = i
+        end if
+        i += 1
+      end while
+      bestIdx
     end argmax
 
-    /** Index of the first minimum, or -1 if empty. NaNs after the first element are ignored. */
+    /** Index of the minimum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
+      */
     def argmin: Int =
-      if vec.length == 0 then -1
-      else ArgExtrema.argmin(vec, vec(0))
+      val n = vec.length
+      if n == 0 then return -1
+      end if
+      var bestIdx = 0
+      var bestVal = Float.PositiveInfinity
+      var i = 0
+      // Four elements per branch; see `argmax`.
+      while i < n - 3 do
+        if !(vec(i) >= bestVal) | !(vec(i + 1) >= bestVal) | !(vec(i + 2) >= bestVal) | !(vec(i + 3) >= bestVal) then
+          var j = i
+          while j < i + 4 do
+            val x = vec(j)
+            if !(x >= bestVal) then // a strictly better value, or NaN
+              if x != x then return j
+              end if
+              bestVal = x
+              bestIdx = j
+            end if
+            j += 1
+          end while
+        end if
+        i += 4
+      end while
+
+      while i < n do
+        val x = vec(i)
+        if !(x >= bestVal) then // a strictly better value, or NaN
+          if x != x then return i
+          end if
+          bestVal = x
+          bestIdx = i
+        end if
+        i += 1
+      end while
+      bestIdx
     end argmin
 
     def minSIMD: Float = FloatExtrema.min(vec)

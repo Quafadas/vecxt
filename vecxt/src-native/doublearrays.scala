@@ -127,96 +127,86 @@ object doublearrays:
       end while
     end `clamp!`
 
-    /** Index of the first maximum, or -1 if empty. NaNs after the first element are ignored.
-      *
-      * Clang turns the plain `if vec(i) > maxVal` update into a conditional select, making every iteration wait on the
-      * last. Testing four elements against an unchanged `maxVal`, and rescanning only when one beats it, avoids that.
+    /** Index of the maximum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
       */
     def argmax: Int =
       val n = vec.length
-      if n == 0 then -1
-      else
-        var maxIdx = 0
-        var maxVal = vec(0)
-        var i = 1
-        // Scalar head: covers small arrays, and the early elements where the maximum changes often.
-        val head = Math.min(n, 16)
-        while i < head do
-          if vec(i) > maxVal then
-            maxVal = vec(i)
-            maxIdx = i
-          end if
-          i += 1
-        end while
-
-        while i < n - 3 do
-          // Non-short-circuiting `|`: one branch per block, almost never taken.
-          if (vec(i) > maxVal) | (vec(i + 1) > maxVal) | (vec(i + 2) > maxVal) | (vec(i + 3) > maxVal) then
-            var j = i
-            while j < i + 4 do
-              if vec(j) > maxVal then
-                maxVal = vec(j)
-                maxIdx = j
-              end if
-              j += 1
-            end while
-          end if
-          i += 4
-        end while
-
-        while i < n do
-          if vec(i) > maxVal then
-            maxVal = vec(i)
-            maxIdx = i
-          end if
-          i += 1
-        end while
-        maxIdx
+      if n == 0 then return -1
       end if
+      var bestIdx = 0
+      var bestVal = Double.NegativeInfinity
+      var i = 0
+      // Four elements per branch. The block test is almost never taken, so a scan costs about a quarter of the branches.
+      // Keep the early `return`s: without one, clang turns the update into a conditional select, making every iteration
+      // wait on the last (about 2x slower than branching).
+      while i < n - 3 do
+        if !(vec(i) <= bestVal) | !(vec(i + 1) <= bestVal) | !(vec(i + 2) <= bestVal) | !(vec(i + 3) <= bestVal) then
+          var j = i
+          while j < i + 4 do
+            val x = vec(j)
+            if !(x <= bestVal) then // a strictly better value, or NaN
+              if x != x then return j
+              end if
+              bestVal = x
+              bestIdx = j
+            end if
+            j += 1
+          end while
+        end if
+        i += 4
+      end while
+
+      while i < n do
+        val x = vec(i)
+        if !(x <= bestVal) then // a strictly better value, or NaN
+          if x != x then return i
+          end if
+          bestVal = x
+          bestIdx = i
+        end if
+        i += 1
+      end while
+      bestIdx
     end argmax
 
-    /** Index of the first minimum, or -1 if empty. NaNs after the first element are ignored. See `argmax`. */
+    /** Index of the minimum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
+      */
     def argmin: Int =
       val n = vec.length
-      if n == 0 then -1
-      else
-        var minIdx = 0
-        var minVal = vec(0)
-        var i = 1
-        // Scalar head: covers small arrays, and the early elements where the minimum changes often.
-        val head = Math.min(n, 16)
-        while i < head do
-          if vec(i) < minVal then
-            minVal = vec(i)
-            minIdx = i
-          end if
-          i += 1
-        end while
-
-        while i < n - 3 do
-          // Non-short-circuiting `|`: one branch per block, almost never taken.
-          if (vec(i) < minVal) | (vec(i + 1) < minVal) | (vec(i + 2) < minVal) | (vec(i + 3) < minVal) then
-            var j = i
-            while j < i + 4 do
-              if vec(j) < minVal then
-                minVal = vec(j)
-                minIdx = j
-              end if
-              j += 1
-            end while
-          end if
-          i += 4
-        end while
-
-        while i < n do
-          if vec(i) < minVal then
-            minVal = vec(i)
-            minIdx = i
-          end if
-          i += 1
-        end while
-        minIdx
+      if n == 0 then return -1
       end if
+      var bestIdx = 0
+      var bestVal = Double.PositiveInfinity
+      var i = 0
+      // Four elements per branch; see `argmax`.
+      while i < n - 3 do
+        if !(vec(i) >= bestVal) | !(vec(i + 1) >= bestVal) | !(vec(i + 2) >= bestVal) | !(vec(i + 3) >= bestVal) then
+          var j = i
+          while j < i + 4 do
+            val x = vec(j)
+            if !(x >= bestVal) then // a strictly better value, or NaN
+              if x != x then return j
+              end if
+              bestVal = x
+              bestIdx = j
+            end if
+            j += 1
+          end while
+        end if
+        i += 4
+      end while
+
+      while i < n do
+        val x = vec(i)
+        if !(x >= bestVal) then // a strictly better value, or NaN
+          if x != x then return i
+          end if
+          bestVal = x
+          bestIdx = i
+        end if
+        i += 1
+      end while
+      bestIdx
     end argmin
 
     def `**!`(power: Double): Unit =

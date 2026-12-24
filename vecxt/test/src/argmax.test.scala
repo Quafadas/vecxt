@@ -34,12 +34,9 @@ class ArgmaxSuite extends munit.FunSuite:
     assertEquals(v1.argmax, -1)
   }
 
-  test("argmax with NaN handling") {
-    // Assuming your implementation handles NaN in some specific way
+  test("argmax returns the first NaN, as numpy does") {
     val v1 = Array[Double](1.0, Double.NaN, 3.0, 2.0)
-    val result = v1.argmax
-    // Typically argmax should return index of non-NaN maximum
-    assert(result == 2)
+    assertEquals(v1.argmax, 1)
   }
 
 end ArgmaxSuite

@@ -5,31 +5,38 @@ import all.*
 /** Native `argmax` / `argmin` test four elements at a time; they must agree exactly with a one-at-a-time scan. */
 class ArgExtremaBlocksSuite extends munit.FunSuite:
 
-  private def scan[A](v: Array[A])(better: (A, A) => Boolean): Int =
-    var idx = 0
-    var i = 1
-    while i < v.length do
-      if better(v(i), v(idx)) then idx = i
-      end if
-      i += 1
-    end while
-    idx
+  /** The first NaN if there is one, else the first element that beats every earlier one. */
+  private def scan[A](v: Array[A], isNaN: A => Boolean)(better: (A, A) => Boolean): Int =
+    val firstNaN = v.indexWhere(isNaN)
+    if firstNaN >= 0 then firstNaN
+    else
+      var idx = 0
+      var i = 1
+      while i < v.length do
+        if better(v(i), v(idx)) then idx = i
+        end if
+        i += 1
+      end while
+      idx
+    end if
   end scan
 
   private val special =
-    Array(0.0, -0.0, 1.0, 2.0, -3.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    Array(0.0, -0.0, 1.0, 2.0, -3.0, Double.PositiveInfinity, Double.NegativeInfinity)
 
   test("agrees with a scalar scan on NaN, ties, signed zeros and infinities") {
     val rnd = new scala.util.Random(1)
     for len <- 1 to 70; _ <- 0 until 300 do
-      // Half the arrays omit the infinities, which otherwise settle the answer within a few elements.
-      val poolSize = if rnd.nextBoolean() then special.length else 6
+      // Half the arrays omit the infinities, and half have no NaN: either settles the answer early.
+      val poolSize = if rnd.nextBoolean() then special.length else 5
       val d = Array.fill(len)(special(rnd.nextInt(poolSize)))
+      if rnd.nextBoolean() then d(rnd.nextInt(len)) = Double.NaN
+      end if
       val f = d.map(_.toFloat)
-      assertEquals(d.argmax, scan(d)(_ > _), d.mkString("Double argmax ", ",", ""))
-      assertEquals(d.argmin, scan(d)(_ < _), d.mkString("Double argmin ", ",", ""))
-      assertEquals(f.argmax, scan(f)(_ > _), f.mkString("Float argmax ", ",", ""))
-      assertEquals(f.argmin, scan(f)(_ < _), f.mkString("Float argmin ", ",", ""))
+      assertEquals(d.argmax, scan(d, _.isNaN)(_ > _), d.mkString("Double argmax ", ",", ""))
+      assertEquals(d.argmin, scan(d, _.isNaN)(_ < _), d.mkString("Double argmin ", ",", ""))
+      assertEquals(f.argmax, scan(f, _.isNaN)(_ > _), f.mkString("Float argmax ", ",", ""))
+      assertEquals(f.argmin, scan(f, _.isNaN)(_ < _), f.mkString("Float argmin ", ",", ""))
     end for
   }
 

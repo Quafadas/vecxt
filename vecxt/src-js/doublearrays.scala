@@ -161,41 +161,48 @@ object doublearrays:
       end while
     end `clamp!`
 
+    /** Index of the maximum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
+      */
     def argmax: Int =
       val n = vec.length
-      if n == 0 then -1 // Handle empty array case
-      else
-        var maxIdx = 0
-        var maxVal = vec(0)
-        var i = 1
-        while i < n do
-          if vec(i) > maxVal then
-            maxVal = vec(i)
-            maxIdx = i
-          end if
-          i += 1
-        end while
-        maxIdx
+      if n == 0 then return -1
       end if
+      var bestIdx = 0
+      var bestVal = Double.NegativeInfinity
+      var i = 0
+      while i < n do
+        val x = vec(i)
+        if !(x <= bestVal) then // a strictly better value, or NaN
+          if x != x then return i
+          end if
+          bestVal = x
+          bestIdx = i
+        end if
+        i += 1
+      end while
+      bestIdx
     end argmax
 
+    /** Index of the minimum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
+      */
     def argmin: Int =
       val n = vec.length
-      if n == 0 then -1 // Handle empty array case
-      else
-
-        var minIdx = 0
-        var minVal = vec(0)
-        var i = 1
-        while i < n do
-          if vec(i) < minVal then
-            minVal = vec(i)
-            minIdx = i
-          end if
-          i += 1
-        end while
-        minIdx
+      if n == 0 then return -1
       end if
+      var bestIdx = 0
+      var bestVal = Double.PositiveInfinity
+      var i = 0
+      while i < n do
+        val x = vec(i)
+        if !(x >= bestVal) then // a strictly better value, or NaN
+          if x != x then return i
+          end if
+          bestVal = x
+          bestIdx = i
+        end if
+        i += 1
+      end while
+      bestIdx
     end argmin
 
     def `**!`(power: Double): Unit =
