@@ -136,9 +136,9 @@ object floatarrays:
       else ArgExtrema.argmin(vec, vec(0))
     end argmin
 
-    def minSIMD: Float = JsNativeReductions.minF(vec)
+    def minSIMD: Float = FloatExtrema.min(vec)
 
-    def maxSIMD: Float = JsNativeReductions.maxF(vec)
+    def maxSIMD: Float = FloatExtrema.max(vec)
 
     def min: Float = minSIMD
 

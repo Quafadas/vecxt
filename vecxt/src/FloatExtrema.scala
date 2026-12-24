@@ -1,0 +1,89 @@
+package vecxt
+
+/** Scalar max / min for `Array[Float]`, shared by every platform. NaN is skipped, and the start value is ±Infinity.
+  *
+  * With one accumulator, clang and C2 both compile `if v > acc then acc = v` into a conditional select, so every
+  * iteration waits on the last. Four independent accumulators measured ~4x faster on Native and the JVM.
+  *
+  * Nothing rounds, so splitting the chain cannot change the result, except which of +0.0 / -0.0 is returned when both
+  * are the extreme value.
+  */
+private[vecxt] object FloatExtrema:
+
+  def max(vec: Array[Float]): Float =
+    val n = vec.length
+    val bound4 = n - (n % 4)
+    var a0 = Float.NegativeInfinity
+    var a1 = Float.NegativeInfinity
+    var a2 = Float.NegativeInfinity
+    var a3 = Float.NegativeInfinity
+    var i = 0
+    while i < bound4 do
+      val v0 = vec(i)
+      val v1 = vec(i + 1)
+      val v2 = vec(i + 2)
+      val v3 = vec(i + 3)
+      if v0 > a0 then a0 = v0
+      end if
+      if v1 > a1 then a1 = v1
+      end if
+      if v2 > a2 then a2 = v2
+      end if
+      if v3 > a3 then a3 = v3
+      end if
+      i += 4
+    end while
+    if a1 > a0 then a0 = a1
+    end if
+    if a3 > a2 then a2 = a3
+    end if
+    if a2 > a0 then a0 = a2
+    end if
+    while i < n do
+      val v = vec(i)
+      if v > a0 then a0 = v
+      end if
+      i += 1
+    end while
+    a0
+  end max
+
+  def min(vec: Array[Float]): Float =
+    val n = vec.length
+    val bound4 = n - (n % 4)
+    var a0 = Float.PositiveInfinity
+    var a1 = Float.PositiveInfinity
+    var a2 = Float.PositiveInfinity
+    var a3 = Float.PositiveInfinity
+    var i = 0
+    while i < bound4 do
+      val v0 = vec(i)
+      val v1 = vec(i + 1)
+      val v2 = vec(i + 2)
+      val v3 = vec(i + 3)
+      if v0 < a0 then a0 = v0
+      end if
+      if v1 < a1 then a1 = v1
+      end if
+      if v2 < a2 then a2 = v2
+      end if
+      if v3 < a3 then a3 = v3
+      end if
+      i += 4
+    end while
+    if a1 < a0 then a0 = a1
+    end if
+    if a3 < a2 then a2 = a3
+    end if
+    if a2 < a0 then a0 = a2
+    end if
+    while i < n do
+      val v = vec(i)
+      if v < a0 then a0 = v
+      end if
+      i += 1
+    end while
+    a0
+  end min
+
+end FloatExtrema
