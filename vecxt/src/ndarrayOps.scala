@@ -238,10 +238,8 @@ object ndarrayOps:
     // element*. None of them touches one: they read and build `shape` and `strides`, which are `Array[Int]` and never
     // abstract, then hand `arr.data` on by reference. `arraylength` and `iaload` throughout, no `ScalaRunTime`.
     //
-    // `reshape` and `flatten` are deliberately still `inline` and sit a few methods below. Both call `arr.toArray`,
-    // which is the generic copy loop that does touch elements — de-inlining a caller of a generic `inline` helper
-    // *exposes* that helper's erased access at the caller's emission point, which is how C6a reported
-    // `strideMatInstantiateCheck`'s generic arm. Those two wait until `toArray` is fixed.
+    // `toArray`, `reshape` and `flatten` do copy elements, but through `IndexedCopy`, which recovers the concrete array
+    // type before it reads one.
     //
     // No `@HotPath` or `@Thin` here except on the one-call forwarder. The loops below run once per *dimension*, not
     // once per element, so `@HotPath` would be the wrong claim, and a loop of any kind rules out `@Thin`. The
@@ -316,10 +314,10 @@ object ndarrayOps:
 
     /** Returns an NDArray with a different shape but the same total number of elements.
       *
-      * If the array is already contiguous (col-major or row-major), returns a zero-copy view. Otherwise, a contiguous
-      * copy is made first.
+      * If the array is already dense column-major, returns a zero-copy view. Otherwise a column-major copy is made
+      * first.
       */
-    inline def reshape(newShape: Array[Int])(using ct: ClassTag[A]): NDArray[A] =
+    def reshape(newShape: Array[Int])(using ct: ClassTag[A]): NDArray[A] =
 
       shapeCheck(newShape)
       if shapeProduct(newShape) != arr.numel then
@@ -426,16 +424,15 @@ object ndarrayOps:
 
     // ── Flatten ────────────────────────────────────────────────────────────
 
-    /** Returns a 1D view of the array.
+    /** Returns the elements as a 1D array, in column-major order.
       *
-      * If the array is contiguous (col- or row-major, offset=0), returns a zero-copy view. Otherwise copies the
-      * elements into a fresh contiguous array first (in column-major order).
+      * If the array is dense column-major this is a zero-copy view. Otherwise, row-major arrays included, the elements
+      * are copied.
       */
-    inline def flatten(using ct: ClassTag[A]): NDArray[A] =
-      if arr.isContiguous then mkNDArray(arr.data, Array(arr.numel), Array(1), arr.offset)
-      else
-        val out = arr.toArray
-        mkNDArray(out, Array(arr.numel), Array(1), 0)
+    def flatten(using ct: ClassTag[A]): NDArray[A] =
+      val data = if arr.isColMajor then arr.data else arr.toArray
+      mkNDArray(data, Array(arr.numel), Array(1), 0)
+    end flatten
 
     // ── Multi-dimensional slice/select ─────────────────────────────────────
 
@@ -509,120 +506,18 @@ object ndarrayOps:
         end while
         mkNDArray(arr.data, newShape, arr.strides.clone(), newOffset)
       else
-        // Copy/gather path: resolve each selector to Array[Int] and gather
-        val resolved = new Array[Array[Int]](arr.ndim)
+        // Copy/gather path
+        val axes = new Array[Array[Int]](arr.ndim)
         k = 0
         while k < arr.ndim do
-          resolved(k) = range(selectors(k), arr.shape(k))
+          axes(k) = selectors(k) match
+            case _: ::.type => IndexedCopy.offsets(arr.shape(k), arr.strides(k))
+            case selector   => IndexedCopy.offsets(range(selector, arr.shape(k)), arr.strides(k))
           k += 1
         end while
-
-        val outStrides = colMajorStrides(newShape)
-        val n = shapeProduct(newShape)
-        val out = new Array[A](n)
-
-        // Resolve every output slot's source index first. This half is entirely type-independent - it only
-        // touches Array[Int] - so it is written once, and the per-type copy loops below stay trivial.
-        val srcIdx = new Array[Int](n)
-        var j = 0
-        while j < n do
-          var posIn = arr.offset
-          k = 0
-          while k < arr.ndim do
-            val coord = (j / outStrides(k)) % newShape(k)
-            posIn += resolved(k)(coord) * arr.strides(k)
-            k += 1
-          end while
-          srcIdx(j) = posIn
-          j += 1
-        end while
-
-        // `out(j) = arr.data(posIn)` on an abstract A erases both arrays to Object and routes every single
-        // element through scala.runtime.ScalaRunTime.array_apply/array_update - boxing per element, and no
-        // chance of vectorisation (vecxt/issues/105, check C6a). Type-testing the backing array recovers a
-        // concrete array type, so each branch below compiles to a real primitive load/store.
-        //
-        // The nine cases are exhaustive over JVM array types (Array[AnyRef] covers every reference element
-        // type, including nested arrays and Unit). The nine near-identical loops could be collapsed into one
-        // generic `inline def gather[B](src: Array[B], dst: Array[B])`, expanded once per branch with B
-        // already concrete - `toArray` below shows an inline generic copy loop is not itself a C6a finding,
-        // because an inline body is expanded into its callers rather than emitted for scanning. Written out
-        // explicitly anyway: this method is not inline, so it is the thing being scanned, and being able to
-        // read each branch as a plain primitive copy is worth more here than the brevity.
-        //
-        // Both casts are safe: `arr.data` is an Array[A] and `out` was allocated through ClassTag[A], so the
-        // two always share a runtime element type. The final case cannot be reached by a well-formed NDArray.
-        (arr.data: Any) match
-          case src: Array[Double] =>
-            val dst = out.asInstanceOf[Array[Double]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[Float] =>
-            val dst = out.asInstanceOf[Array[Float]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[Int] =>
-            val dst = out.asInstanceOf[Array[Int]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[Long] =>
-            val dst = out.asInstanceOf[Array[Long]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[Boolean] =>
-            val dst = out.asInstanceOf[Array[Boolean]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[Byte] =>
-            val dst = out.asInstanceOf[Array[Byte]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[Short] =>
-            val dst = out.asInstanceOf[Array[Short]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[Char] =>
-            val dst = out.asInstanceOf[Array[Char]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case src: Array[AnyRef] =>
-            val dst = out.asInstanceOf[Array[AnyRef]]
-            var i = 0
-            while i < n do
-              dst(i) = src(srcIdx(i))
-              i += 1
-            end while
-          case other =>
-            throw InvalidNDArray(
-              s"NDArray backing store is not a recognised array type: ${other.getClass.getName}"
-            )
-        end match
-
-        mkNDArray(out, newShape, outStrides, 0)
+        val out = new Array[A](shapeProduct(newShape))
+        IndexedCopy(arr.data, arr.offset, axes, out)
+        mkNDArray(out, newShape, colMajorStrides(newShape), 0)
       end if
     end apply
 
@@ -630,38 +525,22 @@ object ndarrayOps:
 
     /** Materialise to a contiguous `Array[A]` in column-major order.
       *
-      * If the array is already dense col-major with offset=0, returns a clone of the backing data. Otherwise iterates
-      * via the stride formula.
+      * If the array is already dense col-major with offset=0, returns a clone of the backing data.
       */
-    inline def toArray(using ct: ClassTag[A]): Array[A] =
-      if arr.isColMajor then arr.data.clone()
+    def toArray(using ct: ClassTag[A]): Array[A] =
+      val out = new Array[A](arr.numel)
+      if arr.isColMajor then System.arraycopy(arr.data, 0, out, 0, arr.numel)
       else
-        val result = new Array[A](arr.numel)
-        val indices = new Array[Int](arr.ndim)
-        var outPos = 0
-        val bound = arr.numel
-        while outPos < bound do
-          var flatIdx = arr.offset
-          var k = 0
-          while k < arr.ndim do
-            flatIdx += indices(k) * arr.strides(k)
-            k += 1
-          end while
-          result(outPos) = arr.data(flatIdx)
-          outPos += 1
-          // increment odometer in col-major order (dim 0 varies fastest)
-          var d = 0
-          var carry = true
-          while d < arr.ndim && carry do
-            indices(d) += 1
-            if indices(d) < arr.shape(d) then carry = false
-            else
-              indices(d) = 0
-              d += 1
-            end if
-          end while
+        val axes = new Array[Array[Int]](arr.ndim)
+        var k = 0
+        while k < arr.ndim do
+          axes(k) = IndexedCopy.offsets(arr.shape(k), arr.strides(k))
+          k += 1
         end while
-        result
+        IndexedCopy(arr.data, arr.offset, axes, out)
+      end if
+      out
+    end toArray
 
   end extension
 
