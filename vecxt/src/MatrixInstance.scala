@@ -80,6 +80,8 @@ object MatrixInstance:
         col: RangeExtender,
         to: Array[A]
     ): Unit =
+      selectionCheck(row, m.rows)
+      selectionCheck(col, m.cols)
       val cols = range(col, m.cols)
       val rows = range(row, m.rows)
       (row, col) match
