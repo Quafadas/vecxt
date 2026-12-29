@@ -81,7 +81,12 @@ s.data eq m.data                 // true — same backing array
 val subm = m(::, 1 until 3)
 subm.shape.mkString("[", ",", "]") // [3,2]
 
-// Gather non-contiguous rows via Array[Int]
+// A Range with a step is a view too
+val everySecond = m(0 until 3 by 2, ::)
+everySecond.shape.mkString("[", ",", "]") // [2,4]
+everySecond.data eq m.data               // true
+
+// Gather non-contiguous rows via Array[Int]: this copies
 val gathered = m(Array(0, 2), ::)
 gathered.shape.mkString("[", ",", "]") // [2,4]
 gathered(0, 0) == m(0, 0)
@@ -267,7 +272,7 @@ val t = m.T
 t.data eq m.data                // true
 
 // Copy explicitly for independence
-val indep = NDArray(m.toArray, m.shape.clone())
+val indep = m.deepCopy
 indep.data eq m.data            // false — fresh backing array
 ```
 

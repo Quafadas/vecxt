@@ -56,12 +56,15 @@ NDArray uses **0-based indexing**. Element at `(i₀, i₁, …, iₙ₋₁)` li
 
 ## Slicing and Views
 
-All slice/view operations return zero-copy views sharing the backing array — mutation is visible in the original.
+Slices, transposes and permutations return zero-copy views sharing the backing array — mutation is visible in the original. Gathering by an index array copies. Use `deepCopy` when you need an independent array.
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
 | Keep all elements (1D) | `arr(::)` | `a[:]` | `a(:)` |
 | Range slice | `arr(1 until 4)` | `a[1:4]` | `a(2:4)` |
+| Every second row | `arr(0 until n by 2, ::)` | `a[::2, :]` | `a(1:2:end, :)` |
+| Reverse (1D) | `arr(n - 1 to 0 by -1)` | `a[::-1]` | `a(end:-1:1)` |
+| Independent copy | `arr.deepCopy` | `a.copy()` | `b = a` |
 | Slice along dimension `d` | `arr.slice(d, start, end)` | `np.take(a, range(start,end), axis=d)` | N/A |
 | Multi-dim: keep all rows, slice cols | `arr(::, 1 until 3)` | `a[:, 1:3]` | `a(:, 2:3)` |
 | Gather rows by index array | `arr(Array(0, 2), ::)` | `a[[0, 2], :]` | `a([1 3], :)` |

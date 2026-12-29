@@ -439,8 +439,11 @@ object ndarrayOps:
     /** Multi-dimensional slice/select. One selector per dimension.
       *
       *   - `::` → keep entire dimension (zero-copy)
-      *   - `Range` (e.g. `1 until 3`) → contiguous slice (zero-copy if all selectors are `::` or step-1 `Range`)
-      *   - `Array[Int]` → gather (may require copy)
+      *   - `Range` → slice with any step, also backwards (zero-copy)
+      *   - `Array[Int]` → gather (copies, unless the indices are consecutive)
+      *
+      * A zero-copy result is a view: writing to it changes `arr`. If any selector needs a copy, the whole result is
+      * one. Use [[deepCopy]] for a result that is always independent.
       *
       * Number of selectors must equal `arr.ndim`. Always validates bounds.
       */
@@ -451,18 +454,16 @@ object ndarrayOps:
         )
       end if
 
-      // Validate bounds and determine if all selectors are contiguous
-      var allContiguous = true
+      // Validate bounds and determine if the result can be a view
+      var isView = true
       var k = 0
       while k < arr.ndim do
         selectionCheck(selectors(k), arr.shape(k))
         selectors(k) match
-          case _: ::.type => // always contiguous, skip
-          case r: Range   =>
-            if r.step != 1 then allContiguous = false
-            end if
+          case _: ::.type    => // always a view
+          case _: Range      => // a view: its step goes into the stride
           case a: Array[Int] =>
-            if !a.contiguous then allContiguous = false
+            if !a.contiguous then isView = false
             end if
         end match
         k += 1
@@ -479,19 +480,23 @@ object ndarrayOps:
         k += 1
       end while
 
-      if allContiguous then
-        // Zero-copy view: adjust offset, keep strides
+      if isView then
+        val newStrides = arr.strides.clone()
         var newOffset = arr.offset
         k = 0
         while k < arr.ndim do
           val start = selectors(k) match
-            case _: ::.type    => 0
-            case r: Range      => r.start
+            case _: ::.type => 0
+            case r: Range   =>
+              if r.length > 1 then newStrides(k) *= r.step
+              end if
+              if r.isEmpty then 0 else r.start
+              end if
             case a: Array[Int] => if a.isEmpty then 0 else a(0)
           newOffset += start * arr.strides(k)
           k += 1
         end while
-        mkNDArray(arr.data, newShape, arr.strides.clone(), newOffset)
+        mkNDArray(arr.data, newShape, newStrides, newOffset)
       else
         // Copy/gather path
         val axes = new Array[Array[Int]](arr.ndim)
@@ -528,6 +533,11 @@ object ndarrayOps:
       end if
       out
     end toArray
+
+    /** An independent copy, dense and column-major. Writing to it never changes `arr`, even if `arr` is a view. */
+    def deepCopy(using ct: ClassTag[A]): NDArray[A] =
+      mkNDArray(arr.toArray, arr.shape.clone(), colMajorStrides(arr.shape), 0)
+    end deepCopy
 
   end extension
 
