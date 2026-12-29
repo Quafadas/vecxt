@@ -12,6 +12,13 @@ object ndarrayOps:
   def sameAndContiguousMemoryLayout(a: NDArray[?], b: NDArray[?]): Boolean =
     (a.isColMajor && b.isColMajor) || (a.isRowMajor && b.isRowMajor)
 
+  /** `b`, or a copy of it if it shares memory with `target`. A loop which writes `target` while reading `b` in another
+    * order would otherwise read elements it had already overwritten, as in `a += a.T`.
+    */
+  private[vecxt] def readableWhileWriting[A: ClassTag](b: NDArray[A], target: NDArray[?]): NDArray[A] =
+    if b.data eq target.data then mkNDArray(b.toArray, b.shape, colMajorStrides(b.shape), 0)
+    else b
+
   extension [A](arr: NDArray[A])
 
     // ── Element read (apply) ────────────────────────────────────────────────

@@ -193,21 +193,6 @@ object NDArrayBooleanOps:
     out
   end flatUnaryNot
 
-  private inline def flatBinaryLogical(
-      aData: Array[Boolean],
-      bData: Array[Boolean],
-      inline f: (Boolean, Boolean) => Boolean
-  ): Array[Boolean] =
-    val n = aData.length
-    val out = new Array[Boolean](n)
-    var i = 0
-    while i < n do
-      out(i) = f(aData(i), bData(i))
-      i += 1
-    end while
-    out
-  end flatBinaryLogical
-
   // ── Extension methods on NDArray[Boolean] ─────────────────────────────────
 
   extension (a: NDArray[Boolean])
@@ -223,7 +208,7 @@ object NDArrayBooleanOps:
         )
       end if
       if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryLogical(a.data, b.data, _ && _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        mkNDArray(BooleanArrayOps.and(a.data, b.data), a.shape.clone(), colMajorStrides(a.shape), 0)
       else binaryLogicalGeneral(a, b, _ && _)
       end if
     end &&
@@ -237,7 +222,7 @@ object NDArrayBooleanOps:
         )
       end if
       if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryLogical(a.data, b.data, _ || _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        mkNDArray(BooleanArrayOps.or(a.data, b.data), a.shape.clone(), colMajorStrides(a.shape), 0)
       else binaryLogicalGeneral(a, b, _ || _)
       end if
     end ||

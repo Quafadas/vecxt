@@ -1,5 +1,6 @@
 package vecxt
 
+import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
 import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
 import jdk.incubator.vector.FloatVector
@@ -13,6 +14,8 @@ import jdk.incubator.vector.VectorOperators
   * Four vector accumulators and no single-vector loop before the scalar tail, as in `doublearrays.reduceOp`.
   */
 private[vecxt] object RunReductions:
+  final val HasSimd = true
+
   private final val spd = DoubleVector.SPECIES_PREFERRED
   private final val spf = FloatVector.SPECIES_PREFERRED
   private final val spi = IntVector.SPECIES_PREFERRED
@@ -214,6 +217,12 @@ private[vecxt] object RunReductions:
   def sum(data: Array[Int], from: Int, len: Int, step: Int): Int =
     if step == 1 then foldInt(data, from, len, 0, VectorOperators.ADD)(_.add(_), _ + _)
     else StridedReductions.sum(data, from, len, step)
+
+  export StridedReductions.sumInDouble
+
+  def dot(a: Array[Double], fromA: Int, stepA: Int, b: Array[Double], fromB: Int, stepB: Int, len: Int): Double =
+    if stepA == 1 && stepB == 1 then blas.ddot(len, a, fromA, 1, b, fromB, 1)
+    else StridedReductions.dot(a, fromA, stepA, b, fromB, stepB, len)
 
   def product(data: Array[Int], from: Int, len: Int, step: Int): Int =
     if step == 1 then foldInt(data, from, len, 1, VectorOperators.MUL)(_.mul(_), _ * _)

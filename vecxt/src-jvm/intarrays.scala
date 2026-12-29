@@ -283,7 +283,8 @@ object intarrays:
     // C2 makes free anyway, each one being well inside `MaxInlineSize`.
     @Thin
     def mean: Double =
-      sumSIMD / vec.length.toDouble
+      // Not `sumSIMD`, which overflows if the sum does not fit in an `Int`.
+      StridedReductions.sumInDouble(vec, 0, vec.length, 1) / vec.length
     end mean
 
     @Thin

@@ -58,6 +58,7 @@ object ndarray:
 
     def isColMajor: Boolean =
       // Column-major (F-order): strides = [1, shape(0), shape(0)*shape(1), ...]
+      // whatever the stride of an axis of length 1, which is never stepped along,
       // and data.length == numel and offset == 0. The last two matter for 0-d views too: they may share a longer array.
       if offset != 0 then false
       else
@@ -65,7 +66,7 @@ object ndarray:
         var result = true
         var i = 0
         while i < strides.length do
-          if strides(i) != expected then result = false
+          if strides(i) != expected && shape(i) != 1 then result = false
           end if
           expected *= shape(i)
           i += 1
@@ -80,7 +81,7 @@ object ndarray:
         var result = true
         var i = strides.length - 1
         while i >= 0 do
-          if strides(i) != expected then result = false
+          if strides(i) != expected && shape(i) != 1 then result = false
           end if
           expected *= shape(i)
           i -= 1
