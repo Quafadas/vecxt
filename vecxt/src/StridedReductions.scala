@@ -44,6 +44,35 @@ private[vecxt] object StridedReductions:
   def sumSqDev(data: Array[Double], from: Int, len: Int, step: Int, μ: Double): Double =
     fold4(data, from, len, step, 0.0)((acc, x) => acc + (x - μ) * (x - μ), _ + _)
 
+  /** Four accumulators, as in `fold4`. */
+  def dot(a: Array[Double], fromA: Int, stepA: Int, b: Array[Double], fromB: Int, stepB: Int, len: Int): Double =
+    var a0 = 0.0
+    var a1 = 0.0
+    var a2 = 0.0
+    var a3 = 0.0
+    var p = fromA
+    var q = fromB
+    var i = 0
+    val bound4 = len - (len % 4)
+    while i < bound4 do
+      a0 += a(p) * b(q)
+      a1 += a(p + stepA) * b(q + stepB)
+      a2 += a(p + 2 * stepA) * b(q + 2 * stepB)
+      a3 += a(p + 3 * stepA) * b(q + 3 * stepB)
+      p += 4 * stepA
+      q += 4 * stepB
+      i += 4
+    end while
+    var t = (a0 + a1) + (a2 + a3)
+    while i < len do
+      t += a(p) * b(q)
+      p += stepA
+      q += stepB
+      i += 1
+    end while
+    t
+  end dot
+
   // `x <= acc` is false when either is NaN, so a NaN element is taken, and `acc != acc` then keeps it.
   def max(data: Array[Double], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, Double.NegativeInfinity)(

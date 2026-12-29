@@ -311,14 +311,7 @@ object NDArrayReductions:
       end if
 
       if a.isColMajor && b.isColMajor then NDArrayReductionHelpers.dot(a.data, b.data)
-      else
-        var acc = 0.0
-        var i = 0
-        while i < a.shape(0) do
-          acc += a.data(a.offset + i * a.strides(0)) * b.data(b.offset + i * b.strides(0))
-          i += 1
-        end while
-        acc
+      else RunReductions.dot(a.data, a.offset, a.strides(0), b.data, b.offset, b.strides(0), a.shape(0))
       end if
     end dot
 
