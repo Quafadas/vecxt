@@ -4,7 +4,6 @@ import vecxt.broadcast.ShapeMismatchException
 import vecxt.doublearrays.*
 import vecxt.matrix.*
 import vecxt.ndarray.*
-import vecxt.ndarrayOps.deepCopy
 
 /** Private helper object for delegating to Array[Double] and Matrix[Double] extension methods.
   *
@@ -335,8 +334,8 @@ object NDArrayReductions:
         )
       end if
 
-      val matA = blasMatrix(a)
-      val matB = blasMatrix(b)
+      val matA = Matrix[Double](a.data, a.shape(0), a.shape(1), a.strides(0), a.strides(1), a.offset)
+      val matB = Matrix[Double](b.data, b.shape(0), b.shape(1), b.strides(0), b.strides(1), b.offset)
       val result = NDArrayReductionHelpers.matmul(matA, matB)
       val outShape = Array(result.rows, result.cols)
       mkNDArray(result.raw, outShape, colMajorStrides(outShape), 0)
@@ -346,17 +345,5 @@ object NDArrayReductions:
     def @@(b: NDArray[Double]): NDArray[Double] = a.matmul(b)
 
   end extension
-
-  /** `a` as a matrix which BLAS can read: one stride is 1 and the other steps over a whole row or column. A view of any
-    * other layout, such as every second row, is copied.
-    */
-  private def blasMatrix(a: NDArray[Double]): Matrix[Double] =
-    val rows = a.shape(0)
-    val cols = a.shape(1)
-    val readable =
-      (a.strides(0) == 1 && a.strides(1) >= rows) || (a.strides(1) == 1 && a.strides(0) >= cols)
-    val m = if readable then a else a.deepCopy
-    Matrix[Double](m.data, rows, cols, m.strides(0), m.strides(1), m.offset)
-  end blasMatrix
 
 end NDArrayReductions

@@ -38,7 +38,7 @@ import vecxt.all.{*, given}
 | First 5 rows | `m(0 until 5, ::)` | `a[:5]` or `a[0:5, :]` | `a(1:5,:)` |
 | Last 5 rows | `m((m.rows-5) until m.rows, ::)` | `a[-5:]` | `a(end-4:end,:)` |
 | Submatrix | `m(0 to 3, 4 to 9)` | `a[0:3, 4:9]` | `a(1:3,5:9)` |
-| Reverse rows | `m((m.rows -1 until 0 by -1), ::)` | `a[::-1,:]` | `a(end:-1:1,:)` or `flipud(a)` |
+| Reverse rows | `m(m.rows - 1 to 0 by -1, ::)` | `a[::-1,:]` | `a(end:-1:1,:)` or `flipud(a)` |
 | Transpose | `m.transpose` or `m.T` | `a.transpose()` or `a.T` | `a.'` |
 
 ## Element-wise Operations

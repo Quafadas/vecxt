@@ -54,6 +54,11 @@ class IndexingBenchmark:
   @Benchmark def stepped_sum(bh: Blackhole): Unit = bh.consume(a(0 until n by 2, ::).sum)
   @Benchmark def stepped_add(bh: Blackhole): Unit = bh.consume(a(0 until n by 2, ::) + 1.0)
 
+  @Benchmark def matrix_stepped(bh: Blackhole): Unit = bh.consume(m(0 until n by 2, ::))
+  @Benchmark def matrix_stepped_sum(bh: Blackhole): Unit = bh.consume(m(0 until n by 2, ::).sum)
+  @Benchmark def matrix_stepped_add(bh: Blackhole): Unit = bh.consume(m(0 until n by 2, ::) + 1.0)
+  @Benchmark def matrix_stepped_matmul(bh: Blackhole): Unit = bh.consume(m(0 until n by 2, ::) @@ m)
+
   @Benchmark def assign_masked(bh: Blackhole): Unit =
     a(mask) = 1.0
     bh.consume(a)
