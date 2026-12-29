@@ -276,7 +276,7 @@ class MatrixLayoutsSuite extends FunSuite:
         "i max rows" -> (_.max(Dimension.Rows)),
         "i max cols" -> (_.max(Dimension.Cols))
       ),
-      Nil,
+      List("i @@" -> ((a, b) => a @@ b.T), "i T@@" -> ((a, b) => a.T @@ b)),
       List("i m(f) = v" -> (m => m((x: Int) => x >= 3) = -1))
     )
   }

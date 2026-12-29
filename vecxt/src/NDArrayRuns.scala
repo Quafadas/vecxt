@@ -15,6 +15,9 @@ private[vecxt] object NDArrayRuns:
   /** Below this, the work of starting a run outweighs its elements being adjacent. */
   private final val MinAdjacentRun = 4
 
+  /** Below this, a loop the JIT has vectorised spends its time in the scalar loops before and after the SIMD one. */
+  private final val MinVectorisedRun = 32
+
   /** The axis to take runs along: the longest whose elements are adjacent, else the longest. */
   def runAxis(a: NDArray[?]): Int =
     if a.isContiguous then Whole
@@ -91,5 +94,74 @@ private[vecxt] object NDArrayRuns:
     if found < 0 then 0 else found
     end if
   end firstIndex
+
+  /** Whether elements along `axis` are adjacent, and enough of them that starting a run for each output is worth it. */
+  def adjacentAlong(a: NDArray[?], axis: Int): Boolean =
+    a.strides(axis) == 1 && a.shape(axis) >= MinAdjacentRun
+
+  /** Reduces along `axis` with one call of `kernel(start, length, step)` for each element of `out`. */
+  inline def reduceEachRun[B](a: NDArray[?], axis: Int, out: Array[B])(inline kernel: (Int, Int, Int) => B): Unit =
+    val len = a.shape(axis)
+    val step = a.strides(axis)
+    var r = 0
+    while r < out.length do
+      out(r) = kernel(runStart(a, axis, r), len, step)
+      r += 1
+    end while
+  end reduceEachRun
+
+  /** Folds each element of `a` into the element of `out` it reduces to. `inline` for the concrete element types.
+    */
+  inline def foldAxis[A, B](a: NDArray[A], axis: Int, out: Array[B])(
+      inline f: (B, A) => B
+  ): Unit =
+    val n = a.numel
+    val ndim = a.ndim
+    val inCumProd = colMajorStrides(a.shape)
+    val outStrides = reducedStrides(a.shape, axis)
+    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
+    val rows = a.shape(0)
+    val stepIn = a.strides(0)
+    val stepOut = outStrides(0)
+
+    var j = 0
+    while j < n do
+      var posIn = a.offset
+      var posOut = 0
+      var k = 1
+      while k < ndim do
+        val coord = (j / inCumProd(k)) % a.shape(k)
+        posIn += coord * a.strides(k)
+        posOut += coord * outStrides(k)
+        k += 1
+      end while
+      val end = j + rows
+      if axis == 0 then
+        // The whole column reduces to one element, so keep it out of memory until the end.
+        var acc = out(posOut)
+        while j < end do
+          acc = f(acc, a.data(posIn))
+          posIn += stepIn
+          j += 1
+        end while
+        out(posOut) = acc
+      else if stepIn == 1 && stepOut == 1 && rows >= MinVectorisedRun then
+        // The JIT can only vectorise a step it knows.
+        var i = 0
+        while i < rows do
+          out(posOut + i) = f(out(posOut + i), a.data(posIn + i))
+          i += 1
+        end while
+        j = end
+      else
+        while j < end do
+          out(posOut) = f(out(posOut), a.data(posIn))
+          posIn += stepIn
+          posOut += stepOut
+          j += 1
+        end while
+      end if
+    end while
+  end foldAxis
 
 end NDArrayRuns

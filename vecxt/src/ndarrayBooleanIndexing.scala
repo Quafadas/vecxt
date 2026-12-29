@@ -5,6 +5,7 @@ import scala.reflect.ClassTag
 import vecxt.BooleanArrays.trues
 import vecxt.broadcast.*
 import vecxt.ndarray.*
+import vecxt.ndarrayOps.readableWhileWriting
 import vecxt.ndarrayOps.toArray
 
 object NDArrayBooleanIndexing:
@@ -56,29 +57,30 @@ object NDArrayBooleanIndexing:
         v(0) = value
         WhereKernel.assign(mask.data, v, arr.data, arr.numel)
       else
+        val keep = readableWhileWriting(mask, arr)
         val n = arr.numel
         val ndim = arr.ndim
         val cumProd = colMajorStrides(arr.shape)
         // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
         val rows = if ndim == 0 then 1 else arr.shape(0)
         val stepArr = if ndim == 0 then 0 else arr.strides(0)
-        val stepMask = if ndim == 0 then 0 else mask.strides(0)
+        val stepMask = if ndim == 0 then 0 else keep.strides(0)
         var j = 0
         while j < n do
           var posArr = arr.offset
-          var posMask = mask.offset
+          var posMask = keep.offset
           var k = 1
           while k < ndim do
             val coord = (j / cumProd(k)) % arr.shape(k)
             posArr += coord * arr.strides(k)
-            posMask += coord * mask.strides(k)
+            posMask += coord * keep.strides(k)
             k += 1
           end while
           val end = j + rows
           while j < end do
             // Always writes, so that the choice need not be a branch, which a random mask would mispredict.
             val old = arr.data(posArr)
-            arr.data(posArr) = if mask.data(posMask) then value else old
+            arr.data(posArr) = if keep.data(posMask) then value else old
             posArr += stepArr
             posMask += stepMask
             j += 1

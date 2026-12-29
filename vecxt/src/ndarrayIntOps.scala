@@ -5,6 +5,8 @@ import scala.annotation.targetName
 import vecxt.annotations.HotPath
 import vecxt.broadcast.*
 import vecxt.ndarray.*
+import vecxt.ndarrayOps.readableWhileWriting
+import vecxt.ndarrayOps.sameAndContiguousMemoryLayout
 
 object NDArrayIntOps:
 
@@ -145,9 +147,10 @@ object NDArrayIntOps:
   @HotPath
   private[NDArrayIntOps] def binaryOpInPlaceGeneral(
       a: NDArray[Int],
-      b: NDArray[Int],
+      other: NDArray[Int],
       f: (Int, Int) => Int
   ): Unit =
+    val b = readableWhileWriting(other, a)
     val n = a.numel
     val ndim = a.ndim
     val cumProd = colMajorStrides(a.shape)
@@ -362,7 +365,7 @@ object NDArrayIntOps:
     /** In-place element-wise addition. `a` must be contiguous; operands must have the same shape. */
     @targetName("ndIntAddAssign")
     def +=(b: NDArray[Int]): Unit =
-      if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
@@ -370,7 +373,7 @@ object NDArrayIntOps:
             "Use broadcastTo to align shapes first."
         )
       end if
-      if a.isColMajor && b.isColMajor then
+      if sameAndContiguousMemoryLayout(a, b) then
         val n = a.numel
         var i = 0
         while i < n do
@@ -384,7 +387,7 @@ object NDArrayIntOps:
     /** In-place element-wise subtraction. `a` must be contiguous; operands must have the same shape. */
     @targetName("ndIntSubAssign")
     def -=(b: NDArray[Int]): Unit =
-      if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
@@ -392,7 +395,7 @@ object NDArrayIntOps:
             "Use broadcastTo to align shapes first."
         )
       end if
-      if a.isColMajor && b.isColMajor then
+      if sameAndContiguousMemoryLayout(a, b) then
         val n = a.numel
         var i = 0
         while i < n do
@@ -406,7 +409,7 @@ object NDArrayIntOps:
     /** In-place element-wise multiplication. `a` must be contiguous; operands must have the same shape. */
     @targetName("ndIntMulAssign")
     def *=(b: NDArray[Int]): Unit =
-      if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
@@ -414,7 +417,7 @@ object NDArrayIntOps:
             "Use broadcastTo to align shapes first."
         )
       end if
-      if a.isColMajor && b.isColMajor then
+      if sameAndContiguousMemoryLayout(a, b) then
         val n = a.numel
         var i = 0
         while i < n do

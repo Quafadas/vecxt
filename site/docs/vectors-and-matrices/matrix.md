@@ -113,8 +113,8 @@ wrong, and `UnsupportedLayoutException` if `c` has any other layout (including a
 the right shape) — otherwise it would silently write (or, whenever `beta != 0`, also read) through the wrong
 strides.
 
-The operands `m` and `b` can have any layout. BLAS cannot address some views, such as every second row or a broadcast,
-so those are copied first; that allocates even in `matmulInPlace!`.
+The operands `m` and `b` can have any layout. For `Double` and `Float`, BLAS cannot address some views, such as every
+second row or a broadcast, so those are copied first; that allocates even in `matmulInPlace!`.
 
 ### Slices are views
 
@@ -133,6 +133,14 @@ everySecond.raw eq m.raw // true: same backing array
 val independent = everySecond.deepCopy
 independent.raw eq m.raw // false
 ```
+
+### Integer matrices
+
+`Matrix[Int]` has `@@`, `matmul` and `matmulInPlace!` too, on every platform. BLAS has no integer product, so these run
+on vecxt's own kernel (SIMD on the JVM, plain loops on JS and Native), and the operands may have any layout.
+
+Overflow wraps silently, as it does for `Int` arithmetic everywhere else. If an entry of the result might not fit in an
+`Int`, multiply as `Matrix[Double]`, which is exact up to 2^53.
 
 ### Elementwise scalar ops (`*`, `/`, `+`, `-`) and physical layout
 

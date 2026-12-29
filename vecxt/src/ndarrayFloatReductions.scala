@@ -49,60 +49,57 @@ object NDArrayFloatReductions:
     acc
   end reduceRuns
 
-  /** Axis reduction kernel: reduces `a` along `axis` using `f` with `initial` accumulator. */
+  /** Axis reduction kernel: reduces `a` along `axis` using `f` with `initial` accumulator.
+    *
+    * Output shape = `a.shape` with dimension `axis` removed. Output is always col-major.
+    *
+    * `kernel` reduces one run, and is used where elements along `axis` are adjacent. If not `simdOnly`, it is also used
+    * without SIMD and for any run along the first axis, for its independent accumulators. The scalar `max` / `min` of
+    * floating point must be `simdOnly`: of -0.0 and 0.0 they keep the first.
+    */
   private[NDArrayFloatReductions] inline def reduceAxis(
       a: NDArray[Float],
       axis: Int,
       inline initial: Float,
-      inline f: (Float, Float) => Float
+      inline f: (Float, Float) => Float,
+      inline simdOnly: Boolean,
+      inline kernel: (Array[Float], Int, Int, Int) => Float
   ): NDArray[Float] =
     val outShape = removeAxis(a.shape, axis)
-    val outN = shapeProduct(outShape)
-    val out = new Array[Float](outN)
-    java.util.Arrays.fill(out, initial)
-
-    val n = a.numel
-    val ndim = a.ndim
-    val inCumProd = colMajorStrides(a.shape)
-    val outStrides = reducedStrides(a.shape, axis)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = a.shape(0)
-    val stepIn = a.strides(0)
-    val stepOut = outStrides(0)
-
-    var j = 0
-    while j < n do
-      var posIn = a.offset
-      var posOut = 0
-      var k = 1
-      while k < ndim do
-        val coord = (j / inCumProd(k)) % a.shape(k)
-        posIn += coord * a.strides(k)
-        posOut += coord * outStrides(k)
-        k += 1
-      end while
-      val end = j + rows
-      if axis == 0 then
-        // The whole column reduces to one element, so keep it out of memory until the end.
-        var acc = out(posOut)
-        while j < end do
-          acc = f(acc, a.data(posIn))
-          posIn += stepIn
-          j += 1
-        end while
-        out(posOut) = acc
-      else
-        while j < end do
-          out(posOut) = f(out(posOut), a.data(posIn))
-          posIn += stepIn
-          posOut += stepOut
-          j += 1
-        end while
-      end if
-    end while
-
+    val out = new Array[Float](shapeProduct(outShape))
+    val adjacent = NDArrayRuns.adjacentAlong(a, axis)
+    if if simdOnly then RunReductions.HasSimd && adjacent else adjacent || axis == 0 then
+      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => kernel(a.data, start, len, step))
+    else
+      java.util.Arrays.fill(out, initial)
+      NDArrayRuns.foldAxis(a, axis, out)(f)
+    end if
     mkNDArray(out, outShape, colMajorStrides(outShape), 0)
   end reduceAxis
+
+  /** Sums along `axis`, added up in `Double`, in the column-major order of the result. */
+  private[NDArrayFloatReductions] def sumAxisInDouble(a: NDArray[Float], axis: Int): Array[Double] =
+    val out = new Array[Double](shapeProduct(removeAxis(a.shape, axis)))
+    // Not `RunReductions.sum`, whose SIMD accumulates in `Float` and so stops growing at a large enough total.
+    if NDArrayRuns.adjacentAlong(a, axis) || axis == 0 then
+      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => StridedReductions.sum(a.data, start, len, step))
+    else NDArrayRuns.foldAxis(a, axis, out)(_ + _)
+    end if
+    out
+  end sumAxisInDouble
+
+  /** Sums along `axis`, each divided by `divisor`. Rounds to `Float` only once, at the end. */
+  private[NDArrayFloatReductions] def scaledSumAxis(a: NDArray[Float], axis: Int, divisor: Double): NDArray[Float] =
+    val sums = sumAxisInDouble(a, axis)
+    val out = new Array[Float](sums.length)
+    var i = 0
+    while i < out.length do
+      out(i) = (sums(i) / divisor).toFloat
+      i += 1
+    end while
+    val outShape = removeAxis(a.shape, axis)
+    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
+  end scaledSumAxis
 
   /** Axis arg-reduction kernel: returns the index along `axis` of the extremum at each output position. */
   private[NDArrayFloatReductions] inline def argReduceAxis(
@@ -235,7 +232,7 @@ object NDArrayFloatReductions:
     def sum(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      reduceAxis(a, axis, 0.0f, _ + _)
+      scaledSumAxis(a, axis, 1.0)
     end sum
 
     /** Mean along axis `axis`. */
@@ -243,14 +240,7 @@ object NDArrayFloatReductions:
     def mean(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      val result = reduceAxis(a, axis, 0.0f, _ + _)
-      val n = a.shape(axis).toFloat
-      var i = 0
-      while i < result.data.length do
-        result.data(i) /= n
-        i += 1
-      end while
-      result
+      scaledSumAxis(a, axis, a.shape(axis).toDouble)
     end mean
 
     /** Min along axis `axis`. NaN wherever the elements reduced include a NaN. */
@@ -258,7 +248,7 @@ object NDArrayFloatReductions:
     def min(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      reduceAxis(a, axis, Float.PositiveInfinity, Math.min(_, _))
+      reduceAxis(a, axis, Float.PositiveInfinity, Math.min(_, _), true, RunReductions.min)
     end min
 
     /** Max along axis `axis`. NaN wherever the elements reduced include a NaN. */
@@ -266,7 +256,7 @@ object NDArrayFloatReductions:
     def max(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      reduceAxis(a, axis, Float.NegativeInfinity, Math.max(_, _))
+      reduceAxis(a, axis, Float.NegativeInfinity, Math.max(_, _), true, RunReductions.max)
     end max
 
     /** Product along axis `axis`. */
@@ -274,7 +264,11 @@ object NDArrayFloatReductions:
     def product(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      reduceAxis(a, axis, 1.0f, _ * _)
+      val outShape = removeAxis(a.shape, axis)
+      val out = new Array[Float](shapeProduct(outShape))
+      java.util.Arrays.fill(out, 1.0f)
+      NDArrayRuns.foldAxis(a, axis, out)(_ * _)
+      mkNDArray(out, outShape, colMajorStrides(outShape), 0)
     end product
 
     /** Argmax along axis `axis`. Returns NDArray[Int] of indices. */
