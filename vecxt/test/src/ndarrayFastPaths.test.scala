@@ -125,4 +125,60 @@ class NDArrayFastPathsSuite extends FunSuite:
     end for
   }
 
+  // ── Reductions along an axis ──────────────────────────────────────────────
+
+  /** `a(i, j)` along each lane of `axis`, by single-element reads. */
+  private inline def lanes[A](a: NDArray[A], axis: Int): List[List[A]] =
+    if axis == 0 then List.tabulate(a.shape(1))(j => List.tabulate(a.shape(0))(i => a(i, j)))
+    else List.tabulate(a.shape(0))(i => List.tabulate(a.shape(1))(j => a(i, j)))
+
+  test("reductions along an axis, for lanes longer than several SIMD registers") {
+    for (rows, cols) <- sizes ++ List((70, 3), (3, 70), (67, 66)); axis <- 0 to 1 do
+      // Whole numbers, so that the order of the additions does not matter.
+      val x = Array.fill(rows * cols)(rand.nextInt(200) - 100)
+      for (name, a) <- layouts(rows, cols)(x(_).toDouble) do
+        val (want, clue) = (lanes(a, axis), s"Double $rows x $cols, $name, axis $axis")
+        assertEquals(a.sum(axis).data.toList, want.map(_.sum), clue)
+        assertEquals(a.mean(axis).data.toList, want.map(l => l.sum / l.length), clue)
+        assertEquals(a.max(axis).data.toList, want.map(_.reduce(Math.max(_, _))), clue)
+        assertEquals(a.min(axis).data.toList, want.map(_.reduce(Math.min(_, _))), clue)
+      end for
+      for (name, a) <- layouts(rows, cols)(x(_).toFloat) do
+        val (want, clue) = (lanes(a, axis), s"Float $rows x $cols, $name, axis $axis")
+        assertEquals(a.sum(axis).data.toList, want.map(_.sum), clue)
+        assertEquals(a.max(axis).data.toList, want.map(_.reduce(Math.max(_, _))), clue)
+        assertEquals(a.min(axis).data.toList, want.map(_.reduce(Math.min(_, _))), clue)
+      end for
+      for (name, a) <- layouts(rows, cols)(x(_)) do
+        val (want, clue) = (lanes(a, axis), s"Int $rows x $cols, $name, axis $axis")
+        assertEquals(a.sum(axis).data.toList, want.map(_.sum), clue)
+        assertEquals(a.product(axis).data.toList, want.map(_.product), clue)
+        assertEquals(a.mean(axis).data.toList, want.map(l => l.sum.toDouble / l.length), clue)
+        assertEquals(a.max(axis).data.toList, want.map(_.max), clue)
+        assertEquals(a.min(axis).data.toList, want.map(_.min), clue)
+      end for
+      val signs = Array.fill(rows * cols)(if rand.nextBoolean() then 1.0 else -2.0)
+      for (name, a) <- layouts(rows, cols)(signs(_)) do
+        assertEquals(a.product(axis).data.toList, lanes(a, axis).map(_.product), s"product, $name, axis $axis")
+      end for
+    end for
+  }
+
+  test("max and min along an axis: NaN anywhere wins, and 0.0 is above -0.0") {
+    val n = 37
+    for at <- 0 until n; axis <- 0 to 1 do
+      def oriented(d: Array[Double]) =
+        val a = NDArray(d, Array(n, 1))
+        if axis == 0 then a else a.T
+        end if
+      end oriented
+      val nan = oriented(Array.tabulate(n)(i => if i == at then Double.NaN else i.toDouble))
+      assert(nan.max(axis).data(0).isNaN && nan.min(axis).data(0).isNaN, s"NaN at $at, axis $axis")
+      val positive = oriented(Array.tabulate(n)(i => if i == at then 0.0 else -0.0))
+      assertEquals(1.0 / positive.max(axis).data(0), Double.PositiveInfinity, s"0.0 at $at, axis $axis")
+      val negative = oriented(Array.tabulate(n)(i => if i == at then -0.0 else 0.0))
+      assertEquals(1.0 / negative.min(axis).data(0), Double.NegativeInfinity, s"-0.0 at $at, axis $axis")
+    end for
+  }
+
 end NDArrayFastPathsSuite

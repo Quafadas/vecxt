@@ -14,6 +14,8 @@ import jdk.incubator.vector.VectorOperators
   * Four vector accumulators and no single-vector loop before the scalar tail, as in `doublearrays.reduceOp`.
   */
 private[vecxt] object RunReductions:
+  final val HasSimd = true
+
   private final val spd = DoubleVector.SPECIES_PREFERRED
   private final val spf = FloatVector.SPECIES_PREFERRED
   private final val spi = IntVector.SPECIES_PREFERRED
