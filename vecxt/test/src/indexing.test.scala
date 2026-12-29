@@ -97,7 +97,12 @@ class IndexingSuite extends FunSuite:
     val dense = Matrix(Array.tabulate(12 * 10)(_.toDouble), (12, 10))
     val view = dense(1 until 11, 2 until 9)
     val rowMajor = Matrix(Array.tabulate(12 * 10)(_.toDouble), 12, 10, 10, 1, 0)
-    for (name, m) <- List(("dense", dense), ("view", view), ("transposed view", view.transpose), ("row-major", rowMajor))
+    for (name, m) <- List(
+        ("dense", dense),
+        ("view", view),
+        ("transposed view", view.transpose),
+        ("row-major", rowMajor)
+      )
     do
       def read(x: Matrix[Double]) = Vector.tabulate(x.rows, x.cols)((i, j) => x(i, j))
       for asRowMajor <- List(true, false) do
