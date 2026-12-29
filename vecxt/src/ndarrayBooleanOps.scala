@@ -1,73 +1,19 @@
 package vecxt
 
+import vecxt.NDArrayElementwise.*
 import vecxt.broadcast.*
 import vecxt.ndarray.*
 
 object NDArrayBooleanOps:
 
-  // ── General-case iteration kernels ──────────────────────────────────────
+  // ── Loops for views, one method for each operation (see `NDArrayElementwise`) ──
 
-  private[NDArrayBooleanOps] def binaryLogicalGeneral(
-      a: NDArray[Boolean],
-      b: NDArray[Boolean],
-      f: (Boolean, Boolean) => Boolean
-  ): NDArray[Boolean] =
-    val n = a.numel
-    val ndim = a.ndim
-    val out = new Array[Boolean](n)
-    val cumProd = colMajorStrides(a.shape)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = if ndim == 0 then 1 else a.shape(0)
-    val stepA = if ndim == 0 then 0 else a.strides(0)
-    val stepB = if ndim == 0 then 0 else b.strides(0)
-    var j = 0
-    while j < n do
-      var posA = a.offset
-      var posB = b.offset
-      var k = 1
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        posA += coord * a.strides(k)
-        posB += coord * b.strides(k)
-        k += 1
-      end while
-      val end = j + rows
-      while j < end do
-        out(j) = f(a.data(posA), b.data(posB))
-        posA += stepA
-        posB += stepB
-        j += 1
-      end while
-    end while
-    mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
-  end binaryLogicalGeneral
-
-  private[NDArrayBooleanOps] def unaryLogicalGeneral(a: NDArray[Boolean]): NDArray[Boolean] =
-    val n = a.numel
-    val ndim = a.ndim
-    val out = new Array[Boolean](n)
-    val cumProd = colMajorStrides(a.shape)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = if ndim == 0 then 1 else a.shape(0)
-    val stepA = if ndim == 0 then 0 else a.strides(0)
-    var j = 0
-    while j < n do
-      var posA = a.offset
-      var k = 1
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        posA += coord * a.strides(k)
-        k += 1
-      end while
-      val end = j + rows
-      while j < end do
-        out(j) = !a.data(posA)
-        posA += stepA
-        j += 1
-      end while
-    end while
-    mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
-  end unaryLogicalGeneral
+  // `&` and `|`, not `&&` and `||`, which are branches that a random mask makes unpredictable.
+  private def andViews(a: NDArray[Boolean], b: NDArray[Boolean]): NDArray[Boolean] =
+    zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(_ & _))
+  private def orViews(a: NDArray[Boolean], b: NDArray[Boolean]): NDArray[Boolean] =
+    zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(_ | _))
+  private def notView(a: NDArray[Boolean]): NDArray[Boolean] = map(a)(x => !x)
 
   /** Boolean axis reduce — same structure as NDArrayReductions.reduceAxis */
   private[NDArrayBooleanOps] inline def reduceAxisBool(
@@ -209,7 +155,7 @@ object NDArrayBooleanOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(BooleanArrayOps.and(a.data, b.data), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else binaryLogicalGeneral(a, b, _ && _)
+      else andViews(a, b)
       end if
     end &&
 
@@ -223,7 +169,7 @@ object NDArrayBooleanOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(BooleanArrayOps.or(a.data, b.data), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else binaryLogicalGeneral(a, b, _ || _)
+      else orViews(a, b)
       end if
     end ||
 
@@ -232,7 +178,7 @@ object NDArrayBooleanOps:
     /** Element-wise logical NOT. Returns a new NDArray[Boolean]. */
     def not: NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatUnaryNot(a.data), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryLogicalGeneral(a)
+      else notView(a)
 
     /** In-place element-wise logical NOT. `a` must be contiguous. */
     def `not!`: Unit =

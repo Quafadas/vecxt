@@ -2,182 +2,80 @@ package vecxt
 
 import scala.annotation.targetName
 
-import vecxt.annotations.HotPath
+import vecxt.NDArrayElementwise.*
 import vecxt.broadcast.*
 import vecxt.ndarray.*
-import vecxt.ndarrayOps.readableWhileWriting
 import vecxt.ndarrayOps.sameAndContiguousMemoryLayout
 
 object NDArrayIntOps:
 
-  // ── General-case iteration kernels ──────────────────────────────────────
+  // ── Loops for views ─────────────────────────────────────────────────────
+  //
+  // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
 
-  @HotPath
-  private[NDArrayIntOps] def binaryOpGeneral(
-      a: NDArray[Int],
-      b: NDArray[Int],
-      f: (Int, Int) => Int
-  ): NDArray[Int] =
-    val n = a.numel
-    val ndim = a.ndim
-    val out = new Array[Int](n)
-    val cumProd = colMajorStrides(a.shape)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = if ndim == 0 then 1 else a.shape(0)
-    val stepA = if ndim == 0 then 0 else a.strides(0)
-    val stepB = if ndim == 0 then 0 else b.strides(0)
-    var j = 0
-    while j < n do
-      var posA = a.offset
-      var posB = b.offset
-      var k = 1
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        posA += coord * a.strides(k)
-        posB += coord * b.strides(k)
-        k += 1
-      end while
-      val end = j + rows
-      while j < end do
-        out(j) = f(a.data(posA), b.data(posB))
-        posA += stepA
-        posB += stepB
-        j += 1
-      end while
-    end while
-    mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
-  end binaryOpGeneral
+  private def addViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
+    zip(a, b)(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  private def subtractViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
+    zip(a, b)(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  private def multiplyViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
+    zip(a, b)(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+  private def divideViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
+    zip(a, b)(ElementwiseRuns.divide(_, _, _, _, _, _, _, _, _))
+  private def remainderViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
+    zip(a, b)(ElementwiseRuns.remainder(_, _, _, _, _, _, _, _, _))
 
-  @HotPath
-  private[NDArrayIntOps] def unaryOpGeneral(a: NDArray[Int], f: Int => Int): NDArray[Int] =
-    val n = a.numel
-    val ndim = a.ndim
-    val out = new Array[Int](n)
-    val cumProd = colMajorStrides(a.shape)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = if ndim == 0 then 1 else a.shape(0)
-    val stepA = if ndim == 0 then 0 else a.strides(0)
-    var j = 0
-    while j < n do
-      var posA = a.offset
-      var k = 1
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        posA += coord * a.strides(k)
-        k += 1
-      end while
-      val end = j + rows
-      while j < end do
-        out(j) = f(a.data(posA))
-        posA += stepA
-        j += 1
-      end while
-    end while
-    mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
-  end unaryOpGeneral
+  private def greaterViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
+    zip(a, b)(ElementwiseRuns.greater(_, _, _, _, _, _, _, _, _))
+  private def greaterOrEqualViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
+    zip(a, b)(ElementwiseRuns.greaterOrEqual(_, _, _, _, _, _, _, _, _))
+  private def equalViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
+    zip(a, b)(ElementwiseRuns.equal(_, _, _, _, _, _, _, _, _))
+  private def notEqualViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
+    zip(a, b)(ElementwiseRuns.notEqual(_, _, _, _, _, _, _, _, _))
 
-  @HotPath
-  private[NDArrayIntOps] def compareGeneral(
-      a: NDArray[Int],
-      b: NDArray[Int],
-      f: (Int, Int) => Boolean
-  ): NDArray[Boolean] =
-    val n = a.numel
-    val ndim = a.ndim
-    val out = new Array[Boolean](n)
-    val cumProd = colMajorStrides(a.shape)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = if ndim == 0 then 1 else a.shape(0)
-    val stepA = if ndim == 0 then 0 else a.strides(0)
-    val stepB = if ndim == 0 then 0 else b.strides(0)
-    var j = 0
-    while j < n do
-      var posA = a.offset
-      var posB = b.offset
-      var k = 1
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        posA += coord * a.strides(k)
-        posB += coord * b.strides(k)
-        k += 1
-      end while
-      val end = j + rows
-      while j < end do
-        out(j) = f(a.data(posA), b.data(posB))
-        posA += stepA
-        posB += stepB
-        j += 1
-      end while
-    end while
-    mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
-  end compareGeneral
+  // A view and a number.
 
-  @HotPath
-  private[NDArrayIntOps] def compareScalarGeneral(
-      a: NDArray[Int],
-      s: Int,
-      f: (Int, Int) => Boolean
-  ): NDArray[Boolean] =
-    val n = a.numel
-    val ndim = a.ndim
-    val out = new Array[Boolean](n)
-    val cumProd = colMajorStrides(a.shape)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = if ndim == 0 then 1 else a.shape(0)
-    val stepA = if ndim == 0 then 0 else a.strides(0)
-    var j = 0
-    while j < n do
-      var posA = a.offset
-      var k = 1
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        posA += coord * a.strides(k)
-        k += 1
-      end while
-      val end = j + rows
-      while j < end do
-        out(j) = f(a.data(posA), s)
-        posA += stepA
-        j += 1
-      end while
-    end while
-    mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
-  end compareScalarGeneral
+  private def addNumber(a: NDArray[Int], s: Int): NDArray[Int] =
+    zipNumber(a, Array(s))(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  private def subtractNumber(a: NDArray[Int], s: Int): NDArray[Int] =
+    zipNumber(a, Array(s))(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  private def multiplyNumber(a: NDArray[Int], s: Int): NDArray[Int] =
+    zipNumber(a, Array(s))(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+  private def divideNumber(a: NDArray[Int], s: Int): NDArray[Int] =
+    zipNumber(a, Array(s))(ElementwiseRuns.divide(_, _, _, _, _, _, _, _, _))
+  private def remainderNumber(a: NDArray[Int], s: Int): NDArray[Int] =
+    zipNumber(a, Array(s))(ElementwiseRuns.remainder(_, _, _, _, _, _, _, _, _))
+  private def subtractFromNumber(s: Int, a: NDArray[Int]): NDArray[Int] = zipNumber(a, Array(s))(
+    (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.subtract(y, py, sy, x, px, sx, out, po, len)
+  )
+  private def divideFromNumber(s: Int, a: NDArray[Int]): NDArray[Int] = zipNumber(a, Array(s))(
+    (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.divide(y, py, sy, x, px, sx, out, po, len)
+  )
 
-  @HotPath
-  private[NDArrayIntOps] def binaryOpInPlaceGeneral(
-      a: NDArray[Int],
-      other: NDArray[Int],
-      f: (Int, Int) => Int
-  ): Unit =
-    val b = readableWhileWriting(other, a)
-    val n = a.numel
-    val ndim = a.ndim
-    val cumProd = colMajorStrides(a.shape)
-    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
-    val rows = if ndim == 0 then 1 else a.shape(0)
-    val stepA = if ndim == 0 then 0 else a.strides(0)
-    val stepB = if ndim == 0 then 0 else b.strides(0)
-    var j = 0
-    while j < n do
-      var posA = a.offset
-      var posB = b.offset
-      var k = 1
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        posA += coord * a.strides(k)
-        posB += coord * b.strides(k)
-        k += 1
-      end while
-      val end = j + rows
-      while j < end do
-        a.data(posA) = f(a.data(posA), b.data(posB))
-        posA += stepA
-        posB += stepB
-        j += 1
-      end while
-    end while
-  end binaryOpInPlaceGeneral
+  private def greaterNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
+    zipNumber(a, Array(s))(ElementwiseRuns.greater(_, _, _, _, _, _, _, _, _))
+  private def greaterOrEqualNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
+    zipNumber(a, Array(s))(ElementwiseRuns.greaterOrEqual(_, _, _, _, _, _, _, _, _))
+  private def equalNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
+    zipNumber(a, Array(s))(ElementwiseRuns.equal(_, _, _, _, _, _, _, _, _))
+  private def notEqualNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
+    zipNumber(a, Array(s))(ElementwiseRuns.notEqual(_, _, _, _, _, _, _, _, _))
+  private def lessNumber(a: NDArray[Int], s: Int): NDArray[Boolean] = zipNumber(a, Array(s))(
+    (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.greater(y, py, sy, x, px, sx, out, po, len)
+  )
+  private def lessOrEqualNumber(a: NDArray[Int], s: Int): NDArray[Boolean] = zipNumber(a, Array(s))(
+    (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.greaterOrEqual(y, py, sy, x, px, sx, out, po, len)
+  )
+
+  private def addInPlace(a: NDArray[Int], b: NDArray[Int]): Unit =
+    zipInPlace(a, b)(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  private def subtractInPlace(a: NDArray[Int], b: NDArray[Int]): Unit =
+    zipInPlace(a, b)(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  private def multiplyInPlace(a: NDArray[Int], b: NDArray[Int]): Unit =
+    zipInPlace(a, b)(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+
+  private def negateView(a: NDArray[Int]): NDArray[Int] = map(a)(x => -x)
+  private def absView(a: NDArray[Int]): NDArray[Int] = map(a)(x => if x < 0 then -x else x)
 
   // ── Flat-array loop helpers (col-major fast path) ────────────────────────
 
@@ -254,7 +152,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryOp(a.data, b.data, _ + _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else binaryOpGeneral(a, b, _ + _)
+      else addViews(a, b)
       end if
     end +
 
@@ -269,7 +167,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryOp(a.data, b.data, _ - _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else binaryOpGeneral(a, b, _ - _)
+      else subtractViews(a, b)
       end if
     end -
 
@@ -284,7 +182,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryOp(a.data, b.data, _ * _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else binaryOpGeneral(a, b, _ * _)
+      else multiplyViews(a, b)
       end if
     end *
 
@@ -299,7 +197,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryOp(a.data, b.data, _ / _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else binaryOpGeneral(a, b, _ / _)
+      else divideViews(a, b)
       end if
     end /
 
@@ -314,7 +212,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryOp(a.data, b.data, _ % _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else binaryOpGeneral(a, b, _ % _)
+      else remainderViews(a, b)
       end if
     end %
 
@@ -323,27 +221,27 @@ object NDArrayIntOps:
     /** Add scalar `s` to every element. */
     def +(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ + s), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, _ + s)
+      else addNumber(a, s)
 
     /** Subtract scalar `s` from every element. */
     def -(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ - s), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, _ - s)
+      else subtractNumber(a, s)
 
     /** Multiply every element by scalar `s`. */
     def *(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ * s), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, _ * s)
+      else multiplyNumber(a, s)
 
     /** Divide every element by scalar `s` (integer division). */
     def /(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ / s), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, _ / s)
+      else divideNumber(a, s)
 
     /** Modulo every element by scalar `s`. */
     def %(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ % s), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, _ % s)
+      else remainderNumber(a, s)
 
     // ── Unary ops ──────────────────────────────────────────────────────────
 
@@ -351,14 +249,14 @@ object NDArrayIntOps:
     @targetName("ndIntNeg")
     def neg: NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => -x), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, x => -x)
+      else negateView(a)
 
     /** Element-wise absolute value. */
     @targetName("ndIntAbs")
     def abs: NDArray[Int] =
       if a.isColMajor then
         mkNDArray(flatUnaryOp(a.data, x => if x < 0 then -x else x), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, x => if x < 0 then -x else x)
+      else absView(a)
 
     // ── In-place binary ops ────────────────────────────────────────────────
 
@@ -380,7 +278,7 @@ object NDArrayIntOps:
           a.data(i) += b.data(i)
           i += 1
         end while
-      else binaryOpInPlaceGeneral(a, b, _ + _)
+      else addInPlace(a, b)
       end if
     end +=
 
@@ -402,7 +300,7 @@ object NDArrayIntOps:
           a.data(i) -= b.data(i)
           i += 1
         end while
-      else binaryOpInPlaceGeneral(a, b, _ - _)
+      else subtractInPlace(a, b)
       end if
     end -=
 
@@ -424,7 +322,7 @@ object NDArrayIntOps:
           a.data(i) *= b.data(i)
           i += 1
         end while
-      else binaryOpInPlaceGeneral(a, b, _ * _)
+      else multiplyInPlace(a, b)
       end if
     end *=
 
@@ -476,7 +374,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryCompare(a.data, b.data, _ > _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareGeneral(a, b, _ > _)
+      else greaterViews(a, b)
       end if
     end >
 
@@ -491,7 +389,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryCompare(a.data, b.data, _ < _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareGeneral(a, b, _ < _)
+      else greaterViews(b, a)
       end if
     end <
 
@@ -506,7 +404,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryCompare(a.data, b.data, _ >= _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareGeneral(a, b, _ >= _)
+      else greaterOrEqualViews(a, b)
       end if
     end >=
 
@@ -521,7 +419,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryCompare(a.data, b.data, _ <= _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareGeneral(a, b, _ <= _)
+      else greaterOrEqualViews(b, a)
       end if
     end <=
 
@@ -536,7 +434,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryCompare(a.data, b.data, _ == _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareGeneral(a, b, _ == _)
+      else equalViews(a, b)
       end if
     end =:=
 
@@ -551,7 +449,7 @@ object NDArrayIntOps:
       end if
       if a.isColMajor && b.isColMajor then
         mkNDArray(flatBinaryCompare(a.data, b.data, _ != _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareGeneral(a, b, _ != _)
+      else notEqualViews(a, b)
       end if
     end !:=
 
@@ -560,32 +458,32 @@ object NDArrayIntOps:
     /** Element-wise greater-than scalar. */
     def >(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ > _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareScalarGeneral(a, s, _ > _)
+      else greaterNumber(a, s)
 
     /** Element-wise less-than scalar. */
     def <(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ < _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareScalarGeneral(a, s, _ < _)
+      else lessNumber(a, s)
 
     /** Element-wise greater-than-or-equal scalar. */
     def >=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ >= _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareScalarGeneral(a, s, _ >= _)
+      else greaterOrEqualNumber(a, s)
 
     /** Element-wise less-than-or-equal scalar. */
     def <=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ <= _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareScalarGeneral(a, s, _ <= _)
+      else lessOrEqualNumber(a, s)
 
     /** Element-wise equality with scalar. */
     def =:=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ == _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareScalarGeneral(a, s, _ == _)
+      else equalNumber(a, s)
 
     /** Element-wise inequality with scalar. */
     def !:=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ != _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else compareScalarGeneral(a, s, _ != _)
+      else notEqualNumber(a, s)
 
   end extension
 
@@ -601,7 +499,7 @@ object NDArrayIntOps:
     @targetName("intMinusNDArray")
     def -(a: NDArray[Int]): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => s - x), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, x => s - x)
+      else subtractFromNumber(s, a)
 
     /** Scalar * NDArray[Int]: equivalent to `arr * s`. */
     @targetName("intTimesNDArray")
@@ -611,7 +509,7 @@ object NDArrayIntOps:
     @targetName("intDivNDArray")
     def /(a: NDArray[Int]): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => s / x), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else unaryOpGeneral(a, x => s / x)
+      else divideFromNumber(s, a)
 
   end extension
 
