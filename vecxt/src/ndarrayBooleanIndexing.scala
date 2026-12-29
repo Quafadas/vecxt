@@ -51,13 +51,10 @@ object NDArrayBooleanIndexing:
       if !arr.isContiguous then throw InvalidNDArray("Boolean mask assignment requires a contiguous NDArray")
       end if
 
-      if arr.isColMajor && mask.isColMajor then
-        var i = 0
-        while i < mask.data.length do
-          if mask.data(i) then arr.data(i) = value
-          end if
-          i += 1
-        end while
+      if (arr.isColMajor && mask.isColMajor) || (arr.isRowMajor && mask.isRowMajor) then
+        val v = new Array[A](1)
+        v(0) = value
+        WhereKernel.assign(mask.data, v, arr.data, arr.numel)
       else
         val n = arr.numel
         val ndim = arr.ndim
@@ -79,8 +76,9 @@ object NDArrayBooleanIndexing:
           end while
           val end = j + rows
           while j < end do
-            if mask.data(posMask) then arr.data(posArr) = value
-            end if
+            // Always writes, so that the choice need not be a branch, which a random mask would mispredict.
+            val old = arr.data(posArr)
+            arr.data(posArr) = if mask.data(posMask) then value else old
             posArr += stepArr
             posMask += stepMask
             j += 1

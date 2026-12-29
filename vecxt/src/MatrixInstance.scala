@@ -48,8 +48,9 @@ object MatrixInstance:
         var i = 0
         val bound = m.numel
         while i < bound do
-          if idx.raw(i) then m.raw(i) = value
-          end if
+          // Always writes, so that the choice need not be a branch, which a random mask would mispredict.
+          val old = m.raw(i)
+          m.raw(i) = if idx.raw(i) then value else old
           i += 1
         end while
       else
