@@ -45,10 +45,10 @@ class MatrixLayoutsSuite extends FunSuite:
         yield num(
           genericArrayAt(m.raw, m.offset + i * m.rowStride + j * m.colStride)
         )).toList
-    case a: Array[?]     => a.toList.map(num)
-    case p: Product      => p.productIterator.toList.flatMap(flat)
-    case u: Unit         => Nil
-    case other           => List(num(other))
+    case a: Array[?] => a.toList.map(num)
+    case p: Product  => p.productIterator.toList.flatMap(flat)
+    case u: Unit     => Nil
+    case other       => List(num(other))
 
   private def genericArrayAt(a: Any, i: Int): Any = a match
     case a: Array[Double]  => a(i)
@@ -63,7 +63,9 @@ class MatrixLayoutsSuite extends FunSuite:
     case b: Boolean => if b then 1.0 else 0.0
 
   private def close(a: List[Double], b: List[Double], tol: Double) =
-    a.length == b.length && a.zip(b).forall((x, y) => x == y || (x.isNaN && y.isNaN) || math.abs(x - y) <= tol * (1 + math.abs(y)))
+    a.length == b.length && a
+      .zip(b)
+      .forall((x, y) => x == y || (x.isNaN && y.isNaN) || math.abs(x - y) <= tol * (1 + math.abs(y)))
 
   private val failures = collection.mutable.LinkedHashMap.empty[String, List[String]]
   private def note(op: String, where: String, what: String): Unit =
@@ -106,7 +108,10 @@ class MatrixLayoutsSuite extends FunSuite:
         raw.indices.find(i => !inside(i) && raw(i) != before(i)).foreach(i => note(n, where, s"WROTE OUTSIDE at $i"))
       end for
     end for
-    assert(failures.isEmpty, failures.map((op, fs) => s"$op: ${fs.length} failures, e.g. ${fs.head}").mkString("\n", "\n", ""))
+    assert(
+      failures.isEmpty,
+      failures.map((op, fs) => s"$op: ${fs.length} failures, e.g. ${fs.head}").mkString("\n", "\n", "")
+    )
   end audit
 
   private def vec(n: Int) = Array.tabulate(n)(i => i * 0.5 - 1.0)
@@ -116,46 +121,104 @@ class MatrixLayoutsSuite extends FunSuite:
   test("Double") {
     audit[Double](1e-9, value)(
       List(
-        "+ d" -> (_ + 1.5), "- d" -> (_ - 1.5), "* d" -> (_ * 1.5), "/ d" -> (_ / 1.5),
-        "d + m" -> (1.5 + _), "d - m" -> (1.5 - _), "d * m" -> (1.5 * _), "d / m" -> (1.5 / _),
-        "neg" -> (m => -m), "exp" -> (_.exp), "log" -> (_.log), "sqrt" -> (_.sqrt),
-        "sin" -> (_.sin), "cos" -> (_.cos), "tan" -> (_.tan), "**" -> (_ ** 2.0),
-        ">=" -> (_ >= 0.3), ">" -> (_ > 0.3), "<=" -> (_ <= 0.3), "<" -> (_ < 0.3),
-        "mean" -> (_.mean), "sum" -> (_.sum), "norm" -> (_.norm), "trace" -> (_.trace),
-        "max rows" -> (_.max(Dimension.Rows)), "max cols" -> (_.max(Dimension.Cols)),
-        "min rows" -> (_.min(Dimension.Rows)), "min cols" -> (_.min(Dimension.Cols)),
-        "sum rows" -> (_.sum(Dimension.Rows)), "sum cols" -> (_.sum(Dimension.Cols)),
-        "product rows" -> (_.product(Dimension.Rows)), "product cols" -> (_.product(Dimension.Cols)),
-        "mean rows" -> (_.mean(Dimension.Rows)), "mean cols" -> (_.mean(Dimension.Cols)),
-        "T" -> (_.T), "deepCopy rm" -> (_.deepCopy(asRowMajor = true)), "row 0" -> (_.row(0)), "col 0" -> (_.col(0)),
-        "diag" -> (_.diag), "printMat" -> (m => { m.printMat; () }),
-        "det" -> (_.det), "inv" -> (_.inv), "adj" -> (m => if m.rows > 6 then () else m.adj),
-        "m * vec" -> (m => m * vec(m.cols)), "m.T * vec" -> (m => m.T * vec(m.rows)),
-        "m *= vec,y" -> { m => val y = vec(m.rows); m.*=(vec(m.cols), y, 2.0, 0.5); y },
-        "m @@ m.T" -> (m => m @@ m.T), "m.T @@ m" -> (m => m.T @@ m),
+        "+ d" -> (_ + 1.5),
+        "- d" -> (_ - 1.5),
+        "* d" -> (_ * 1.5),
+        "/ d" -> (_ / 1.5),
+        "d + m" -> (1.5 + _),
+        "d - m" -> (1.5 - _),
+        "d * m" -> (1.5 * _),
+        "d / m" -> (1.5 / _),
+        "neg" -> (m => -m),
+        "exp" -> (_.exp),
+        "log" -> (_.log),
+        "sqrt" -> (_.sqrt),
+        "sin" -> (_.sin),
+        "cos" -> (_.cos),
+        "tan" -> (_.tan),
+        "**" -> (_ ** 2.0),
+        ">=" -> (_ >= 0.3),
+        ">" -> (_ > 0.3),
+        "<=" -> (_ <= 0.3),
+        "<" -> (_ < 0.3),
+        "mean" -> (_.mean),
+        "sum" -> (_.sum),
+        "norm" -> (_.norm),
+        "trace" -> (_.trace),
+        "max rows" -> (_.max(Dimension.Rows)),
+        "max cols" -> (_.max(Dimension.Cols)),
+        "min rows" -> (_.min(Dimension.Rows)),
+        "min cols" -> (_.min(Dimension.Cols)),
+        "sum rows" -> (_.sum(Dimension.Rows)),
+        "sum cols" -> (_.sum(Dimension.Cols)),
+        "product rows" -> (_.product(Dimension.Rows)),
+        "product cols" -> (_.product(Dimension.Cols)),
+        "mean rows" -> (_.mean(Dimension.Rows)),
+        "mean cols" -> (_.mean(Dimension.Cols)),
+        "T" -> (_.T),
+        "deepCopy rm" -> (_.deepCopy(asRowMajor = true)),
+        "row 0" -> (_.row(0)),
+        "col 0" -> (_.col(0)),
+        "diag" -> (_.diag),
+        "printMat" -> (m =>
+          m.printMat; ()
+        ),
+        "det" -> (_.det),
+        "inv" -> (_.inv),
+        "adj" -> (m => if m.rows > 6 then () else m.adj),
+        "m * vec" -> (m => m * vec(m.cols)),
+        "m.T * vec" -> (m => m.T * vec(m.rows)),
+        "m *= vec,y" -> { m =>
+          val y = vec(m.rows); m.*=(vec(m.cols), y, 2.0, 0.5); y
+        },
+        "m @@ m.T" -> (m => m @@ m.T),
+        "m.T @@ m" -> (m => m.T @@ m),
         "m @@ dense" -> (m => m @@ Matrix[Double](vec(m.cols * 3), m.cols, 3)),
         "dense @@ m" -> (m => Matrix[Double](vec(m.rows * 3), 3, m.rows) @@ m),
         "fmaCols" -> (m => m.fmaCols(vec(m.cols), vec(m.cols))),
-        "mapRows" -> (_.mapRows(r => r.map(_ + 1))), "mapCols" -> (_.mapCols(r => r.map(_ + 1))),
-        "mapRowsToScalar" -> (_.mapRowsToScalar(_.sum)), "mapColsToScalar" -> (_.mapColsToScalar(_.sum)),
+        "mapRows" -> (_.mapRows(r => r.map(_ + 1))),
+        "mapCols" -> (_.mapCols(r => r.map(_ + 1))),
+        "mapRowsToScalar" -> (_.mapRowsToScalar(_.sum)),
+        "mapColsToScalar" -> (_.mapColsToScalar(_.sum)),
         "sub" -> (m => m(0 until (m.rows + 1) / 2, ::) + 1.0),
         "gather" -> (m => m(Array(m.rows - 1, 0), ::)),
         "tile" -> (m => Matrix.tile(m, 2, 3)),
         "allTrue" -> (m => (m > 0.3).allTrue)
       ),
       List(
-        "+" -> (_ + _), "-" -> (_ - _), "hadamard" -> (_ hadamard _), "/:/" -> (_ /:/ _), "maximum" -> (_ maximum _),
-        "horzcat" -> (_ horzcat _), "vertcat" -> (_ vertcat _), "@@" -> ((a, b) => a @@ b.T), "T@@" -> ((a, b) => a.T @@ b),
+        "+" -> (_ + _),
+        "-" -> (_ - _),
+        "hadamard" -> (_ hadamard _),
+        "/:/" -> (_ /:/ _),
+        "maximum" -> (_ maximum _),
+        "horzcat" -> (_ horzcat _),
+        "vertcat" -> (_ vertcat _),
+        "@@" -> ((a, b) => a @@ b.T),
+        "T@@" -> ((a, b) => a.T @@ b),
         "*:*" -> ((a, b) => a *:* (b > 0.3))
       ),
       List(
-        "+= d" -> (_ += 1.5), "-= d" -> (_ -= 1.5), "*= d" -> (_ *= 1.5), "/= d" -> (_ /= 1.5),
-        "d += m" -> (1.5 += _), "d -= m" -> (1.5 -= _), "d *= m" -> (1.5 *= _), "d /= m" -> (1.5 /= _),
-        "+= row" -> (m => m += vec(m.cols)), "exp!" -> (_.`exp!`), "log!" -> (_.`log!`), "sqrt!" -> (_.`sqrt!`),
-        "sin!" -> (_.`sin!`), "cos!" -> (_.`cos!`), "tan!" -> (_.`tan!`),
-        "m(mask) = v" -> (m => m(m > 0.3) = -1.0), "m(f) = v" -> (m => m((x: Double) => x > 0.3) = -1.0),
-        "*:*=" -> (m => m *:*= (m > 0.3)), "updateInPlace" -> (m => m.updateInPlace(::, Array(0), vec(m.rows))),
-        "mapRowsInPlace" -> (_.mapRowsInPlace(r => r.map(_ + 1))), "mapColsInPlace" -> (_.mapColsInPlace(r => r.map(_ + 1)))
+        "+= d" -> (_ += 1.5),
+        "-= d" -> (_ -= 1.5),
+        "*= d" -> (_ *= 1.5),
+        "/= d" -> (_ /= 1.5),
+        "d += m" -> (1.5 += _),
+        "d -= m" -> (1.5 -= _),
+        "d *= m" -> (1.5 *= _),
+        "d /= m" -> (1.5 /= _),
+        "+= row" -> (m => m += vec(m.cols)),
+        "exp!" -> (_.`exp!`),
+        "log!" -> (_.`log!`),
+        "sqrt!" -> (_.`sqrt!`),
+        "sin!" -> (_.`sin!`),
+        "cos!" -> (_.`cos!`),
+        "tan!" -> (_.`tan!`),
+        "m(mask) = v" -> (m => m(m > 0.3) = -1.0),
+        "m(f) = v" -> (m => m((x: Double) => x > 0.3) = -1.0),
+        "*:*=" -> (m => m *:*= (m > 0.3)),
+        "updateInPlace" -> (m => m.updateInPlace(::, Array(0), vec(m.rows))),
+        "mapRowsInPlace" -> (_.mapRowsInPlace(r => r.map(_ + 1))),
+        "mapColsInPlace" -> (_.mapColsInPlace(r => r.map(_ + 1)))
       )
     )
   }
@@ -163,24 +226,56 @@ class MatrixLayoutsSuite extends FunSuite:
   test("Float") {
     audit[Float](1e-4, i => value(i).toFloat)(
       List(
-        "f + d" -> (_ + 1.5f), "f - d" -> (_ - 1.5f), "f * d" -> (_ * 1.5f), "f / d" -> (_ / 1.5f),
-        "f neg" -> (m => -m), "f exp" -> (_.exp), "f sqrt" -> (_.sqrt), "f sin" -> (_.sin), "f **" -> (_ ** 2.0f),
-        "f >=" -> (_ >= 0.3f), "f <" -> (_ < 0.3f), "f mean" -> (_.mean), "f sum" -> (_.sum), "f norm" -> (_.norm), "f trace" -> (_.trace),
-        "f max rows" -> (_.max(Dimension.Rows)), "f max cols" -> (_.max(Dimension.Cols)),
-        "f sum rows" -> (_.sum(Dimension.Rows)), "f sum cols" -> (_.sum(Dimension.Cols))
+        "f + d" -> (_ + 1.5f),
+        "f - d" -> (_ - 1.5f),
+        "f * d" -> (_ * 1.5f),
+        "f / d" -> (_ / 1.5f),
+        "f neg" -> (m => -m),
+        "f exp" -> (_.exp),
+        "f sqrt" -> (_.sqrt),
+        "f sin" -> (_.sin),
+        "f **" -> (_ ** 2.0f),
+        "f >=" -> (_ >= 0.3f),
+        "f <" -> (_ < 0.3f),
+        "f mean" -> (_.mean),
+        "f sum" -> (_.sum),
+        "f norm" -> (_.norm),
+        "f trace" -> (_.trace),
+        "f max rows" -> (_.max(Dimension.Rows)),
+        "f max cols" -> (_.max(Dimension.Cols)),
+        "f sum rows" -> (_.sum(Dimension.Rows)),
+        "f sum cols" -> (_.sum(Dimension.Cols))
       ),
-      List("f +" -> (_ + _), "f -" -> (_ - _), "f hadamard" -> (_ hadamard _), "f /:/" -> (_ /:/ _), "f maximum" -> (_ maximum _),
-        "f *:*" -> ((a, b) => a *:* (b > 0.3f))),
-      List("f += d" -> (_ += 1.5f), "f -= d" -> (_ -= 1.5f), "f *= d" -> (_ *= 1.5f), "f /= d" -> (_ /= 1.5f),
-        "f += row" -> (m => m += vecF(m.cols)), "f -= row" -> (m => m -= vecF(m.cols)), "f exp!" -> (_.`exp!`),
-        "f *:*=" -> (m => m *:*= (m > 0.3f)), "f mask" -> (m => m(m > 0.3f) = -1.0f))
+      List(
+        "f +" -> (_ + _),
+        "f -" -> (_ - _),
+        "f hadamard" -> (_ hadamard _),
+        "f /:/" -> (_ /:/ _),
+        "f maximum" -> (_ maximum _),
+        "f *:*" -> ((a, b) => a *:* (b > 0.3f))
+      ),
+      List(
+        "f += d" -> (_ += 1.5f),
+        "f -= d" -> (_ -= 1.5f),
+        "f *= d" -> (_ *= 1.5f),
+        "f /= d" -> (_ /= 1.5f),
+        "f += row" -> (m => m += vecF(m.cols)),
+        "f -= row" -> (m => m -= vecF(m.cols)),
+        "f exp!" -> (_.`exp!`),
+        "f *:*=" -> (m => m *:*= (m > 0.3f)),
+        "f mask" -> (m => m(m > 0.3f) = -1.0f)
+      )
     )
   }
 
   test("Int") {
     audit[Int](0.0, i => (i * 7919) % 101 - 50)(
-      List("i sum rows" -> (_.sum(Dimension.Rows)), "i sum cols" -> (_.sum(Dimension.Cols)),
-        "i max rows" -> (_.max(Dimension.Rows)), "i max cols" -> (_.max(Dimension.Cols))),
+      List(
+        "i sum rows" -> (_.sum(Dimension.Rows)),
+        "i sum cols" -> (_.sum(Dimension.Cols)),
+        "i max rows" -> (_.max(Dimension.Rows)),
+        "i max cols" -> (_.max(Dimension.Cols))
+      ),
       Nil,
       List("i m(f) = v" -> (m => m((x: Int) => x >= 3) = -1))
     )

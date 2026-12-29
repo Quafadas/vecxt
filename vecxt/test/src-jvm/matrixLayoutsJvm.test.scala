@@ -7,7 +7,8 @@ import all.*
 /** Operations which only exist on the JVM, on views BLAS and LAPACK cannot read directly. */
 class MatrixLayoutsJvmSuite extends FunSuite:
   private val n = 5
-  private def parent = Array.tabulate(4 * n * n + 20)(i => ((i * 7919) % 101 - 50) / 8.0 + (if i % 7 == 0 then 9.0 else 0.0))
+  private def parent =
+    Array.tabulate(4 * n * n + 20)(i => ((i * 7919) % 101 - 50) / 8.0 + (if i % 7 == 0 then 9.0 else 0.0))
   private def views = List(
     "rows stepped" -> Matrix[Double](parent, n, n, 2, 2 * n + 1, 1),
     "rows reversed" -> Matrix[Double](parent, n, n, -1, n + 2, n - 1),
