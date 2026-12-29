@@ -16,19 +16,28 @@ object NDArrayBooleanOps:
     val ndim = a.ndim
     val out = new Array[Boolean](n)
     val cumProd = colMajorStrides(a.shape)
+    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
+    val rows = if ndim == 0 then 1 else a.shape(0)
+    val stepA = if ndim == 0 then 0 else a.strides(0)
+    val stepB = if ndim == 0 then 0 else b.strides(0)
     var j = 0
     while j < n do
       var posA = a.offset
       var posB = b.offset
-      var k = 0
+      var k = 1
       while k < ndim do
         val coord = (j / cumProd(k)) % a.shape(k)
         posA += coord * a.strides(k)
         posB += coord * b.strides(k)
         k += 1
       end while
-      out(j) = f(a.data(posA), b.data(posB))
-      j += 1
+      val end = j + rows
+      while j < end do
+        out(j) = f(a.data(posA), b.data(posB))
+        posA += stepA
+        posB += stepB
+        j += 1
+      end while
     end while
     mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
   end binaryLogicalGeneral
@@ -38,17 +47,24 @@ object NDArrayBooleanOps:
     val ndim = a.ndim
     val out = new Array[Boolean](n)
     val cumProd = colMajorStrides(a.shape)
+    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
+    val rows = if ndim == 0 then 1 else a.shape(0)
+    val stepA = if ndim == 0 then 0 else a.strides(0)
     var j = 0
     while j < n do
       var posA = a.offset
-      var k = 0
+      var k = 1
       while k < ndim do
         val coord = (j / cumProd(k)) % a.shape(k)
         posA += coord * a.strides(k)
         k += 1
       end while
-      out(j) = !a.data(posA)
-      j += 1
+      val end = j + rows
+      while j < end do
+        out(j) = !a.data(posA)
+        posA += stepA
+        j += 1
+      end while
     end while
     mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
   end unaryLogicalGeneral
