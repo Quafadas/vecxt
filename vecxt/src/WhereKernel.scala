@@ -37,6 +37,25 @@ private[vecxt] object WhereKernel:
     end match
   end apply
 
+  /** Sets the first `n` elements of `out` where `condition` is true to the one element of `value`. */
+  def assign[A](condition: Array[Boolean], value: Array[A], out: Array[A], n: Int): Unit =
+    (out: Any) match
+      case o: Array[Double] =>
+        WhereRuns.select(condition, 0, 1, value.asInstanceOf[Array[Double]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[Float] =>
+        WhereRuns.select(condition, 0, 1, value.asInstanceOf[Array[Float]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[Int]  => WhereRuns.select(condition, 0, 1, value.asInstanceOf[Array[Int]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[Long] => selectScalar(condition, 0, 1, value.asInstanceOf[Array[Long]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[Boolean] =>
+        selectScalar(condition, 0, 1, value.asInstanceOf[Array[Boolean]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[Byte]   => selectScalar(condition, 0, 1, value.asInstanceOf[Array[Byte]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[Short]  => selectScalar(condition, 0, 1, value.asInstanceOf[Array[Short]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[Char]   => selectScalar(condition, 0, 1, value.asInstanceOf[Array[Char]], 0, 0, o, 0, 1, o, 0, n)
+      case o: Array[AnyRef] => selectScalar(condition, 0, 1, value.asInstanceOf[Array[AnyRef]], 0, 0, o, 0, 1, o, 0, n)
+      case other => throw new IllegalArgumentException(s"Not a recognised array type: ${other.getClass.getName}")
+    end match
+  end assign
+
   private inline def scalar[B](condition: NDArray[Boolean], x: NDArray[?], y: NDArray[?], out: Array[B]): Unit =
     val xs = x.data.asInstanceOf[Array[B]]
     val ys = y.data.asInstanceOf[Array[B]]
@@ -79,7 +98,7 @@ private[vecxt] object WhereKernel:
     end while
   end selectScalar
 
-  /** [[selectScalar]], with loops of their own for adjacent elements and for two scalars. */
+  /** [[selectScalar]], with loops of their own for adjacent elements, two scalars, and a scalar `x`. */
   inline def selectByStep[B](
       c: Array[Boolean],
       pc: Int,
@@ -106,6 +125,13 @@ private[vecxt] object WhereKernel:
       val xi = x(px)
       val yi = y(py)
       while i < len do
+        out(po + i) = if c(pc + i) then xi else yi
+        i += 1
+      end while
+    else if sc == 1 && sx == 0 && sy == 1 && len > 0 then
+      val xi = x(px)
+      while i < len do
+        val yi = y(py + i)
         out(po + i) = if c(pc + i) then xi else yi
         i += 1
       end while

@@ -26,6 +26,7 @@ class IndexingBenchmark:
   var index: Array[Int] = Array(0)
   var m: Matrix[Double] = Matrix(Array(0.0), (1, 1))
   var block: Matrix[Double] = m
+  var matrixMask: Matrix[Boolean] = Matrix(Array(false), (1, 1))
 
   @Setup(Level.Trial)
   def setup(): Unit =
@@ -38,6 +39,7 @@ class IndexingBenchmark:
     index = Array.fill(n)(rand.nextInt(n))
     m = Matrix(random(n * n), (n, n))
     block = Matrix(random(2 * n * n), (2 * n, n))(0 until n, ::)
+    matrixMask = Matrix(mask.data, (n, n))
   end setup
 
   @Benchmark def matrix_column(bh: Blackhole): Unit = bh.consume(m(::, 3))
@@ -48,5 +50,20 @@ class IndexingBenchmark:
   @Benchmark def transposed_toArray(bh: Blackhole): Unit = bh.consume(transposed.toArray)
   @Benchmark def rows(bh: Blackhole): Unit = bh.consume(a(index, ::))
   @Benchmark def masked(bh: Blackhole): Unit = bh.consume(a(mask))
+
+  @Benchmark def assign_masked(bh: Blackhole): Unit =
+    a(mask) = 1.0
+    bh.consume(a)
+  end assign_masked
+
+  @Benchmark def assign_masked_transposed(bh: Blackhole): Unit =
+    transposed(mask) = 1.0
+    bh.consume(transposed)
+  end assign_masked_transposed
+
+  @Benchmark def matrix_assign_masked(bh: Blackhole): Unit =
+    m(matrixMask) = 1.0
+    bh.consume(m)
+  end matrix_assign_masked
 
 end IndexingBenchmark
