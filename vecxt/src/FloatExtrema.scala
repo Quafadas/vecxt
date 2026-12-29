@@ -1,6 +1,7 @@
 package vecxt
 
-/** Scalar max / min for `Array[Float]`, shared by every platform. NaN is skipped, and the start value is ±Infinity.
+/** Scalar max / min for `Array[Float]`, shared by every platform. Any NaN makes the result NaN, as `Math.max` does, and
+  * the start value is ±Infinity.
   *
   * With one accumulator, clang and C2 both compile `if v > acc then acc = v` into a conditional select, so every
   * iteration waits on the last. Four independent accumulators measured ~4x faster on Native and the JVM.
@@ -23,13 +24,25 @@ private[vecxt] object FloatExtrema:
       val v1 = vec(i + 1)
       val v2 = vec(i + 2)
       val v3 = vec(i + 3)
-      if v0 > a0 then a0 = v0
+      if !(v0 <= a0) then
+        if v0 != v0 then return Float.NaN
+        end if
+        a0 = v0
       end if
-      if v1 > a1 then a1 = v1
+      if !(v1 <= a1) then
+        if v1 != v1 then return Float.NaN
+        end if
+        a1 = v1
       end if
-      if v2 > a2 then a2 = v2
+      if !(v2 <= a2) then
+        if v2 != v2 then return Float.NaN
+        end if
+        a2 = v2
       end if
-      if v3 > a3 then a3 = v3
+      if !(v3 <= a3) then
+        if v3 != v3 then return Float.NaN
+        end if
+        a3 = v3
       end if
       i += 4
     end while
@@ -41,7 +54,10 @@ private[vecxt] object FloatExtrema:
     end if
     while i < n do
       val v = vec(i)
-      if v > a0 then a0 = v
+      if !(v <= a0) then
+        if v != v then return Float.NaN
+        end if
+        a0 = v
       end if
       i += 1
     end while
@@ -61,13 +77,25 @@ private[vecxt] object FloatExtrema:
       val v1 = vec(i + 1)
       val v2 = vec(i + 2)
       val v3 = vec(i + 3)
-      if v0 < a0 then a0 = v0
+      if !(v0 >= a0) then
+        if v0 != v0 then return Float.NaN
+        end if
+        a0 = v0
       end if
-      if v1 < a1 then a1 = v1
+      if !(v1 >= a1) then
+        if v1 != v1 then return Float.NaN
+        end if
+        a1 = v1
       end if
-      if v2 < a2 then a2 = v2
+      if !(v2 >= a2) then
+        if v2 != v2 then return Float.NaN
+        end if
+        a2 = v2
       end if
-      if v3 < a3 then a3 = v3
+      if !(v3 >= a3) then
+        if v3 != v3 then return Float.NaN
+        end if
+        a3 = v3
       end if
       i += 4
     end while
@@ -79,7 +107,10 @@ private[vecxt] object FloatExtrema:
     end if
     while i < n do
       val v = vec(i)
-      if v < a0 then a0 = v
+      if !(v >= a0) then
+        if v != v then return Float.NaN
+        end if
+        a0 = v
       end if
       i += 1
     end while
