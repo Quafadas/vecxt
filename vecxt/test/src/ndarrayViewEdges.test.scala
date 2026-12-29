@@ -34,7 +34,10 @@ class NDArrayViewEdgesSuite extends FunSuite:
     assertEquals(zeroD(NDArray(Array(1, 2), Array(2)), 0).sum, 1)
     val flags = zeroD(NDArray(Array(false, true), Array(2)), 0)
     assertEquals((flags.any, flags.countTrue), (false, 0))
-    assertEquals(zeroD(NDArray(Array(1.0, 2.0), Array(2)), 0)(zeroD(NDArray(Array(true, true), Array(2)), 0)).data.toList, List(1.0))
+    assertEquals(
+      zeroD(NDArray(Array(1.0, 2.0), Array(2)), 0)(zeroD(NDArray(Array(true, true), Array(2)), 0)).data.toList,
+      List(1.0)
+    )
   }
 
   test("an in-place operation on a 0-d view leaves the rest of the array alone") {
@@ -65,8 +68,7 @@ class NDArrayViewEdgesSuite extends FunSuite:
   test("a selection whose positions are all inside works, wherever its range ends") {
     val inside = List[RangeExtender](0 to 2, 0 until 4 by 2, 2 to 0 by -1, 2 until -1 by -1, 2 to 2, Array(2, 0))
     val want = List(List(0, 1, 2), List(0, 2), List(2, 1, 0), List(2, 1, 0), List(2), List(2, 0))
-    for i <- inside.indices do
-      assertEquals(a(inside(i), Array(1)).toArray.toList, want(i).map(_ + 3.0))
+    for i <- inside.indices do assertEquals(a(inside(i), Array(1)).toArray.toList, want(i).map(_ + 3.0))
     end for
   }
 
