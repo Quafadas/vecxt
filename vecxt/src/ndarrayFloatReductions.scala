@@ -8,6 +8,11 @@ import vecxt.ndarray.*
 private[vecxt] object NDArrayFloatReductionHelpers:
   import vecxt.floatarrays.*
 
+  def sum(d: Array[Float]): Float = d.sum
+  def product(d: Array[Float]): Float = d.productSIMD
+  def variance(d: Array[Float]): Float = d.variance
+  def max(d: Array[Float]): Float = d.maxSIMD
+  def min(d: Array[Float]): Float = d.minSIMD
   def argmax(d: Array[Float]): Int = d.argmax
   def argmin(d: Array[Float]): Int = d.argmin
 
@@ -32,30 +37,17 @@ object NDArrayFloatReductions:
     result
   end removeAxis
 
-  /** General reduce kernel: iterates all elements of `a` in column-major coordinate order. */
-  private[NDArrayFloatReductions] inline def reduceGeneral(
+  /** Reduces all of `a`, one run at a time. */
+  private[NDArrayFloatReductions] inline def reduceRuns(
       a: NDArray[Float],
-      inline initial: Float,
-      inline f: (Float, Float) => Float
-  ): Float =
-    val n = a.numel
-    val ndim = a.ndim
-    val cumProd = colMajorStrides(a.shape)
+      inline initial: Double,
+      inline kernel: (Array[Float], Int, Int, Int) => Double,
+      inline f: (Double, Double) => Double
+  ): Double =
     var acc = initial
-    var j = 0
-    while j < n do
-      var pos = a.offset
-      var k = 0
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        pos += coord * a.strides(k)
-        k += 1
-      end while
-      acc = f(acc, a.data(pos))
-      j += 1
-    end while
+    NDArrayRuns.foreachRun(a)((start, len, step) => acc = f(acc, kernel(a.data, start, len, step)))
     acc
-  end reduceGeneral
+  end reduceRuns
 
   /** Axis reduction kernel: reduces `a` along `axis` using `f` with `initial` accumulator. */
   private[NDArrayFloatReductions] inline def reduceAxis(
@@ -175,15 +167,8 @@ object NDArrayFloatReductions:
     /** Sum of all elements. */
     @targetName("ndFloatSum")
     def sum: Float =
-      if a.isContiguous then
-        var acc = 0.0f
-        var i = 0
-        while i < a.data.length do
-          acc += a.data(i)
-          i += 1
-        end while
-        acc
-      else reduceGeneral(a, 0.0f, _ + _)
+      if a.isContiguous then NDArrayFloatReductionHelpers.sum(a.data)
+      else reduceRuns(a, 0.0, RunReductions.sum, _ + _).toFloat
 
     /** Arithmetic mean of all elements. */
     @targetName("ndFloatMean")
@@ -193,130 +178,54 @@ object NDArrayFloatReductions:
     /** Minimum element, or NaN if any element is NaN. */
     @targetName("ndFloatMin")
     def min: Float =
-      if a.isContiguous then FloatExtrema.min(a.data)
-      else reduceGeneral(a, Float.PositiveInfinity, Math.min(_, _))
+      if a.isContiguous then NDArrayFloatReductionHelpers.min(a.data)
+      else reduceRuns(a, Double.PositiveInfinity, RunReductions.min(_, _, _, _).toDouble, Math.min(_, _)).toFloat
 
     /** Maximum element, or NaN if any element is NaN. */
     @targetName("ndFloatMax")
     def max: Float =
-      if a.isContiguous then FloatExtrema.max(a.data)
-      else reduceGeneral(a, Float.NegativeInfinity, Math.max(_, _))
+      if a.isContiguous then NDArrayFloatReductionHelpers.max(a.data)
+      else reduceRuns(a, Double.NegativeInfinity, RunReductions.max(_, _, _, _).toDouble, Math.max(_, _)).toFloat
 
     /** Product of all elements. */
     @targetName("ndFloatProduct")
     def product: Float =
-      if a.isContiguous then
-        var acc = 1.0f
-        var i = 0
-        while i < a.data.length do
-          acc *= a.data(i)
-          i += 1
-        end while
-        acc
-      else reduceGeneral(a, 1.0f, _ * _)
+      if a.isContiguous then NDArrayFloatReductionHelpers.product(a.data)
+      else reduceRuns(a, 1.0, RunReductions.product, _ * _).toFloat
 
     /** Population variance. */
     @targetName("ndFloatVariance")
     def variance: Float =
-      if a.isContiguous then
-        val m = a.mean
-        val n = a.numel
-        var acc = 0.0f
-        var i = 0
-        while i < a.data.length do
-          val d = a.data(i) - m
-          acc += d * d
-          i += 1
-        end while
-        acc / n.toFloat
+      if a.isContiguous then NDArrayFloatReductionHelpers.variance(a.data)
       else
-        val m = a.mean
-        val n = a.numel
-        val ndim = a.ndim
-        val cumProd = colMajorStrides(a.shape)
-        var acc = 0.0f
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val d = a.data(pos) - m
-          acc += d * d
-          j += 1
-        end while
-        acc / n.toFloat
+        val m = reduceRuns(a, 0.0, RunReductions.sum, _ + _) / a.numel
+        (reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, m), _ + _) / a.numel).toFloat
 
     /** L2 (Euclidean) norm: √(Σ xᵢ²). */
     @targetName("ndFloatNorm")
     def norm: Float =
-      Math.sqrt(reduceGeneral(a, 0.0f, (acc, x) => acc + x * x).toDouble).toFloat
+      Math.sqrt(reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, 0.0), _ + _)).toFloat
 
     /** Index of the maximum element (flat, col-major order). */
     @targetName("ndFloatArgmax")
     def argmax: Int =
-      val n = a.numel
-      val ndim = a.ndim
       if a.isColMajor then NDArrayFloatReductionHelpers.argmax(a.data)
       else
-        val cumProd = colMajorStrides(a.shape)
-        var bestIdx = 0
-        var bestVal = Float.NegativeInfinity
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val v = a.data(pos)
-          if !(v <= bestVal) then // a strictly better value, or NaN
-            if v != v then return j
-            end if
-            bestVal = v
-            bestIdx = j
-          end if
-          j += 1
-        end while
-        bestIdx
-      end if
+        val best = a.max
+        if best != best then NDArrayRuns.firstIndex(a)(p => a.data(p) != a.data(p))
+        else NDArrayRuns.firstIndex(a)(p => a.data(p) == best)
+        end if
     end argmax
 
     /** Index of the minimum element (flat, col-major order). */
     @targetName("ndFloatArgmin")
     def argmin: Int =
-      val n = a.numel
-      val ndim = a.ndim
       if a.isColMajor then NDArrayFloatReductionHelpers.argmin(a.data)
       else
-        val cumProd = colMajorStrides(a.shape)
-        var bestIdx = 0
-        var bestVal = Float.PositiveInfinity
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val v = a.data(pos)
-          if !(v >= bestVal) then // a strictly better value, or NaN
-            if v != v then return j
-            end if
-            bestVal = v
-            bestIdx = j
-          end if
-          j += 1
-        end while
-        bestIdx
-      end if
+        val best = a.min
+        if best != best then NDArrayRuns.firstIndex(a)(p => a.data(p) != a.data(p))
+        else NDArrayRuns.firstIndex(a)(p => a.data(p) == best)
+        end if
     end argmin
 
     // ── Axis reductions ────────────────────────────────────────────────────

@@ -46,30 +46,17 @@ object NDArrayReductions:
     result
   end removeAxis
 
-  /** General reduce kernel: iterates all elements of `a` in column-major coordinate order. */
-  private[NDArrayReductions] inline def reduceGeneral(
+  /** Reduces all of `a`, one run at a time. */
+  private[NDArrayReductions] inline def reduceRuns(
       a: NDArray[Double],
       inline initial: Double,
+      inline kernel: (Array[Double], Int, Int, Int) => Double,
       inline f: (Double, Double) => Double
   ): Double =
-    val n = a.numel
-    val ndim = a.ndim
-    val cumProd = colMajorStrides(a.shape)
     var acc = initial
-    var j = 0
-    while j < n do
-      var pos = a.offset
-      var k = 0
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        pos += coord * a.strides(k)
-        k += 1
-      end while
-      acc = f(acc, a.data(pos))
-      j += 1
-    end while
+    NDArrayRuns.foreachRun(a)((start, len, step) => acc = f(acc, kernel(a.data, start, len, step)))
     acc
-  end reduceGeneral
+  end reduceRuns
 
   /** Axis reduction kernel: reduces `a` along `axis` using `f` with `initial` accumulator.
     *
@@ -199,114 +186,57 @@ object NDArrayReductions:
     /** Sum of all elements. */
     def sum: Double =
       if a.isContiguous then a.data.sum
-      else reduceGeneral(a, 0.0, _ + _)
+      else reduceRuns(a, 0.0, RunReductions.sum, _ + _)
 
     /** Arithmetic mean of all elements. */
     def mean: Double =
       if a.isContiguous then NDArrayReductionHelpers.mean(a.data)
-      else reduceGeneral(a, 0.0, _ + _) / a.numel
+      else a.sum / a.numel
 
     /** Minimum element, or NaN if any element is NaN. */
     def min: Double =
       if a.isContiguous then a.data.minSIMD
-      else reduceGeneral(a, Double.PositiveInfinity, Math.min(_, _))
+      else reduceRuns(a, Double.PositiveInfinity, RunReductions.min, Math.min(_, _))
 
     /** Maximum element, or NaN if any element is NaN. */
     def max: Double =
       if a.isContiguous then a.data.maxSIMD
-      else reduceGeneral(a, Double.NegativeInfinity, Math.max(_, _))
+      else reduceRuns(a, Double.NegativeInfinity, RunReductions.max, Math.max(_, _))
 
     /** Product of all elements. */
     def product: Double =
       if a.isContiguous then a.data.product
-      else reduceGeneral(a, 1.0, _ * _)
+      else reduceRuns(a, 1.0, RunReductions.product, _ * _)
 
     /** Population variance. */
     def variance: Double =
       if a.isContiguous then NDArrayReductionHelpers.variance(a.data)
       else
         val m = a.mean
-        val n = a.numel
-        val ndim = a.ndim
-        val cumProd = colMajorStrides(a.shape)
-        var acc = 0.0
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val d = a.data(pos) - m
-          acc += d * d
-          j += 1
-        end while
-        acc / n
+        reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, m), _ + _) / a.numel
 
     /** L2 (Euclidean) norm: √(Σ xᵢ²). */
     def norm: Double =
       if a.isContiguous then NDArrayReductionHelpers.norm(a.data)
-      else Math.sqrt(reduceGeneral(a, 0.0, (acc, x) => acc + x * x))
+      else Math.sqrt(reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, 0.0), _ + _))
 
     /** Index of the maximum element (flat, col-major order). */
     def argmax: Int =
       if a.isColMajor then NDArrayReductionHelpers.argmax(a.data)
       else
-        val n = a.numel
-        val ndim = a.ndim
-        val cumProd = colMajorStrides(a.shape)
-        var bestIdx = 0
-        var bestVal = Double.NegativeInfinity
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val v = a.data(pos)
-          if !(v <= bestVal) then // a strictly better value, or NaN
-            if v != v then return j
-            end if
-            bestVal = v
-            bestIdx = j
-          end if
-          j += 1
-        end while
-        bestIdx
+        val best = a.max
+        if best != best then NDArrayRuns.firstIndex(a)(p => a.data(p) != a.data(p))
+        else NDArrayRuns.firstIndex(a)(p => a.data(p) == best)
+        end if
 
     /** Index of the minimum element (flat, col-major order). */
     def argmin: Int =
       if a.isColMajor then NDArrayReductionHelpers.argmin(a.data)
       else
-        val n = a.numel
-        val ndim = a.ndim
-        val cumProd = colMajorStrides(a.shape)
-        var bestIdx = 0
-        var bestVal = Double.PositiveInfinity
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val v = a.data(pos)
-          if !(v >= bestVal) then // a strictly better value, or NaN
-            if v != v then return j
-            end if
-            bestVal = v
-            bestIdx = j
-          end if
-          j += 1
-        end while
-        bestIdx
+        val best = a.min
+        if best != best then NDArrayRuns.firstIndex(a)(p => a.data(p) != a.data(p))
+        else NDArrayRuns.firstIndex(a)(p => a.data(p) == best)
+        end if
 
     // ── Axis reductions ────────────────────────────────────────────────────
 

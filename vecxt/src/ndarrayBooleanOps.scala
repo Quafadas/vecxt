@@ -264,96 +264,30 @@ object NDArrayBooleanOps:
 
     /** Returns true if any element is true. */
     def any: Boolean =
-      if a.isContiguous then
-        var i = 0
-        var result = false
-        while i < a.data.length && !result do
-          if a.data(i) then result = true
-          end if
-          i += 1
-        end while
-        result
-      else
-        val n = a.numel
-        val ndim = a.ndim
-        val cumProd = colMajorStrides(a.shape)
-        var j = 0
-        var result = false
-        while j < n && !result do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          if a.data(pos) then result = true
-          end if
-          j += 1
-        end while
-        result
+      var found = false
+      NDArrayRuns.foreachRun(a) { (start, len, step) =>
+        if !found then found = RunReductions.contains(a.data, start, len, step, true)
+        end if
+      }
+      found
+    end any
 
     /** Returns true if all elements are true. */
     def all: Boolean =
-      if a.isContiguous then
-        var i = 0
-        var result = true
-        while i < a.data.length && result do
-          if !a.data(i) then result = false
-          end if
-          i += 1
-        end while
-        result
-      else
-        val n = a.numel
-        val ndim = a.ndim
-        val cumProd = colMajorStrides(a.shape)
-        var j = 0
-        var result = true
-        while j < n && result do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          if !a.data(pos) then result = false
-          end if
-          j += 1
-        end while
-        result
+      var found = false
+      NDArrayRuns.foreachRun(a) { (start, len, step) =>
+        if !found then found = RunReductions.contains(a.data, start, len, step, false)
+        end if
+      }
+      !found
+    end all
 
     /** Count of true elements. */
     def countTrue: Int =
-      if a.isContiguous then
-        var i = 0
-        var acc = 0
-        while i < a.data.length do
-          if a.data(i) then acc += 1
-          end if
-          i += 1
-        end while
-        acc
-      else
-        val n = a.numel
-        val ndim = a.ndim
-        val cumProd = colMajorStrides(a.shape)
-        var acc = 0
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          if a.data(pos) then acc += 1
-          end if
-          j += 1
-        end while
-        acc
+      var count = 0
+      NDArrayRuns.foreachRun(a)((start, len, step) => count += RunReductions.countTrue(a.data, start, len, step))
+      count
+    end countTrue
 
     // ── Axis reductions ────────────────────────────────────────────────────
 

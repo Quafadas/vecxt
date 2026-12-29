@@ -27,30 +27,17 @@ object NDArrayIntReductions:
     result
   end removeAxis
 
-  /** General reduce kernel: iterates all elements of `a` in column-major coordinate order. */
-  private[NDArrayIntReductions] inline def reduceGeneral(
+  /** Reduces all of `a`, one run at a time. */
+  private[NDArrayIntReductions] inline def reduceRuns(
       a: NDArray[Int],
       inline initial: Int,
+      inline kernel: (Array[Int], Int, Int, Int) => Int,
       inline f: (Int, Int) => Int
   ): Int =
-    val n = a.numel
-    val ndim = a.ndim
-    val cumProd = colMajorStrides(a.shape)
     var acc = initial
-    var j = 0
-    while j < n do
-      var pos = a.offset
-      var k = 0
-      while k < ndim do
-        val coord = (j / cumProd(k)) % a.shape(k)
-        pos += coord * a.strides(k)
-        k += 1
-      end while
-      acc = f(acc, a.data(pos))
-      j += 1
-    end while
+    NDArrayRuns.foreachRun(a)((start, len, step) => acc = f(acc, kernel(a.data, start, len, step)))
     acc
-  end reduceGeneral
+  end reduceRuns
 
   /** Axis reduction kernel: reduces `a` along `axis` using `f` with `initial` accumulator. */
   private[NDArrayIntReductions] inline def reduceAxis(
@@ -170,15 +157,7 @@ object NDArrayIntReductions:
     /** Sum of all elements. */
     @targetName("ndIntSum")
     def sum: Int =
-      if a.isContiguous then
-        var acc = 0
-        var i = 0
-        while i < a.data.length do
-          acc += a.data(i)
-          i += 1
-        end while
-        acc
-      else reduceGeneral(a, 0, _ + _)
+      reduceRuns(a, 0, RunReductions.sum, _ + _)
 
     /** Arithmetic mean of all elements. Returns Double since integer mean is fractional. */
     @targetName("ndIntMean")
@@ -188,49 +167,21 @@ object NDArrayIntReductions:
     /** Minimum element. */
     @targetName("ndIntMin")
     def min: Int =
-      if a.isContiguous then
-        var acc = Int.MaxValue
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) < acc then acc = a.data(i)
-          end if
-          i += 1
-        end while
-        acc
-      else reduceGeneral(a, Int.MaxValue, (acc, x) => if x < acc then x else acc)
+      reduceRuns(a, Int.MaxValue, RunReductions.min, Math.min(_, _))
 
     /** Maximum element. */
     @targetName("ndIntMax")
     def max: Int =
-      if a.isContiguous then
-        var acc = Int.MinValue
-        var i = 0
-        while i < a.data.length do
-          if a.data(i) > acc then acc = a.data(i)
-          end if
-          i += 1
-        end while
-        acc
-      else reduceGeneral(a, Int.MinValue, (acc, x) => if x > acc then x else acc)
+      reduceRuns(a, Int.MinValue, RunReductions.max, Math.max(_, _))
 
     /** Product of all elements. */
     @targetName("ndIntProduct")
     def product: Int =
-      if a.isContiguous then
-        var acc = 1
-        var i = 0
-        while i < a.data.length do
-          acc *= a.data(i)
-          i += 1
-        end while
-        acc
-      else reduceGeneral(a, 1, _ * _)
+      reduceRuns(a, 1, RunReductions.product, _ * _)
 
     /** Index of the maximum element (flat, col-major order). */
     @targetName("ndIntArgmax")
     def argmax: Int =
-      val n = a.numel
-      val ndim = a.ndim
       if a.isColMajor then
         var bestIdx = 0
         var bestVal = Int.MinValue
@@ -244,34 +195,14 @@ object NDArrayIntReductions:
         end while
         bestIdx
       else
-        val cumProd = colMajorStrides(a.shape)
-        var bestIdx = 0
-        var bestVal = Int.MinValue
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val v = a.data(pos)
-          if v > bestVal then
-            bestVal = v
-            bestIdx = j
-          end if
-          j += 1
-        end while
-        bestIdx
+        val best = a.max
+        NDArrayRuns.firstIndex(a)(p => a.data(p) == best)
       end if
     end argmax
 
     /** Index of the minimum element (flat, col-major order). */
     @targetName("ndIntArgmin")
     def argmin: Int =
-      val n = a.numel
-      val ndim = a.ndim
       if a.isColMajor then
         var bestIdx = 0
         var bestVal = Int.MaxValue
@@ -285,26 +216,8 @@ object NDArrayIntReductions:
         end while
         bestIdx
       else
-        val cumProd = colMajorStrides(a.shape)
-        var bestIdx = 0
-        var bestVal = Int.MaxValue
-        var j = 0
-        while j < n do
-          var pos = a.offset
-          var k = 0
-          while k < ndim do
-            val coord = (j / cumProd(k)) % a.shape(k)
-            pos += coord * a.strides(k)
-            k += 1
-          end while
-          val v = a.data(pos)
-          if v < bestVal then
-            bestVal = v
-            bestIdx = j
-          end if
-          j += 1
-        end while
-        bestIdx
+        val best = a.min
+        NDArrayRuns.firstIndex(a)(p => a.data(p) == best)
       end if
     end argmin
 
