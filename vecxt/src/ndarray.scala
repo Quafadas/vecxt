@@ -58,9 +58,8 @@ object ndarray:
 
     def isColMajor: Boolean =
       // Column-major (F-order): strides = [1, shape(0), shape(0)*shape(1), ...]
-      // and data.length == numel and offset == 0
+      // and data.length == numel and offset == 0. The last two matter for 0-d views too: they may share a longer array.
       if offset != 0 then false
-      else if shape.length == 0 then true
       else
         var expected = 1
         var result = true
@@ -76,7 +75,6 @@ object ndarray:
     def isRowMajor: Boolean =
       // Row-major (C-order): strides = [..., shape(n-1), 1]
       if offset != 0 then false
-      else if shape.length == 0 then true
       else
         var expected = 1
         var result = true

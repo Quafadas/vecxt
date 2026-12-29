@@ -455,26 +455,13 @@ object ndarrayOps:
       var allContiguous = true
       var k = 0
       while k < arr.ndim do
+        selectionCheck(selectors(k), arr.shape(k))
         selectors(k) match
           case _: ::.type => // always contiguous, skip
           case r: Range   =>
-            if r.start < 0 || r.end > arr.shape(k) then
-              throw new java.lang.IndexOutOfBoundsException(
-                s"Range ${r.start} until ${r.end} out of bounds for dim $k of size ${arr.shape(k)}"
-              )
-            end if
             if r.step != 1 then allContiguous = false
             end if
           case a: Array[Int] =>
-            var i = 0
-            while i < a.length do
-              if a(i) < 0 || a(i) >= arr.shape(k) then
-                throw new java.lang.IndexOutOfBoundsException(
-                  s"Index ${a(i)} out of bounds for dim $k of size ${arr.shape(k)}"
-                )
-              end if
-              i += 1
-            end while
             if !a.contiguous then allContiguous = false
             end if
         end match
