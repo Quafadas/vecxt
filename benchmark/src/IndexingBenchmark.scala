@@ -50,6 +50,9 @@ class IndexingBenchmark:
   @Benchmark def transposed_toArray(bh: Blackhole): Unit = bh.consume(transposed.toArray)
   @Benchmark def rows(bh: Blackhole): Unit = bh.consume(a(index, ::))
   @Benchmark def masked(bh: Blackhole): Unit = bh.consume(a(mask))
+  @Benchmark def stepped(bh: Blackhole): Unit = bh.consume(a(0 until n by 2, ::))
+  @Benchmark def stepped_sum(bh: Blackhole): Unit = bh.consume(a(0 until n by 2, ::).sum)
+  @Benchmark def stepped_add(bh: Blackhole): Unit = bh.consume(a(0 until n by 2, ::) + 1.0)
 
   @Benchmark def assign_masked(bh: Blackhole): Unit =
     a(mask) = 1.0
