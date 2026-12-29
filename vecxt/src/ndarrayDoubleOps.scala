@@ -3,6 +3,7 @@ package vecxt
 import vecxt.annotations.HotPath
 import vecxt.broadcast.*
 import vecxt.ndarray.*
+import vecxt.ndarrayOps.readableWhileWriting
 import vecxt.ndarrayOps.sameAndContiguousMemoryLayout
 
 object NDArrayDoubleOps:
@@ -150,16 +151,17 @@ object NDArrayDoubleOps:
     mkNDArray(out, a.shape.clone(), colMajorStrides(a.shape), 0)
   end compareScalarGeneral
 
-  /** In-place binary op kernel: mutates `a.data` via its strides, reads `b` via its strides.
+  /** In-place binary op kernel: mutates `a.data` via its strides, reads `other` via its strides.
     *
     * `a` must be contiguous (checked by caller). Iterates in column-major coordinate order.
     */
   @HotPath
   private[NDArrayDoubleOps] def binaryOpInPlaceGeneral(
       a: NDArray[Double],
-      b: NDArray[Double],
+      other: NDArray[Double],
       f: (Double, Double) => Double
   ): Unit =
+    val b = readableWhileWriting(other, a)
     val n = a.numel
     val ndim = a.ndim
     val cumProd = colMajorStrides(a.shape)

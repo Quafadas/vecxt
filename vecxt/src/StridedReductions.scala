@@ -82,6 +82,10 @@ private[vecxt] object StridedReductions:
   def sum(data: Array[Int], from: Int, len: Int, step: Int): Int =
     fold4(data, from, len, step, 0)(_ + _, _ + _)
 
+  /** For when the sum may not fit in an `Int`. Exact while it is below 2⁵³. */
+  def sumInDouble(data: Array[Int], from: Int, len: Int, step: Int): Double =
+    fold4(data, from, len, step, 0.0)((acc, x) => acc + x.toDouble, _ + _)
+
   def product(data: Array[Int], from: Int, len: Int, step: Int): Int =
     fold4(data, from, len, step, 1)(_ * _, _ * _)
 

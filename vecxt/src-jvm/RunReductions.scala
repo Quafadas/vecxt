@@ -215,6 +215,8 @@ private[vecxt] object RunReductions:
     if step == 1 then foldInt(data, from, len, 0, VectorOperators.ADD)(_.add(_), _ + _)
     else StridedReductions.sum(data, from, len, step)
 
+  export StridedReductions.sumInDouble
+
   def product(data: Array[Int], from: Int, len: Int, step: Int): Int =
     if step == 1 then foldInt(data, from, len, 1, VectorOperators.MUL)(_.mul(_), _ * _)
     else StridedReductions.product(data, from, len, step)

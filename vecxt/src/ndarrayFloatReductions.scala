@@ -57,10 +57,36 @@ object NDArrayFloatReductions:
       inline f: (Float, Float) => Float
   ): NDArray[Float] =
     val outShape = removeAxis(a.shape, axis)
-    val outN = shapeProduct(outShape)
-    val out = new Array[Float](outN)
+    val out = new Array[Float](shapeProduct(outShape))
     java.util.Arrays.fill(out, initial)
+    foldAxis(a, axis, out)(f)
+    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
+  end reduceAxis
 
+  /** Sums along `axis`, added up in `Double`, in the column-major order of the result. */
+  private[NDArrayFloatReductions] def sumAxisInDouble(a: NDArray[Float], axis: Int): Array[Double] =
+    val out = new Array[Double](shapeProduct(removeAxis(a.shape, axis)))
+    foldAxis(a, axis, out)(_ + _)
+    out
+  end sumAxisInDouble
+
+  /** Sums along `axis`, each divided by `divisor`. Rounds to `Float` only once, at the end. */
+  private[NDArrayFloatReductions] def scaledSumAxis(a: NDArray[Float], axis: Int, divisor: Double): NDArray[Float] =
+    val sums = sumAxisInDouble(a, axis)
+    val out = new Array[Float](sums.length)
+    var i = 0
+    while i < out.length do
+      out(i) = (sums(i) / divisor).toFloat
+      i += 1
+    end while
+    val outShape = removeAxis(a.shape, axis)
+    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
+  end scaledSumAxis
+
+  /** Folds each element of `a` into the element of `out` it reduces to. `inline` for the concrete accumulator type. */
+  private[NDArrayFloatReductions] inline def foldAxis[B](a: NDArray[Float], axis: Int, out: Array[B])(
+      inline f: (B, Float) => B
+  ): Unit =
     val n = a.numel
     val ndim = a.ndim
     val inCumProd = colMajorStrides(a.shape)
@@ -100,9 +126,7 @@ object NDArrayFloatReductions:
         end while
       end if
     end while
-
-    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
-  end reduceAxis
+  end foldAxis
 
   /** Axis arg-reduction kernel: returns the index along `axis` of the extremum at each output position. */
   private[NDArrayFloatReductions] inline def argReduceAxis(
@@ -235,7 +259,7 @@ object NDArrayFloatReductions:
     def sum(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      reduceAxis(a, axis, 0.0f, _ + _)
+      scaledSumAxis(a, axis, 1.0)
     end sum
 
     /** Mean along axis `axis`. */
@@ -243,14 +267,7 @@ object NDArrayFloatReductions:
     def mean(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      val result = reduceAxis(a, axis, 0.0f, _ + _)
-      val n = a.shape(axis).toFloat
-      var i = 0
-      while i < result.data.length do
-        result.data(i) /= n
-        i += 1
-      end while
-      result
+      scaledSumAxis(a, axis, a.shape(axis).toDouble)
     end mean
 
     /** Min along axis `axis`. NaN wherever the elements reduced include a NaN. */

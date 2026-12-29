@@ -5,6 +5,7 @@ import scala.annotation.targetName
 import vecxt.annotations.HotPath
 import vecxt.broadcast.*
 import vecxt.ndarray.*
+import vecxt.ndarrayOps.readableWhileWriting
 import vecxt.ndarrayOps.sameAndContiguousMemoryLayout
 
 object NDArrayFloatOps:
@@ -144,9 +145,10 @@ object NDArrayFloatOps:
   @HotPath
   private[NDArrayFloatOps] def binaryOpInPlaceGeneral(
       a: NDArray[Float],
-      b: NDArray[Float],
+      other: NDArray[Float],
       f: (Float, Float) => Float
   ): Unit =
+    val b = readableWhileWriting(other, a)
     val n = a.numel
     val ndim = a.ndim
     val cumProd = colMajorStrides(a.shape)

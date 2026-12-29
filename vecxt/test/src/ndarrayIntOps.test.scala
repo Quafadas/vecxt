@@ -217,9 +217,10 @@ class NDArrayIntOpsSuite extends FunSuite:
 
   test("NDArray[Int] in-place on non-contiguous throws") {
     val a = NDArray(Array(1, 2, 3, 4), Array(2, 2))
-    val at = a.T // non-contiguous view
-    val b = NDArray(Array(1, 1, 1, 1), Array(2, 2))
-    intercept[InvalidNDArray](at += b.T)
+    val firstRow = a.slice(0, 0, 1)
+    val b = NDArray(Array(1, 1), Array(1, 2))
+    intercept[InvalidNDArray](firstRow += b)
+    assertEquals(a.data.toSeq, Seq(1, 2, 3, 4))
   }
 
   // ── Shape mismatch ────────────────────────────────────────────────────────

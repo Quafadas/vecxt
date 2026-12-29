@@ -47,10 +47,23 @@ object NDArrayIntReductions:
       inline f: (Int, Int) => Int
   ): NDArray[Int] =
     val outShape = removeAxis(a.shape, axis)
-    val outN = shapeProduct(outShape)
-    val out = new Array[Int](outN)
+    val out = new Array[Int](shapeProduct(outShape))
     java.util.Arrays.fill(out, initial)
+    foldAxis(a, axis, out)(f)
+    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
+  end reduceAxis
 
+  /** Sums along `axis`, added up in `Double`, in the column-major order of the result. */
+  private[NDArrayIntReductions] def sumAxisInDouble(a: NDArray[Int], axis: Int): Array[Double] =
+    val out = new Array[Double](shapeProduct(removeAxis(a.shape, axis)))
+    foldAxis(a, axis, out)(_ + _)
+    out
+  end sumAxisInDouble
+
+  /** Folds each element of `a` into the element of `out` it reduces to. `inline` for the concrete accumulator type. */
+  private[NDArrayIntReductions] inline def foldAxis[B](a: NDArray[Int], axis: Int, out: Array[B])(
+      inline f: (B, Int) => B
+  ): Unit =
     val n = a.numel
     val ndim = a.ndim
     val inCumProd = colMajorStrides(a.shape)
@@ -90,9 +103,7 @@ object NDArrayIntReductions:
         end while
       end if
     end while
-
-    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
-  end reduceAxis
+  end foldAxis
 
   /** Axis arg-reduction kernel: returns the index along `axis` of the extremum at each output position. */
   private[NDArrayIntReductions] inline def argReduceAxis(
@@ -162,7 +173,11 @@ object NDArrayIntReductions:
     /** Arithmetic mean of all elements. Returns Double since integer mean is fractional. */
     @targetName("ndIntMean")
     def mean: Double =
-      a.sum.toDouble / a.numel
+      // Added up in `Double`, because the sum of a few large elements does not fit in an `Int`.
+      var total = 0.0
+      NDArrayRuns.foreachRun(a)((start, len, step) => total += RunReductions.sumInDouble(a.data, start, len, step))
+      total / a.numel
+    end mean
 
     /** Minimum element. */
     @targetName("ndIntMin")
@@ -236,16 +251,15 @@ object NDArrayIntReductions:
     def mean(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      val sumResult = reduceAxis(a, axis, 0, _ + _)
+      val out = sumAxisInDouble(a, axis)
       val n = a.shape(axis).toDouble
-      val outN = sumResult.numel
-      val out = new Array[Double](outN)
       var i = 0
-      while i < outN do
-        out(i) = sumResult.data(i).toDouble / n
+      while i < out.length do
+        out(i) /= n
         i += 1
       end while
-      mkNDArray(out, sumResult.shape.clone(), colMajorStrides(sumResult.shape), 0)
+      val outShape = removeAxis(a.shape, axis)
+      mkNDArray(out, outShape, colMajorStrides(outShape), 0)
     end mean
 
     /** Min along axis `axis`. */
