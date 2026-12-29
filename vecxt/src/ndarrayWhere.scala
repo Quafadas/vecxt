@@ -10,47 +10,23 @@ object NDArrayWhere:
   /** Element-wise conditional: where(condition, x, y) → result where result(i) = x(i) if condition(i) else y(i). All
     * three must have the same shape.
     */
-  inline def where[A: ClassTag](
+  def where[A: ClassTag](
       condition: NDArray[Boolean],
       x: NDArray[A],
       y: NDArray[A]
   ): NDArray[A] =
     if !sameShape(condition.shape, x.shape) || !sameShape(condition.shape, y.shape) then
       throw ShapeMismatchException(
-        "where requires all three operands to have the same shape: " +
+        "where requires all operands to have the same shape: " +
           s"condition=[${condition.shape.mkString(",")}], x=[${x.shape.mkString(",")}], y=[${y.shape.mkString(",")}]."
       )
     end if
-    val n = condition.numel
-    val out = new Array[A](n)
-    if condition.isColMajor && x.isColMajor && y.isColMajor then
-      var i = 0
-      while i < n do
-        out(i) = if condition.data(i) then x.data(i) else y.data(i)
-        i += 1
-      end while
-    else
-      val ndim = condition.ndim
-      val cumProd = colMajorStrides(condition.shape)
-      var j = 0
-      while j < n do
-        var posCond = condition.offset
-        var posX = x.offset
-        var posY = y.offset
-        var k = 0
-        while k < ndim do
-          val coord = (j / cumProd(k)) % condition.shape(k)
-          posCond += coord * condition.strides(k)
-          posX += coord * x.strides(k)
-          posY += coord * y.strides(k)
-          k += 1
-        end while
-        out(j) = if condition.data(posCond) then x.data(posX) else y.data(posY)
-        j += 1
-      end while
-    end if
+    val out = new Array[A](condition.numel)
+    WhereKernel(condition, x, y, out)
     mkNDArray(out, condition.shape.clone(), colMajorStrides(condition.shape), 0)
   end where
+
+  // The scalar variants stay `inline` only so that storing the scalar sees a concrete `A` and does not box it.
 
   /** Scalar x variant: where(condition, x, y) with scalar x. */
   inline def where[A: ClassTag](
@@ -58,39 +34,9 @@ object NDArrayWhere:
       x: A,
       y: NDArray[A]
   ): NDArray[A] =
-    if !sameShape(condition.shape, y.shape) then
-      throw ShapeMismatchException(
-        "where requires condition and y to have the same shape: " +
-          s"condition=[${condition.shape.mkString(",")}], y=[${y.shape.mkString(",")}]."
-      )
-    end if
-    val n = condition.numel
-    val out = new Array[A](n)
-    if condition.isColMajor && y.isColMajor then
-      var i = 0
-      while i < n do
-        out(i) = if condition.data(i) then x else y.data(i)
-        i += 1
-      end while
-    else
-      val ndim = condition.ndim
-      val cumProd = colMajorStrides(condition.shape)
-      var j = 0
-      while j < n do
-        var posCond = condition.offset
-        var posY = y.offset
-        var k = 0
-        while k < ndim do
-          val coord = (j / cumProd(k)) % condition.shape(k)
-          posCond += coord * condition.strides(k)
-          posY += coord * y.strides(k)
-          k += 1
-        end while
-        out(j) = if condition.data(posCond) then x else y.data(posY)
-        j += 1
-      end while
-    end if
-    mkNDArray(out, condition.shape.clone(), colMajorStrides(condition.shape), 0)
+    val xs = new Array[A](1)
+    xs(0) = x
+    where(condition, stretched(xs, condition), y)
   end where
 
   /** Scalar y variant: where(condition, x, y) with scalar y. */
@@ -99,39 +45,9 @@ object NDArrayWhere:
       x: NDArray[A],
       y: A
   ): NDArray[A] =
-    if !sameShape(condition.shape, x.shape) then
-      throw ShapeMismatchException(
-        "where requires condition and x to have the same shape: " +
-          s"condition=[${condition.shape.mkString(",")}], x=[${x.shape.mkString(",")}]."
-      )
-    end if
-    val n = condition.numel
-    val out = new Array[A](n)
-    if condition.isColMajor && x.isColMajor then
-      var i = 0
-      while i < n do
-        out(i) = if condition.data(i) then x.data(i) else y
-        i += 1
-      end while
-    else
-      val ndim = condition.ndim
-      val cumProd = colMajorStrides(condition.shape)
-      var j = 0
-      while j < n do
-        var posCond = condition.offset
-        var posX = x.offset
-        var k = 0
-        while k < ndim do
-          val coord = (j / cumProd(k)) % condition.shape(k)
-          posCond += coord * condition.strides(k)
-          posX += coord * x.strides(k)
-          k += 1
-        end while
-        out(j) = if condition.data(posCond) then x.data(posX) else y
-        j += 1
-      end while
-    end if
-    mkNDArray(out, condition.shape.clone(), colMajorStrides(condition.shape), 0)
+    val ys = new Array[A](1)
+    ys(0) = y
+    where(condition, x, stretched(ys, condition))
   end where
 
   /** Scalar x and y variant: where(condition, x, y) with scalar x and y. */
@@ -140,31 +56,15 @@ object NDArrayWhere:
       x: A,
       y: A
   ): NDArray[A] =
-    val n = condition.numel
-    val out = new Array[A](n)
-    if condition.isColMajor then
-      var i = 0
-      while i < n do
-        out(i) = if condition.data(i) then x else y
-        i += 1
-      end while
-    else
-      val ndim = condition.ndim
-      val cumProd = colMajorStrides(condition.shape)
-      var j = 0
-      while j < n do
-        var posCond = condition.offset
-        var k = 0
-        while k < ndim do
-          val coord = (j / cumProd(k)) % condition.shape(k)
-          posCond += coord * condition.strides(k)
-          k += 1
-        end while
-        out(j) = if condition.data(posCond) then x else y
-        j += 1
-      end while
-    end if
-    mkNDArray(out, condition.shape.clone(), colMajorStrides(condition.shape), 0)
+    val xs = new Array[A](1)
+    xs(0) = x
+    val ys = new Array[A](1)
+    ys(0) = y
+    where(condition, stretched(xs, condition), stretched(ys, condition))
   end where
+
+  /** The one element of `value`, repeated over the shape of `like`. */
+  private[vecxt] def stretched[A](value: Array[A], like: NDArray[?]): NDArray[A] =
+    mkNDArray(value, like.shape, new Array[Int](like.ndim), 0)
 
 end NDArrayWhere
