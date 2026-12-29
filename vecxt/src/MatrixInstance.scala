@@ -3,7 +3,6 @@ package vecxt
 import scala.annotation.targetName
 import scala.reflect.ClassTag
 
-import vecxt.IntArraysX.contiguous
 import vecxt.MatrixHelper.zeros
 import vecxt.matrix.*
 import vecxt.rangeExtender.*
@@ -105,11 +104,11 @@ object MatrixInstance:
       end match
     end updateInPlace
 
-    inline def apply(rowRange: RangeExtender, col: Int)(using ClassTag[A]): Matrix[A] =
+    def apply(rowRange: RangeExtender, col: Int)(using ClassTag[A]): Matrix[A] =
       apply(rowRange, Array(col))
     end apply
 
-    inline def apply(row: Int, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
+    def apply(row: Int, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
       apply(Array(row), colRange)
     end apply
 
@@ -119,63 +118,33 @@ object MatrixInstance:
       * Two paths. When both selections are contiguous ascending runs the result is a zero-copy [[submatrix]] view;
       * otherwise the selected elements are gathered into a fresh dense column-major matrix.
       */
-    inline def apply(rowRange: RangeExtender, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
-      val newRows = range(rowRange, m.rows)
-      val newCols = range(colRange, m.cols)
-
-      if newRows.contiguous && newCols.contiguous then submatrix(newRows, newCols)
-      else
-        // Allocated inside this branch rather than above the `if`: the submatrix path returns a view and never reads
-        // it, so hoisting it allocated a full result-sized array on every zero-copy call only to discard it.
-        val newArr = Array.ofDim[A](newCols.length * newRows.length)
-        var idx = 0
-        var i = 0
-        while i < newCols.length do
-          val colpos = newCols(i)
-          var j = 0
-          while j < newRows.length do
-            newArr(idx) = m.raw(m.layout.linearIndex(newRows(j), colpos))
-            idx += 1
-            j += 1
-          end while
-          i += 1
-        end while
-        Matrix(newArr, (newRows.length, newCols.length))
-      end if
-
+    def apply(rowRange: RangeExtender, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
+      submatrix(rowRange, colRange)
     end apply
 
-    /** Returns a deep copy of the matrix. Copies elements one by one.
-      *
-      * @param ct
-      * @return
-      */
-    inline def deepCopy(using ct: ClassTag[A]): Matrix[A] =
+    /** Returns a dense column-major copy. */
+    def deepCopy(using ct: ClassTag[A]): Matrix[A] =
       deepCopy(asRowMajor = false)
     end deepCopy
 
-    /** Returns a deep copy of the matrix with specified layout. Copies elements one by one.
+    /** Returns a dense copy.
       *
       * @param asRowMajor
       *   If true, returns row-major layout; if false, returns column-major layout
-      * @param ct
-      * @return
       */
-    inline def deepCopy(asRowMajor: Boolean)(using ct: ClassTag[A]): Matrix[A] =
-      // println(s"Deep copying matrix with shape ${m.shape} and offset ${m.offset}")
-      val newRaw = Array.ofDim[A](m.numel)
-      val newMat =
-        if asRowMajor then Matrix(newRaw, m.rows, m.cols, m.cols, 1, 0) // row-major: rowStride = cols, colStride = 1
-        else Matrix(newRaw, m.rows, m.cols, 1, m.rows, 0) // column-major: rowStride = 1, colStride = rows
-      var i = 0
-      for row <- 0 until m.rows do
-        for col <- 0 until m.cols do
-          // println(s"Copying element ($row, $col) with value ${m(row, col)}")
-          newMat(row, col) = m(row, col)
-          i += 1
-        end for
-      end for
-      newMat
+    def deepCopy(asRowMajor: Boolean)(using ct: ClassTag[A]): Matrix[A] =
+      val l = m.layout
+      val out = Array.ofDim[A](m.numel)
+      if if asRowMajor then l.isDenseRowMajor else l.isDenseColMajor then System.arraycopy(m.raw, 0, out, 0, m.numel)
+      else
+        val rows = IndexedCopy.offsets(m.rows, m.rowStride)
+        val cols = IndexedCopy.offsets(m.cols, m.colStride)
+        // Row-major order is the column-major order of the transpose.
+        IndexedCopy(m.raw, m.offset, if asRowMajor then Array(cols, rows) else Array(rows, cols), out)
+      end if
+      if asRowMajor then Matrix(out, m.rows, m.cols, m.cols, 1, 0)
+      else Matrix(out, m.rows, m.cols, 1, m.rows, 0)
+      end if
     end deepCopy
 
     /** Element retrieval
@@ -228,44 +197,33 @@ object MatrixInstance:
       newMat
     end apply
 
-    inline def submatrix(rowRange: RangeExtender, colRange: RangeExtender)(using ct: ClassTag[A]): Matrix[A] =
+    /** The selected rows and columns: a zero-copy view when both are ascending runs without gaps, else a dense
+      * column-major copy.
+      */
+    def submatrix(rowRange: RangeExtender, colRange: RangeExtender)(using ct: ClassTag[A]): Matrix[A] =
+      selectionCheck(rowRange, m.rows)
+      selectionCheck(colRange, m.cols)
+      val nRows = selectedCount(rowRange, m.rows)
+      val nCols = selectedCount(colRange, m.cols)
+      val row = runStart(rowRange, m.rows)
+      val col = runStart(colRange, m.cols)
 
-      val newRows = range(rowRange, m.rows)
-      val newCols = range(colRange, m.cols)
-
-      if newRows.contiguous && newCols.contiguous then
-        // If rows and cols are contiguous, we can have a zero copy sub-matrix
-        val newRowsSpan = newRows.last - newRows.head + 1
-        val newColsSpan = newCols.last - newCols.head + 1
-
-        val newOffset = m.layout.linearIndex(newRows.head, newCols.head)
+      if row >= 0 && col >= 0 then
         Matrix(
           raw = m.raw,
-          rows = newRowsSpan,
-          cols = newColsSpan,
+          rows = nRows,
+          cols = nCols,
           rowStride = m.rowStride,
           colStride = m.colStride,
-          offset = newOffset
+          offset = m.layout.linearIndex(row, col)
         )
       else
-        // otherwise, all bets are off...
-        val raw = Array.ofDim[A](newCols.length * newRows.length)
-        val newMat = Matrix(raw, newRows.length, newCols.length)
-        val mRaw = m.raw
-        var i = 0
-        while i < newRows.length do
-          var j = 0
-          while j < newCols.length do
-            // println(s"Copying element (${newRows(i)}, ${newCols(j)}) : ${m(newRows(i), newCols(j))}")
-            // println(s"into new matrix at ($i, $j})")
-            newMat(i, j) = m(newRows(i), newCols(j))
-            j += 1
-          end while
-          i += 1
-        end while
-        newMat
+        val out = Array.ofDim[A](nRows * nCols)
+        val rows = IndexedCopy.offsets(range(rowRange, m.rows), m.rowStride)
+        val cols = IndexedCopy.offsets(range(colRange, m.cols), m.colStride)
+        IndexedCopy(m.raw, m.offset, Array(rows, cols), out)
+        Matrix(out, (nRows, nCols))
       end if
-
     end submatrix
 
   end extension
