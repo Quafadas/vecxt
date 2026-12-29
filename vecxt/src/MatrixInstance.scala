@@ -118,8 +118,9 @@ object MatrixInstance:
     /** Selects arbitrary rows and columns — a gather, not a slice: either index array may be out of order, repeated or
       * sparse.
       *
-      * Two paths. When both selections are contiguous ascending runs the result is a zero-copy [[submatrix]] view;
-      * otherwise the selected elements are gathered into a fresh dense column-major matrix.
+      * Two paths. When both selections are `::`, a `Range` with any step, or consecutive indices, the result is a
+      * zero-copy [[submatrix]] view; otherwise the selected elements are gathered into a fresh dense column-major
+      * matrix.
       */
     def apply(rowRange: RangeExtender, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
       submatrix(rowRange, colRange)
@@ -200,8 +201,8 @@ object MatrixInstance:
       newMat
     end apply
 
-    /** The selected rows and columns: a zero-copy view when both are ascending runs without gaps, else a dense
-      * column-major copy.
+    /** The selected rows and columns: a zero-copy view when both are `::`, a `Range` with any step, or consecutive
+      * indices, else a dense column-major copy. Writing to a view changes `m`; use [[deepCopy]] to avoid that.
       */
     def submatrix(rowRange: RangeExtender, colRange: RangeExtender)(using ct: ClassTag[A]): Matrix[A] =
       selectionCheck(rowRange, m.rows)
@@ -216,8 +217,8 @@ object MatrixInstance:
           raw = m.raw,
           rows = nRows,
           cols = nCols,
-          rowStride = m.rowStride,
-          colStride = m.colStride,
+          rowStride = m.rowStride * runStep(rowRange),
+          colStride = m.colStride * runStep(colRange),
           offset = m.layout.linearIndex(row, col)
         )
       else

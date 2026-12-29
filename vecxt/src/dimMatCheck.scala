@@ -1,6 +1,7 @@
 package vecxt
 
 import scala.annotation.targetName
+import scala.reflect.ClassTag
 
 import vecxt.MatrixInstance.*
 import vecxt.matrix.*
@@ -55,6 +56,11 @@ object blasLeadingDimensionCheck:
   def apply(m: Matrix[?]): Boolean =
     (m.rowStride == 1 && m.colStride >= m.rows) || (m.colStride == 1 && m.rowStride >= m.cols)
 end blasLeadingDimensionCheck
+
+/** `m` itself if BLAS can address it, else a dense copy. Every second row, reversed columns and broadcasts need one. */
+object blasAddressable:
+  def apply[A: ClassTag](m: Matrix[A]): Matrix[A] = if blasLeadingDimensionCheck(m) then m else m.deepCopy
+end blasAddressable
 
 /** Which half of [[blasLeadingDimensionCheck]] holds: true to pass `m` to BLAS untransposed with `lda = colStride`,
   * false to pass it transposed with `lda = rowStride`.

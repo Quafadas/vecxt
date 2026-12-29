@@ -41,10 +41,17 @@ object MatrixRange:
     end match
   end selectionCheck
 
-  /** The first position if `r` selects a non-empty ascending run without gaps, else -1. Builds no index array. */
+  /** The first position if `r` selects evenly spaced ones, so that a view can represent it, else -1. An empty selection
+    * also gives -1: a `Matrix` view cannot be empty. Builds no index array.
+    */
   private[vecxt] def runStart(r: RangeExtender, max: Int): Int = r match
     case _: ::.type    => if max > 0 then 0 else -1
-    case r: Range      => if r.length == 1 || (r.length > 1 && r.step == 1) then r.start else -1
+    case r: Range      => if r.length > 0 then r.start else -1
     case l: Array[Int] => if l.length > 0 && l.contiguous then l(0) else -1
+
+  /** The distance between the positions `r` selects, when [[runStart]] finds a start. */
+  private[vecxt] def runStep(r: RangeExtender): Int = r match
+    case r: Range if r.length > 1 => r.step
+    case _                        => 1
 
 end MatrixRange

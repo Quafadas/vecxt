@@ -113,6 +113,27 @@ wrong, and `UnsupportedLayoutException` if `c` has any other layout (including a
 the right shape) — otherwise it would silently write (or, whenever `beta != 0`, also read) through the wrong
 strides.
 
+The operands `m` and `b` can have any layout. For `Double` and `Float`, BLAS cannot address some views, such as every
+second row or a broadcast, so those are copied first; that allocates even in `matmulInPlace!`.
+
+### Slices are views
+
+Selecting with `::` or a `Range`, with any step and also backwards, gives a view: writing to it changes the original
+matrix. Selecting with an index array copies, unless the indices are consecutive. Use `deepCopy` for an independent
+matrix.
+
+```scala mdoc:reset:to-string
+import vecxt.all.*
+
+val m = Matrix[Double](Array.tabulate(12)(_.toDouble), 4, 3)
+val everySecond = m(0 until 4 by 2, ::)
+everySecond.printMat
+everySecond.raw eq m.raw // true: same backing array
+
+val independent = everySecond.deepCopy
+independent.raw eq m.raw // false
+```
+
 ### Integer matrices
 
 `Matrix[Int]` has `@@`, `matmul` and `matmulInPlace!` too, on every platform. BLAS has no integer product, so these run

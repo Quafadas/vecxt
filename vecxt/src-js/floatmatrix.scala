@@ -35,26 +35,22 @@ object JsFloatMatrix:
       dimMatCheck(m, b)
       matmulOutputCheck(m, b, c)
 
-      val bothDense = m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout
-      if !bothDense && !(blasLeadingDimensionCheck(m) && blasLeadingDimensionCheck(b)) then
-        throw UnsupportedLayoutException(
-          s"matmulInPlace! does not support this combination of matrix layouts. m: ${m.layoutString}, b: ${b.layoutString}"
-        )
-      end if
-
+      // The loops have a fast form for each layout BLAS could address; anything else is copied first.
+      val x = blasAddressable(m)
+      val y = blasAddressable(b)
       JsGemmF(
         m.rows,
         b.cols,
         m.cols,
         alpha,
-        m.raw,
-        m.offset,
-        m.rowStride,
-        m.colStride,
-        b.raw,
-        b.offset,
-        b.rowStride,
-        b.colStride,
+        x.raw,
+        x.offset,
+        x.rowStride,
+        x.colStride,
+        y.raw,
+        y.offset,
+        y.rowStride,
+        y.colStride,
         beta,
         c.raw,
         c.offset

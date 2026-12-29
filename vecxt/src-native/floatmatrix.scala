@@ -82,10 +82,8 @@ object NativeFloatMatrix:
           m.rows
         )
       else
-        throw UnsupportedLayoutException(
-          s"matmulInPlace! does not support this combination of matrix layouts. m: ${m.layoutString}, b: ${b.layoutString}"
-        )
-
+        // No leading dimension describes one of them, so BLAS gets a dense copy of it.
+        blasAddressable(m).`matmulInPlace!`(blasAddressable(b), c, alpha, beta)
       end if
     end `matmulInPlace!`
 

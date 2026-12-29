@@ -152,22 +152,21 @@ class FloatMatMulSuite extends FunSuite:
     )
   }
 
-  test("Float matmul rejects doubly-strided b with unit-rowStride m") {
+  test("Float matmul with doubly-strided b and unit-rowStride m") {
     val m = Matrix[Float](Array.tabulate[Float](6)(_.toFloat + 1), 2, 2, 1, 3, 0)
     val b = Matrix[Float](Array.tabulate[Float](10)(_.toFloat + 1), 2, 2, 2, 5, 0)
 
-    intercept[UnsupportedLayoutException] {
-      m @@ b
-    }
+    assertEquals((m @@ b).raw.toList, (m.deepCopy @@ b.deepCopy).raw.toList)
   }
 
-  test("Float matmul rejects a broadcast operand rather than handing BLAS lda = 0") {
+  test("Float matmul copies a broadcast operand rather than handing BLAS lda = 0") {
     val broadcast = Matrix[Float](Array(1.0f, 2.0f), 2, 2, 1, 0, 0)
     val dense = Matrix.fromRows(Array(1.0f, 0.0f), Array(0.0f, 1.0f))
 
     assert(broadcast.rowStride == 1 && broadcast.colStride == 0, "fixture must be the half-satisfying case")
-    intercept[UnsupportedLayoutException](broadcast @@ dense)
-    intercept[UnsupportedLayoutException](dense @@ broadcast)
+    // `dense` is the identity.
+    assertEquals((broadcast @@ dense).raw.toList, List(1.0f, 2.0f, 1.0f, 2.0f))
+    assertEquals((dense @@ broadcast).raw.toList, List(1.0f, 2.0f, 1.0f, 2.0f))
   }
 
   test("Float matmulInPlace! throws when c is row-major instead of column-major") {
@@ -190,7 +189,7 @@ class FloatMatMulSuite extends FunSuite:
     }
   }
 
-  test("Float matmulInPlace! throws for unsupported general layouts") {
+  test("Float matmulInPlace! handles doubly-strided operands") {
     val left = Matrix[Float](
       Array[Float](1.0f, 90.0f, 2.0f, 91.0f, 92.0f, 3.0f, 93.0f, 4.0f),
       2,
@@ -209,9 +208,9 @@ class FloatMatMulSuite extends FunSuite:
     )
     val out = Matrix.zeros[Float]((2, 2))
 
-    intercept[UnsupportedLayoutException] {
-      left.`matmulInPlace!`(right, out, alpha = 1.0f, beta = 0.0f)
-    }
+    left.`matmulInPlace!`(right, out, alpha = 1.0f, beta = 0.0f)
+    // [1 3; 2 4] @@ [5 7; 6 8]
+    assertEquals(out.raw.toList, List(23.0f, 34.0f, 31.0f, 46.0f))
   }
 
 end FloatMatMulSuite

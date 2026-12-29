@@ -292,31 +292,31 @@ class DifferentMemoryLayoutTests extends FunSuite:
   // correctly with a single leading-dimension parameter. Separately, `c` was never checked at all: it's assumed
   // dense column-major (`ldc = m.rows`) and is both written, and — whenever `beta != 0` — read, on that assumption.
 
-  test("doubly-strided b with unit-rowStride m throws rather than returning numbers") {
+  test("doubly-strided b with unit-rowStride m gives the right numbers") {
     // m: rowStride == 1, but not dense (colStride (3) != rows (2)) so it can't take the fully-dense BLAS path.
     val m = Matrix[Double](Array.tabulate[Double](6)(_.toDouble + 1), 2, 2, 1, 3, 0)
     // b: doubly strided — neither rowStride nor colStride is 1.
     val b = Matrix[Double](Array.tabulate[Double](10)(_.toDouble + 1), 2, 2, 2, 5, 0)
 
-    intercept[UnsupportedLayoutException] {
-      m @@ b
-    }
+    assertEquals((m @@ b).raw.toList, (m.deepCopy @@ b.deepCopy).raw.toList)
+    assertEquals((m @@ b)(0, 0), 1.0 * 1.0 + 4.0 * 3.0)
   }
 
   // The strided branch's guard used to be `(rowStride == 1 || colStride == 1)` on each operand, which is only half
   // the condition. BLAS also requires `lda` to be at least the block's row count, and a broadcast column satisfies
   // `rowStride == 1` while having `colStride == 0` — no leading dimension describes "one column repeated", so the
-  // operand reached gemm with `lda = 0`, which is a malformed call rather than a wrong answer. It is now rejected by
-  // the same UnsupportedLayoutException as any other layout the routine cannot express.
+  // operand reached gemm with `lda = 0`, which is a malformed call rather than a wrong answer. It is now copied first,
+  // like an operand of any other layout BLAS cannot express.
 
-  test("matmul rejects a broadcast operand rather than handing BLAS lda = 0") {
+  test("matmul copies a broadcast operand rather than handing BLAS lda = 0") {
     // colStride 0: every logical column reads the same two elements.
     val broadcast = Matrix[Double](Array(1.0, 2.0), 2, 2, 1, 0, 0)
     val dense = Matrix.fromRows(Array(1.0, 0.0), Array(0.0, 1.0))
 
     assert(broadcast.rowStride == 1 && broadcast.colStride == 0, "fixture must be the half-satisfying case")
-    intercept[UnsupportedLayoutException](broadcast @@ dense)
-    intercept[UnsupportedLayoutException](dense @@ broadcast)
+    // `dense` is the identity.
+    assertEquals((broadcast @@ dense).raw.toList, List(1.0, 2.0, 1.0, 2.0))
+    assertEquals((dense @@ broadcast).raw.toList, List(1.0, 2.0, 1.0, 2.0))
   }
 
   test("matmulInPlace! throws when c is row-major instead of column-major") {
