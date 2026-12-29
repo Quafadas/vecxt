@@ -113,6 +113,14 @@ wrong, and `UnsupportedLayoutException` if `c` has any other layout (including a
 the right shape) — otherwise it would silently write (or, whenever `beta != 0`, also read) through the wrong
 strides.
 
+### Integer matrices
+
+`Matrix[Int]` has `@@`, `matmul` and `matmulInPlace!` too, on every platform. BLAS has no integer product, so these run
+on vecxt's own kernel (SIMD on the JVM, plain loops on JS and Native), and the operands may have any layout.
+
+Overflow wraps silently, as it does for `Int` arithmetic everywhere else. If an entry of the result might not fit in an
+`Int`, multiply as `Matrix[Double]`, which is exact up to 2^53.
+
 ### Elementwise scalar ops (`*`, `/`, `+`, `-`) and physical layout
 
 `Matrix[Double]`'s elementwise scalar operators preserve `m`'s own physical orientation rather than always
