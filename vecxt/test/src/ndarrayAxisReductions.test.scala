@@ -69,6 +69,7 @@ class NDArrayAxisReductionsSuite extends FunSuite:
     val nan = v.indexWhere(isNaN)
     if nan >= 0 then nan
     else v.indices.foldLeft(0)((best, i) => if better(v(i), v(best)) then i else best)
+    end if
   end arg
 
   private def checkDouble(all: List[(String, NDArray[Double])]): Unit =
@@ -132,8 +133,10 @@ class NDArrayAxisReductionsSuite extends FunSuite:
       val fs = NDArray(f, Array(4, 3))
       for (name, a) <- List(("contiguous", ds), ("transposed", ds.T)) do
         assert(a.max.isNaN && a.min.isNaN, s"Double $name at $at")
+      end for
       for (name, a) <- List(("contiguous", fs), ("transposed", fs.T)) do
         assert(a.max.isNaN && a.min.isNaN, s"Float $name at $at")
+      end for
       // Rows 1 and 2 only: NaN if it is inside the slice, and not if it is outside.
       val inside = at % 4 == 1 || at % 4 == 2
       val sliceD = ds.slice(0, 1, 3)
