@@ -13,14 +13,6 @@ import jdk.incubator.vector.VectorMask
 object JvmIntMatrix:
   extension (m: Matrix[Int])
 
-    inline def matmul(b: Matrix[Int]): Matrix[Int] =
-      dimMatCheck(m, b)
-      scala.compiletime.error(
-        "Integer matrix multiplication is not implemented yet. Use Float or Double matrices instead."
-      )
-
-    end matmul
-
     // The six scalar ops below share one shape, mirroring `JvmFloatMatrix`'s equivalents: a whole-array SIMD fast path
     // when the backing array already holds exactly the elements in order, and otherwise an elementwise `foreach2D`
     // read through `linearIndex`, which is valid for any offset/stride.
