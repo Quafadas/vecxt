@@ -14,7 +14,7 @@ jobs:
           fetch-depth: 0
       - uses: coursier/setup-action@main
         with:
-          jvm: temurin@17
+          jvm: temurin@25
       # Run benchmark with `go test -bench` and stores the output to a file
       - name: Run benchmark
         run:  ./mill benchmark.jvm.microbench -rf json -rff jmh-result.json
