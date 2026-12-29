@@ -622,7 +622,8 @@ object floatarrays:
 
     def stdDev(mode: VarianceMode): Float = std(mode)
 
-    def norm: Float = blas.cblas_snrm2(vec.length, vec.at(0), 1)
+    // An empty array has no element 0 to point at.
+    def norm: Float = if vec.length == 0 then 0.0f else blas.cblas_snrm2(vec.length, vec.at(0), 1)
 
     def dot(v1: Array[Float]): Float =
       dimCheck(vec, v1)

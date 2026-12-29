@@ -597,7 +597,8 @@ object doublearrays:
       newVec
     end unary_-
 
-    def norm: Double = blas.cblas_dnrm2(vec.length, vec.at(0), 1)
+    // An empty array has no element 0 to point at.
+    def norm: Double = if vec.length == 0 then 0.0 else blas.cblas_dnrm2(vec.length, vec.at(0), 1)
 
     inline def norm(from: Int, len: Int): Double =
       scala.compiletime.error(
