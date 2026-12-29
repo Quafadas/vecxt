@@ -82,7 +82,6 @@ object NDArrayReductions:
       inline f: (Double, Double) => Double
   ): NDArray[Double] =
     val outShape = removeAxis(a.shape, axis)
-    val outStrides = colMajorStrides(outShape)
     val outN = shapeProduct(outShape)
     val out = new Array[Double](outN)
     java.util.Arrays.fill(out, initial)
@@ -90,24 +89,41 @@ object NDArrayReductions:
     val n = a.numel
     val ndim = a.ndim
     val inCumProd = colMajorStrides(a.shape)
+    val outStrides = reducedStrides(a.shape, axis)
+    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
+    val rows = a.shape(0)
+    val stepIn = a.strides(0)
+    val stepOut = outStrides(0)
 
     var j = 0
     while j < n do
       var posIn = a.offset
       var posOut = 0
-      var outDim = 0
-      var k = 0
+      var k = 1
       while k < ndim do
         val coord = (j / inCumProd(k)) % a.shape(k)
         posIn += coord * a.strides(k)
-        if k != axis then
-          posOut += coord * outStrides(outDim)
-          outDim += 1
-        end if
+        posOut += coord * outStrides(k)
         k += 1
       end while
-      out(posOut) = f(out(posOut), a.data(posIn))
-      j += 1
+      val end = j + rows
+      if axis == 0 then
+        // The whole column reduces to one element, so keep it out of memory until the end.
+        var acc = out(posOut)
+        while j < end do
+          acc = f(acc, a.data(posIn))
+          posIn += stepIn
+          j += 1
+        end while
+        out(posOut) = acc
+      else
+        while j < end do
+          out(posOut) = f(out(posOut), a.data(posIn))
+          posIn += stepIn
+          posOut += stepOut
+          j += 1
+        end while
+      end if
     end while
 
     mkNDArray(out, outShape, colMajorStrides(outShape), 0)
@@ -128,7 +144,6 @@ object NDArrayReductions:
       inline compare: (Double, Double) => Boolean
   ): NDArray[Int] =
     val outShape = removeAxis(a.shape, axis)
-    val outStrides = colMajorStrides(outShape)
     val outN = shapeProduct(outShape)
     val bestVals = new Array[Double](outN)
     java.util.Arrays.fill(bestVals, initial)
@@ -137,30 +152,39 @@ object NDArrayReductions:
     val n = a.numel
     val ndim = a.ndim
     val inCumProd = colMajorStrides(a.shape)
+    val outStrides = reducedStrides(a.shape, axis)
+    // Neighbours along the first axis are a fixed step apart, so only the start of each column needs the divisions.
+    val rows = a.shape(0)
+    val stepIn = a.strides(0)
+    val stepOut = outStrides(0)
+    val stepCoord = if axis == 0 then 1 else 0
 
     var j = 0
     while j < n do
       var posIn = a.offset
       var posOut = 0
-      var outDim = 0
       var axisCoord = 0
-      var k = 0
+      var k = 1
       while k < ndim do
         val coord = (j / inCumProd(k)) % a.shape(k)
         posIn += coord * a.strides(k)
+        posOut += coord * outStrides(k)
         if k == axis then axisCoord = coord
-        else
-          posOut += coord * outStrides(outDim)
-          outDim += 1
         end if
         k += 1
       end while
-      val v = a.data(posIn)
-      if compare(v, bestVals(posOut)) then
-        bestVals(posOut) = v
-        outIdx(posOut) = axisCoord
-      end if
-      j += 1
+      val end = j + rows
+      while j < end do
+        val v = a.data(posIn)
+        if compare(v, bestVals(posOut)) then
+          bestVals(posOut) = v
+          outIdx(posOut) = axisCoord
+        end if
+        posIn += stepIn
+        posOut += stepOut
+        axisCoord += stepCoord
+        j += 1
+      end while
     end while
 
     mkNDArray(outIdx, outShape, colMajorStrides(outShape), 0)
@@ -182,15 +206,15 @@ object NDArrayReductions:
       if a.isContiguous then NDArrayReductionHelpers.mean(a.data)
       else reduceGeneral(a, 0.0, _ + _) / a.numel
 
-    /** Minimum element. */
+    /** Minimum element, or NaN if any element is NaN. */
     def min: Double =
       if a.isContiguous then a.data.minSIMD
-      else reduceGeneral(a, Double.PositiveInfinity, (acc, x) => if x < acc then x else acc)
+      else reduceGeneral(a, Double.PositiveInfinity, Math.min(_, _))
 
-    /** Maximum element. */
+    /** Maximum element, or NaN if any element is NaN. */
     def max: Double =
       if a.isContiguous then a.data.maxSIMD
-      else reduceGeneral(a, Double.NegativeInfinity, (acc, x) => if x > acc then x else acc)
+      else reduceGeneral(a, Double.NegativeInfinity, Math.max(_, _))
 
     /** Product of all elements. */
     def product: Double =
@@ -307,18 +331,18 @@ object NDArrayReductions:
       result
     end mean
 
-    /** Min along axis `axis`. */
+    /** Min along axis `axis`. NaN wherever the elements reduced include a NaN. */
     def min(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      reduceAxis(a, axis, Double.PositiveInfinity, (acc, x) => if x < acc then x else acc)
+      reduceAxis(a, axis, Double.PositiveInfinity, Math.min(_, _))
     end min
 
-    /** Max along axis `axis`. */
+    /** Max along axis `axis`. NaN wherever the elements reduced include a NaN. */
     def max(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
-      reduceAxis(a, axis, Double.NegativeInfinity, (acc, x) => if x > acc then x else acc)
+      reduceAxis(a, axis, Double.NegativeInfinity, Math.max(_, _))
     end max
 
     /** Product along axis `axis`. */

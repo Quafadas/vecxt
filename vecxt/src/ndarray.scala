@@ -201,6 +201,22 @@ object ndarray:
     strides
   end colMajorStrides
 
+  // How far one step along each axis of `shape` moves through the column-major result of reducing away `axis`: 0 along
+  // `axis` itself, so everything on that axis lands on the same output element.
+  private[vecxt] def reducedStrides(shape: Array[Int], axis: Int): Array[Int] =
+    val strides = new Array[Int](shape.length)
+    var next = 1
+    var i = 0
+    while i < shape.length do
+      if i != axis then
+        strides(i) = next
+        next *= shape(i)
+      end if
+      i += 1
+    end while
+    strides
+  end reducedStrides
+
   // Product of shape elements
   private[vecxt] def shapeProduct(shape: Array[Int]): Int =
     var prod = 1

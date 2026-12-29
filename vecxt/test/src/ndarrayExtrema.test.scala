@@ -42,16 +42,16 @@ class NDArrayExtremaSuite extends munit.FunSuite:
     end for
   }
 
-  test("NDArray[Float] max / min skip NaN and agree with a scan at every length") {
+  test("NDArray[Float] max / min return NaN if there is one, and agree with a scan at every length") {
     val rnd = new scala.util.Random(3)
     for len <- 1 to 70; _ <- 0 until 50 do
       val v = Array.fill(len)(special(rnd.nextInt(if rnd.nextBoolean() then 8 else 6)))
       val a = NDArray(v, Array(len))
       // `==`, not `assertEquals`: +0.0 and -0.0 tie, and either may be returned.
-      val hi = v.foldLeft(Float.NegativeInfinity)((acc, x) => if x > acc then x else acc)
-      val lo = v.foldLeft(Float.PositiveInfinity)((acc, x) => if x < acc then x else acc)
-      assert(a.max == hi, v.mkString(s"max ${a.max} != $hi: ", ",", ""))
-      assert(a.min == lo, v.mkString(s"min ${a.min} != $lo: ", ",", ""))
+      val hi = v.foldLeft(Float.NegativeInfinity)(Math.max(_, _))
+      val lo = v.foldLeft(Float.PositiveInfinity)(Math.min(_, _))
+      assert(a.max == hi || (a.max.isNaN && hi.isNaN), v.mkString(s"max ${a.max} != $hi: ", ",", ""))
+      assert(a.min == lo || (a.min.isNaN && lo.isNaN), v.mkString(s"min ${a.min} != $lo: ", ",", ""))
     end for
   }
 
