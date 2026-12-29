@@ -1,0 +1,497 @@
+package vecxt
+
+import jdk.incubator.vector.DoubleVector
+import jdk.incubator.vector.FloatVector
+import jdk.incubator.vector.IntVector
+import jdk.incubator.vector.VectorOperators
+
+/** One run of an elementwise operation (see [[NDArrayElementwise]]): SIMD when each operand is adjacent or a repeated
+  * element, else the shared scalar loops.
+  *
+  * The JIT does not vectorise the scalar ones on its own. Each array starts at an offset of its own, so for all it can
+  * tell, writing one element changes the next one to be read.
+  */
+private[vecxt] object ElementwiseRuns:
+  import NDArrayElementwise.run
+
+  private final val spd = DoubleVector.SPECIES_PREFERRED
+  private final val spf = FloatVector.SPECIES_PREFERRED
+  private final val spi = IntVector.SPECIES_PREFERRED
+
+  /** Whole vectors of a run; returns how many elements were done. `store` is given where to write each result. */
+  private inline def vectorsDouble(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      po: Int,
+      len: Int
+  )(inline store: (DoubleVector, DoubleVector, Int) => Unit): Int =
+    val bound = spd.loopBound(len)
+    var i = 0
+    if sx == 1 && sy == 1 then
+      while i < bound do
+        store(DoubleVector.fromArray(spd, x, px + i), DoubleVector.fromArray(spd, y, py + i), po + i)
+        i += spd.length()
+      end while
+    else if sx == 1 && sy == 0 then
+      val vy = DoubleVector.broadcast(spd, y(py))
+      while i < bound do
+        store(DoubleVector.fromArray(spd, x, px + i), vy, po + i)
+        i += spd.length()
+      end while
+    else if sx == 0 && sy == 1 then
+      val vx = DoubleVector.broadcast(spd, x(px))
+      while i < bound do
+        store(vx, DoubleVector.fromArray(spd, y, py + i), po + i)
+        i += spd.length()
+      end while
+    end if
+    i
+  end vectorsDouble
+
+  def add(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Double],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.add(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ + _)
+  end add
+
+  def subtract(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Double],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.sub(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ - _)
+  end subtract
+
+  def multiply(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Double],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.mul(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ * _)
+  end multiply
+
+  def divide(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Double],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.div(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ / _)
+  end divide
+
+  def greater(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.GT, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ > _)
+  end greater
+
+  def greaterOrEqual(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.GE, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ >= _)
+  end greaterOrEqual
+
+  def equal(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.EQ, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ == _)
+  end equal
+
+  def notEqual(
+      x: Array[Double],
+      px: Int,
+      sx: Int,
+      y: Array[Double],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsDouble(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.NE, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ != _)
+  end notEqual
+
+  /** Whole vectors of a run; returns how many elements were done. `store` is given where to write each result. */
+  private inline def vectorsFloat(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      po: Int,
+      len: Int
+  )(inline store: (FloatVector, FloatVector, Int) => Unit): Int =
+    val bound = spf.loopBound(len)
+    var i = 0
+    if sx == 1 && sy == 1 then
+      while i < bound do
+        store(FloatVector.fromArray(spf, x, px + i), FloatVector.fromArray(spf, y, py + i), po + i)
+        i += spf.length()
+      end while
+    else if sx == 1 && sy == 0 then
+      val vy = FloatVector.broadcast(spf, y(py))
+      while i < bound do
+        store(FloatVector.fromArray(spf, x, px + i), vy, po + i)
+        i += spf.length()
+      end while
+    else if sx == 0 && sy == 1 then
+      val vx = FloatVector.broadcast(spf, x(px))
+      while i < bound do
+        store(vx, FloatVector.fromArray(spf, y, py + i), po + i)
+        i += spf.length()
+      end while
+    end if
+    i
+  end vectorsFloat
+
+  def add(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Float],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.add(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ + _)
+  end add
+
+  def subtract(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Float],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.sub(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ - _)
+  end subtract
+
+  def multiply(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Float],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.mul(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ * _)
+  end multiply
+
+  def divide(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Float],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.div(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ / _)
+  end divide
+
+  def greater(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.GT, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ > _)
+  end greater
+
+  def greaterOrEqual(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.GE, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ >= _)
+  end greaterOrEqual
+
+  def equal(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.EQ, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ == _)
+  end equal
+
+  def notEqual(
+      x: Array[Float],
+      px: Int,
+      sx: Int,
+      y: Array[Float],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsFloat(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.NE, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ != _)
+  end notEqual
+
+  /** Whole vectors of a run; returns how many elements were done. `store` is given where to write each result. */
+  private inline def vectorsInt(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      po: Int,
+      len: Int
+  )(inline store: (IntVector, IntVector, Int) => Unit): Int =
+    val bound = spi.loopBound(len)
+    var i = 0
+    if sx == 1 && sy == 1 then
+      while i < bound do
+        store(IntVector.fromArray(spi, x, px + i), IntVector.fromArray(spi, y, py + i), po + i)
+        i += spi.length()
+      end while
+    else if sx == 1 && sy == 0 then
+      val vy = IntVector.broadcast(spi, y(py))
+      while i < bound do
+        store(IntVector.fromArray(spi, x, px + i), vy, po + i)
+        i += spi.length()
+      end while
+    else if sx == 0 && sy == 1 then
+      val vx = IntVector.broadcast(spi, x(px))
+      while i < bound do
+        store(vx, IntVector.fromArray(spi, y, py + i), po + i)
+        i += spi.length()
+      end while
+    end if
+    i
+  end vectorsInt
+
+  def add(x: Array[Int], px: Int, sx: Int, y: Array[Int], py: Int, sy: Int, out: Array[Int], po: Int, len: Int): Unit =
+    val done = vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.add(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ + _)
+  end add
+
+  def subtract(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Int],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.sub(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ - _)
+  end subtract
+
+  def multiply(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Int],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done = vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.mul(b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ * _)
+  end multiply
+
+  // There is no SIMD integer division.
+  def divide(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Int],
+      po: Int,
+      len: Int
+  ): Unit =
+    run(x, px, sx, y, py, sy, out, po, 0, len)(_ / _)
+
+  def remainder(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Int],
+      po: Int,
+      len: Int
+  ): Unit =
+    run(x, px, sx, y, py, sy, out, po, 0, len)(_ % _)
+
+  def greater(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.GT, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ > _)
+  end greater
+
+  def greaterOrEqual(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.GE, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ >= _)
+  end greaterOrEqual
+
+  def equal(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.EQ, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ == _)
+  end equal
+
+  def notEqual(
+      x: Array[Int],
+      px: Int,
+      sx: Int,
+      y: Array[Int],
+      py: Int,
+      sy: Int,
+      out: Array[Boolean],
+      po: Int,
+      len: Int
+  ): Unit =
+    val done =
+      vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.compare(VectorOperators.NE, b).intoArray(out, at))
+    run(x, px, sx, y, py, sy, out, po, done, len)(_ != _)
+  end notEqual
+
+end ElementwiseRuns
