@@ -24,6 +24,15 @@ class CoverageSuite extends munit.FunSuite:
     )
   }
 
+  test("coverage — the JS and Native classes are in scope for C6b") {
+    for module <- Seq("vecxt.js", "vecxt.native") do
+      val classes = result.cross.filter(_.module == module).map(_.className).toSet
+      for expected <- Seq("vecxt.doublearrays$", "vecxt.intarrays$", "vecxt.NDArrayReductions$") do
+        assert(classes.contains(expected), s"$expected is missing from $module, which has ${classes.size} classes")
+      end for
+    end for
+  }
+
   test("coverage — the classes these checks exist for are in scope") {
     val classes = result.all.map(_.className).toSet
     // One per shape the audit has to cover: a JVM-only SIMD kernel object, a cross-platform generic container, and the

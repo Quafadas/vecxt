@@ -100,8 +100,13 @@ object intarrays:
     end logicalIdxArr
 
     def countsToIdx: Array[Int] =
-      var total = vec.sum
+      var total = 0
       var i = 0
+      while i < vec.length do
+        total += vec(i)
+        i += 1
+      end while
+      i = 0
       val out = new Array[Int](total)
       var j = 0
       while i < vec.length do

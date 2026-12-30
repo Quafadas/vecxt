@@ -85,6 +85,15 @@ object Canaries:
     */
   def concreteFill(n: Int): Array[Double] = Array.fill(n)(1.0)
 
+  /** C6b canary. No vecxt extension is in scope, so this is the stdlib's `sum`, as it is where one is shadowed. */
+  def concreteSum(xs: Array[Double]): Double = xs.sum
+
+  /** C6b canary for the `Ordering` half, and for another element type. */
+  def concreteMax(xs: Array[Int]): Int = xs.max
+
+  /** C6b positive fixture for the reductions. */
+  def qualifiedSum(xs: Array[Double]): Double = vecxt.doublearrays.sum(xs)
+
   /** C6b positive fixture: the replacements. Must produce no C6a or C6b finding. */
   def concreteLengthAndFill(xs: Array[Double]): Array[Double] =
     val out = new Array[Double](xs.length)

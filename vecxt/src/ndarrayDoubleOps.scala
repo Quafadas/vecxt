@@ -92,6 +92,20 @@ object NDArrayDoubleOps:
     out
   end flatUnaryOp
 
+  private def sigmoidFlat(data: Array[Double]): Array[Double] =
+    if RunReductions.HasSimd then
+      // `exp!` is the slow part, and uses SIMD.
+      val out = vecxt.doublearrays.unary_-(data)
+      vecxt.doublearrays.`exp!`(out)
+      var i = 0
+      while i < out.length do
+        out(i) = 1.0 / (1.0 + out(i))
+        i += 1
+      end while
+      out
+    else flatUnaryOp(data, x => 1.0 / (1.0 + Math.exp(-x)))
+  end sigmoidFlat
+
   private inline def flatBinaryCompare(
       aData: Array[Double],
       bData: Array[Double],
@@ -299,8 +313,8 @@ object NDArrayDoubleOps:
 
     /** Element-wise sigmoid: `1 / (1 + exp(-x))`. */
     def sigmoid: NDArray[Double] =
-      val sig = (x: Double) => 1.0 / (1.0 + Math.exp(-x))
-      if a.isContiguous then mkNDArray(flatUnaryOp(a.data, sig), a.shape, a.strides, 0)
+      if a.isContiguous then mkNDArray(sigmoidFlat(a.data), a.shape, a.strides, 0)
+      else if worthCopying(a) then a.deepCopy.sigmoid
       else sigmoidView(a)
       end if
     end sigmoid

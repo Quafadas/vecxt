@@ -132,12 +132,18 @@ object `package` extends ScalaModule:
         "vecxt_io" -> build.vecxt_io.jvm.compile().classes.path,
         "experiments" -> build.experiments.compile().classes.path
       )
+      // Compiled, not linked. C6b reads these, since boxed calls in JS and Native sources never reach a JVM classfile.
+      val crossRoots = Seq(
+        "vecxt.js" -> build.vecxt.js.compile().classes.path,
+        "vecxt.native" -> build.vecxt.native.compile().classes.path
+      )
       // vecxt's own source dirs, where the annotations are written. A1 joins these against bytecode.
       val sourceRoots = build.vecxt.jvm.sources().map(_.path)
       val ws = workspaceOf(build.bytecodeAudit.sources().map(_.path))
 
       super.forkArgs() ++ build.vecIncubatorFlag ++ Seq(
         s"-Dvecxt.audit.roots=${roots.map((m, p) => s"$m=$p").mkString(File.pathSeparator)}",
+        s"-Dvecxt.audit.crossRoots=${crossRoots.map((m, p) => s"$m=$p").mkString(File.pathSeparator)}",
         s"-Dvecxt.audit.sourceRoots=${sourceRoots.mkString(File.pathSeparator)}",
         s"-Dvecxt.audit.baseline=${baselineFile(ws)}",
         s"-Dvecxt.audit.reportDir=${reportDir(ws)}",

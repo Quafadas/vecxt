@@ -335,8 +335,13 @@ trait JsNativeDoubleArrays:
       * logSumExp(x) = max(x) + log(sum(exp(x_i - max(x)))) for i = 1 to n
       */
     def logSumExp: Double =
-      val maxVal = vec.max
-      val sumExp = vec.map(x => Math.exp(x - maxVal)).sum
+      val maxVal = JsNativeReductions.max(vec)
+      var sumExp = 0.0
+      var i = 0
+      while i < vec.length do
+        sumExp += Math.exp(vec(i) - maxVal)
+        i += 1
+      end while
       maxVal + Math.log(sumExp)
     end logSumExp
 
