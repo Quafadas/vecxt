@@ -299,6 +299,12 @@ object NDArrayFloatOps:
       if a.isContiguous then mkNDArray(vecxt.floatarrays./(a.data)(s), a.shape, a.strides, 0)
       else divideNumber(a, s)
 
+    /** Raise every element to `power`. */
+    @targetName("ndFloatPower")
+    def **(power: Float): NDArray[Float] =
+      if a.isContiguous then mkNDArray(vecxt.floatarrays.**(a.data)(power), a.shape, a.strides, 0)
+      else a.deepCopy ** power
+
     // ── Unary ops ──────────────────────────────────────────────────────────
 
     /** Element-wise negation. */

@@ -184,22 +184,12 @@ object floatarrays:
 
     // inline def product: Float = productSIMD
 
-    def `**!`(power: Float): Unit =
-      var i = 0
-      while i < vec.length do
-        vec(i) = Math.pow(vec(i).toDouble, power.toDouble).toFloat
-        i += 1
-      end while
-    end `**!`
+    def `**!`(power: Float): Unit = PowerKernel(vec, power, vec)
 
     def **(power: Float): Array[Float] =
-      val newVec = Array.ofDim[Float](vec.length)
-      var i = 0
-      while i < vec.length do
-        newVec(i) = Math.pow(vec(i).toDouble, power.toDouble).toFloat
-        i += 1
-      end while
-      newVec
+      val out = new Array[Float](vec.length)
+      PowerKernel(vec, power, out)
+      out
     end **
 
     def `fma!`(multiply: Float, add: Float): Unit =

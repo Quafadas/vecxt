@@ -269,6 +269,11 @@ object NDArrayDoubleOps:
       if a.isContiguous then mkNDArray(vecxt.doublearrays./(a.data)(s), a.shape, a.strides, 0)
       else divideNumber(a, s)
 
+    /** Raise every element to `power`. */
+    def **(power: Double): NDArray[Double] =
+      if a.isContiguous then mkNDArray(vecxt.doublearrays.**(a.data)(power), a.shape, a.strides, 0)
+      else a.deepCopy ** power
+
     // ── Unary ops ──────────────────────────────────────────────────────────
 
     /** Element-wise negation. */
