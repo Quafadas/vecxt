@@ -349,6 +349,13 @@ object Checks:
     *     `ScalaRunTime.array_update` with a box per element. Use `new Array[T](n)` (already zero, `false` or `null`),
     *     followed by `java.util.Arrays.fill` for any other constant. A genuinely per-element `x` (a random draw) wants
     *     a `while` loop. All `fill` overloads are banned; the multi-dimensional ones delegate to the 1-D one.
+    *   - `ArraySeq.ofDouble.sum` / `product` / `min` / `max`, and the same for the other primitives — `arr.sum` when no
+    *     vecxt extension applies. It reduces through `Numeric` or `Ordering` with a box per element, about 30x slower
+    *     than `sumSIMD`. The usual cause is shadowing: inside an object which defines its own `sum` extension, the one
+    *     on arrays is not found, and `arr.sum` silently becomes the stdlib's. Call the kernel by its full name
+    *     (`vecxt.doublearrays.sum(arr)`) or write the loop.
+    *
+    * This check also runs over the JS and Native classes (`Config.crossRoots`), whose sources the JVM never compiles.
     *
     * Not covered, and worth knowing: the other `ArrayOps` extensions (`head`, `last`, `isEmpty`, `map`, `zip`, ...) go
     * through the same `ScalaRunTime` helpers. They are left alone because, unlike these two, they are a readability
@@ -381,6 +388,12 @@ object Checks:
   val stdlibBoxing: Map[(String, String), String] = Map(
     ("scala.collection.ArrayOps$", "size$extension") -> "use .length",
     ("scala.Array$", "fill") -> "use new Array(n), then java.util.Arrays.fill if the value is not the default"
+  ) ++ (
+    for
+      element <- Seq("Double", "Float", "Int", "Long", "Short", "Byte", "Char", "Boolean")
+      reduction <- Seq("sum", "product", "min", "max")
+    yield (s"scala.collection.mutable.ArraySeq$$of$element", reduction) ->
+      "boxes every element: call vecxt's reduction by its full name, e.g. vecxt.doublearrays.sum(arr), or write a loop"
   )
 
   /** `array_length` is the sentinel: for a statically-known `Array[Double]` the compiler emits the one-byte

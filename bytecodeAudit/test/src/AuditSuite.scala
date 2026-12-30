@@ -58,7 +58,7 @@ class AuditSuite extends munit.FunSuite:
     )
   }
 
-  test("C6b — no stdlib helper that boxes a concrete array (ArrayOps.size, Array.fill)") {
+  test("C6b — no stdlib helper that boxes a concrete array (ArrayOps.size, Array.fill, ArraySeq.sum)") {
     val fs = failures("C6b")
     assert(
       fs.isEmpty,

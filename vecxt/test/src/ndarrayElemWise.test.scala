@@ -132,6 +132,29 @@ class NDArrayElemWiseSuite extends FunSuite:
     assertNDArrayClose(a.tanh, Array(0.0))
   }
 
+  test("sigmoid matches the formula, contiguous and sliced") {
+    for n <- Seq(1, 7, 40, 200) do
+      val a = NDArray(Array.tabulate(2 * n)(i => (i - n) * 40.0 / n), Array(2, n))
+      for x <- Seq(a, a.slice(0, 1, 2)) do
+        val want = x.toArray.map(v => 1.0 / (1.0 + Math.exp(-v)))
+        x.sigmoid.toArray.zip(want).foreach((g, w) => assertEqualsDouble(g, w, 1e-14 * w, s"n=$n"))
+      end for
+    end for
+  }
+
+  test("sigmoid of NaN, infinities and large values") {
+    val inf = Double.PositiveInfinity
+    // Repeated, so that both SIMD lanes and the tail see each value.
+    val in = Array.fill(5)(Array(Double.NaN, inf, -inf, 800.0, -800.0, -700.0, -0.0)).flatten
+    val out = NDArray(in, Array(in.length)).sigmoid.toArray
+    for i <- in.indices do
+      if in(i).isNaN then assert(out(i).isNaN)
+      else
+        val want = 1.0 / (1.0 + Math.exp(-in(i)))
+        assertEqualsDouble(out(i), want, 1e-14 * want, s"${in(i)}")
+    end for
+  }
+
   test("sigmoid at 0 = 0.5") {
     val a = NDArray(Array(0.0), Array(1))
     assertNDArrayClose(a.sigmoid, Array(0.5))

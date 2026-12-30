@@ -108,7 +108,7 @@ case class FreqSev(frequency: Poisson | NegativeBinomial, severity: Mixed):
       claimCounts(c) = frequency.draw
       c += 1
     end while
-    val numClaims = claimCounts.sum
+    val numClaims = claimCounts.sumSIMD
 
     // 2. a severity per claim
     val amounts = new Array[Double](numClaims)

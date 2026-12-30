@@ -368,7 +368,12 @@ object doublearrays:
       */
     def logSumExp: Double =
       val maxVal = vec.max
-      val sumExp = vec.map(x => Math.exp(x - maxVal)).sum
+      var sumExp = 0.0
+      var i = 0
+      while i < vec.length do
+        sumExp += Math.exp(vec(i) - maxVal)
+        i += 1
+      end while
       maxVal + Math.log(sumExp)
     end logSumExp
 
@@ -541,38 +546,7 @@ object doublearrays:
     def corr(thatVector: Array[Double]): Double =
       pearsonCorrelationCoefficient(thatVector)
 
-    def elementRanks: Array[Double] =
-      // The body below reads `indexed(0)` and `indexed.last`; the ranks of no elements are no ranks.
-      if vec.length == 0 then return new Array[Double](0)
-      end if
-      val indexed1 = vec.zipWithIndex
-      val indexed = indexed1.toArray.sorted(using Ordering.by(_._1))
-
-      val ranks: Array[Double] = new Array(vec.length) // faster than zeros.
-      ranks(indexed.last._2) = vec.length
-      var currentValue: Double = indexed(0)._1
-      var r0: Int = 0
-      var rank: Int = 1
-      while rank < vec.length do
-        val temp: Double = indexed(rank)._1
-        val end: Int =
-          if temp != currentValue then rank
-          else if rank == vec.length - 1 then rank + 1
-          else -1
-        if end > -1 then
-          val avg: Double = (1.0 + (end + r0)) / 2.0
-          var i: Int = r0;
-          while i < end do
-            ranks(indexed(i)._2) = avg
-            i += 1
-          end while
-          r0 = rank
-          currentValue = temp
-        end if
-        rank += 1
-      end while
-      ranks
-    end elementRanks
+    def elementRanks: Array[Double] = ElementRanks(vec)
 
     def `cumsum!` =
       var i = 1

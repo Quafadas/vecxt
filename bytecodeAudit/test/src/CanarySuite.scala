@@ -154,6 +154,23 @@ class CanarySuite extends munit.FunSuite:
     assert(fs.head.message.contains("array_length"), s"the sentinel should sort first, got: ${fs.head.line}")
   }
 
+  test("canary — C6b fires on the stdlib's boxed reductions, and passes vecxt's") {
+    val fs = Checks.c6b(methods)
+    for (source, symbol) <- Seq(
+        "def concreteSum(xs: Array[Double]): Double = xs.sum" -> "ArraySeq$ofDouble.sum",
+        "def concreteMax(xs: Array[Int]): Int = xs.max" -> "ArraySeq$ofInt.max"
+      )
+    do
+      val line = lineOf(source)
+      assert(
+        fs.exists(f => f.at == s"canary.scala:$line" && f.message.contains(symbol)),
+        s"expected $symbol at canary.scala:$line. Got:\n${fs.map(_.line).mkString("\n")}"
+      )
+    end for
+    assert(named("qualifiedSum").nonEmpty, "the positive fixture is missing")
+    assertEquals(Checks.c6b(named("qualifiedSum")), Seq.empty[Finding])
+  }
+
   test("canary — C6b fires on stdlib boxing that C6a cannot see, and passes the replacements") {
     val fs = Checks.c6b(methods)
 

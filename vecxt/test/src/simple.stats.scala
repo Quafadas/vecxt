@@ -50,6 +50,34 @@ class StatsSuite extends munit.FunSuite:
     assertEquals(Array.empty[Double].elementRanks.length, 0)
   }
 
+  test("elementRanks matches a count of smaller and equal elements") {
+    val rand = new scala.util.Random(1)
+    // Around the insertion sort's run length and its multiples, with many ties and with few.
+    for n <- Seq(1, 2, 15, 16, 17, 31, 32, 33, 47, 48, 49, 64, 65, 100, 257); distinct <- Seq(3, 1000) do
+      val v = Array.fill(n)((rand.nextInt(distinct) - distinct / 2) / 4.0)
+      val expected = v.map(x => v.count(_ < x) + (v.count(_ == x) + 1) / 2.0)
+      assertVecEquals(v.elementRanks, expected)
+      assertEquals(v.map(_.toFloat).elementRanks.toSeq, expected.map(_.toFloat).toSeq, s"Float, n=$n")
+      assertVecEquals(v.sorted.elementRanks, expected.sorted)
+      assertVecEquals(v.sorted.reverse.elementRanks, expected.sorted.reverse)
+    end for
+  }
+
+  test("elementRanks of NaN, infinities and signed zeros") {
+    val inf = Double.PositiveInfinity
+    val v = Array(Double.NaN, 0.0, inf, -0.0, -inf, Double.NaN, inf)
+    val expected = Array(6.0, 2.5, 4.5, 2.5, 1.0, 7.0, 4.5)
+    assertVecEquals(v.elementRanks, expected)
+    assertEquals(v.map(_.toFloat).elementRanks.toSeq, expected.map(_.toFloat).toSeq)
+    assertVecEquals(Array.fill(3)(Double.NaN).elementRanks, Array(1.0, 2.0, 3.0))
+  }
+
+  test("elementRanks leaves its input alone") {
+    val v = Array(3.0, 1.0, 2.0)
+    v.elementRanks
+    assertVecEquals(v, Array(3.0, 1.0, 2.0))
+  }
+
   test("pearson correlation coefficient") {
     // https://www.statisticshowto.com/probability-and-statistics/correlation-coefficient-formula/
     val v1 = Array[Double](43.0, 21.0, 25.0, 42.0, 57.0, 59.0)

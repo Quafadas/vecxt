@@ -221,6 +221,8 @@ final case class Root(module: String, classes: os.Path)
   */
 final case class Config(
     roots: Seq[Root],
+    /** vecxt compiled for JS and Native. Only C6b reads these: the size budgets are HotSpot's. */
+    crossRoots: Seq[Root],
     sourceRoots: Seq[os.Path],
     baseline: os.Path,
     reportDir: os.Path
@@ -239,13 +241,17 @@ object Config:
 
   private def split(s: String): Seq[String] = s.split(File.pathSeparatorChar).toSeq.filter(_.nonEmpty)
 
+  private def roots(name: String): Seq[Root] =
+    split(prop(name)).map { entry =>
+      val i = entry.indexOf('=')
+      require(i > 0, s"malformed root '$entry', expected 'module=/path/to/classes'")
+      Root(entry.take(i), os.Path(entry.drop(i + 1)))
+    }
+
   def fromSystemProperties(): Config =
     Config(
-      roots = split(prop("vecxt.audit.roots")).map { entry =>
-        val i = entry.indexOf('=')
-        require(i > 0, s"malformed root '$entry', expected 'module=/path/to/classes'")
-        Root(entry.take(i), os.Path(entry.drop(i + 1)))
-      },
+      roots = roots("vecxt.audit.roots"),
+      crossRoots = roots("vecxt.audit.crossRoots"),
       sourceRoots = split(prop("vecxt.audit.sourceRoots")).map(os.Path(_)),
       baseline = os.Path(prop("vecxt.audit.baseline")),
       reportDir = os.Path(prop("vecxt.audit.reportDir"))
@@ -258,6 +264,7 @@ final case class AuditResult(
     thresholds: Thresholds,
     audited: Seq[MethodInfo],
     excluded: Seq[MethodInfo],
+    cross: Seq[MethodInfo],
     sourceAnnotations: Seq[SourceAnnotation],
     ratchet: Ratchet,
     baseline: Option[Baseline],
@@ -306,6 +313,7 @@ object Audit:
     val thresholds = Thresholds.discover()
     val methods = config.roots.flatMap(r => Loader.fromRoot(r.module, r.classes))
     val (excluded, audited) = methods.partition(Scope.excluded)
+    val cross = config.crossRoots.flatMap(r => Loader.fromRoot(r.module, r.classes)).filter(Scope.audited)
     val sourceAnnotations = SourceAnnotation.scan(config.sourceRoots)
     val ratchet = Ratchet.of(methods)
     val baseline = Baseline.read(config.baseline)
@@ -316,11 +324,11 @@ object Audit:
         Checks.c2(audited, thresholds) ++
         Checks.c3(audited, thresholds) ++
         Checks.c6a(audited) ++
-        Checks.c6b(audited) ++
+        Checks.c6b(audited ++ cross) ++
         Checks.c9(ratchet, baseline, thresholds) ++
         Checks.a1(sourceAnnotations, audited)
 
-    AuditResult(thresholds, audited, excluded, sourceAnnotations, ratchet, baseline, findings)
+    AuditResult(thresholds, audited, excluded, cross, sourceAnnotations, ratchet, baseline, findings)
   end run
 
 end Audit

@@ -1280,38 +1280,7 @@ object floatarrays:
     def corr(thatVector: Array[Float]): Float =
       pearsonCorrelationCoefficient(thatVector)
 
-    def elementRanks: Array[Float] =
-      // The body below reads `indexed(0)` and `indexed.last`; the ranks of no elements are no ranks.
-      if vec.length == 0 then return new Array[Float](0)
-      end if
-      val indexed: Array[(Float, Int)] = vec.zipWithIndex
-      indexed.sortInPlace()(using Ordering.by(_._1))
-
-      val ranks: Array[Float] = new Array[Float](vec.length)
-      ranks(indexed.last._2) = vec.length.toFloat
-      var currentValue: Float = indexed(0)._1
-      var r0: Int = 0
-      var rank: Int = 1
-      while rank < vec.length do
-        val temp: Float = indexed(rank)._1
-        val end: Int =
-          if temp != currentValue then rank
-          else if rank == vec.length - 1 then rank + 1
-          else -1
-        if end > -1 then
-          val avg: Float = ((1.0 + (end + r0)) / 2.0).toFloat
-          var i: Int = r0;
-          while i < end do
-            ranks(indexed(i)._2) = avg
-            i += 1
-          end while
-          r0 = rank
-          currentValue = temp
-        end if
-        rank += 1
-      end while
-      ranks
-    end elementRanks
+    def elementRanks: Array[Float] = ElementRanks(vec)
 
     def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
       val n = vec.length

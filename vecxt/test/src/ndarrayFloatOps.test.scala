@@ -171,6 +171,19 @@ class NDArrayFloatOpsSuite extends FunSuite:
     }
   }
 
+  test("NDArray[Float] sigmoid of NaN, infinities and large values") {
+    val inf = Float.PositiveInfinity
+    // exp(90) overflows a Float, but sigmoid(-90) is about 8e-40, not 0.
+    val in = Array.fill(5)(Array(Float.NaN, inf, -inf, 100.0f, 33.0f, 20.0f, -20.0f, -80.0f, -90.0f, -0.0f)).flatten
+    val out = NDArray(in, Array(in.length)).sigmoid.toArray
+    for i <- in.indices do
+      if in(i).isNaN then assert(out(i).isNaN)
+      else
+        val want = 1.0 / (1.0 + Math.exp(-in(i).toDouble))
+        assertEqualsDouble(out(i).toDouble, want, 1e-6 * want + 3e-45, s"${in(i)}")
+    end for
+  }
+
   test("NDArray[Float] sigmoid at 0 = 0.5") {
     val a = NDArray(Array(0.0f), Array(1))
     assertEqualsDouble(a.sigmoid.toArray(0).toDouble, 0.5, 1e-6)

@@ -101,6 +101,26 @@ object NDArrayFloatOps:
     out
   end flatBinaryOp
 
+  private def sigmoidFlat(data: Array[Float]): Array[Float] =
+    if RunReductions.HasSimd then
+      // exp(x) / (1 + exp(x)), as exp(-x) overflows a `Float` below about -88, where the sigmoid is small but not 0.
+      // The clamp stops exp(x) overflowing instead: the sigmoid of 32 already rounds to 1.
+      val out = new Array[Float](data.length)
+      var i = 0
+      while i < out.length do
+        out(i) = Math.min(data(i), 32.0f)
+        i += 1
+      end while
+      vecxt.floatarrays.`exp!`(out)
+      i = 0
+      while i < out.length do
+        out(i) = out(i) / (1.0f + out(i))
+        i += 1
+      end while
+      out
+    else flatUnaryOp(data, x => (1.0 / (1.0 + Math.exp(-x))).toFloat)
+  end sigmoidFlat
+
   private inline def flatUnaryOp(data: Array[Float], inline f: Float => Float): Array[Float] =
     val n = data.length
     val out = new Array[Float](n)
@@ -345,8 +365,8 @@ object NDArrayFloatOps:
     /** Element-wise sigmoid: `1 / (1 + exp(-x))`. */
     @targetName("ndFloatSigmoid")
     def sigmoid: NDArray[Float] =
-      val sig = (x: Float) => (1.0 / (1.0 + Math.exp(-x))).toFloat
-      if a.isContiguous then mkNDArray(flatUnaryOp(a.data, sig), a.shape, a.strides, 0)
+      if a.isContiguous then mkNDArray(sigmoidFlat(a.data), a.shape, a.strides, 0)
+      else if worthCopying(a) then a.deepCopy.sigmoid
       else sigmoidView(a)
       end if
     end sigmoid
