@@ -308,8 +308,8 @@ See `site/notes/m4-reductions-design.md` for full implementation, worked example
 ### Milestone 5: Matrix ↔ NDArray bridge
 **Goal:** Matrix and NDArray interoperate seamlessly.
 
-- [ ] `Matrix.toNDArray` → 2D NDArray (zero-copy, shared backing array)
-- [ ] `NDArray.toMatrix` → Matrix (only if ndim==2, zero-copy)
+- [x] `Matrix.toNDArray` → 2D NDArray (zero-copy, shared backing array)
+- [x] `NDArray.toMatrix` → Matrix (only if ndim==2, zero-copy)
 - [ ] `Array[Double].toNDArray` → 1D NDArray
 - [ ] Ensure existing Matrix operations still work (regression tests)
 - [ ] Consider: should Matrix internally delegate to NDArray for shared operations? (Evaluate performance implications first)
