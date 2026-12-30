@@ -9,7 +9,8 @@ class PowerSuite extends FunSuite:
   private val powers = Seq(-1.0, 0.0, -0.0, 0.5, 1.0, 2.0, 3.0, 4.0)
   private val inf = Double.PositiveInfinity
 
-  /** Equal to within `tolerance` of `want`; exactly, and with the same sign of zero, if `want` is NaN, infinite or 0. */
+  /** Equal to within `tolerance` of `want`; exactly, and with the same sign of zero, if `want` is NaN, infinite or 0.
+    */
   private def close(got: Double, want: Double, tolerance: Double, clue: String): Unit =
     if want.isNaN || want.isInfinite || want == 0.0 then
       assert(java.lang.Double.compare(got, want) == 0, s"$clue: got $got, want $want")
@@ -24,7 +25,12 @@ class PowerSuite extends FunSuite:
   private def checkFloat(got: Array[Float], in: Array[Float], p: Double): Unit =
     assertEquals(got.length, in.length)
     for i <- in.indices do
-      close(got(i).toDouble, Math.pow(in(i).toDouble, p).toFloat.toDouble, 1e-6, s"${in(i)}f ** $p, i=$i of ${in.length}")
+      close(
+        got(i).toDouble,
+        Math.pow(in(i).toDouble, p).toFloat.toDouble,
+        1e-6,
+        s"${in(i)}f ** $p, i=$i of ${in.length}"
+      )
     end for
   end checkFloat
 
