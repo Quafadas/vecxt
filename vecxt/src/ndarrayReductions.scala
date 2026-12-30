@@ -155,7 +155,7 @@ object NDArrayReductions:
 
     /** Sum of all elements. */
     def sum: Double =
-      if a.isContiguous then a.data.sum
+      if a.isContiguous then a.data.sumSIMD // not `.sum`: shadowed here, so it boxes via `Numeric`
       else reduceRuns(a, 0.0, RunReductions.sum, _ + _)
 
     /** Arithmetic mean of all elements. */
@@ -175,7 +175,7 @@ object NDArrayReductions:
 
     /** Product of all elements. */
     def product: Double =
-      if a.isContiguous then a.data.product
+      if a.isContiguous then a.data.productSIMD // not `.product`, as for `sum`
       else reduceRuns(a, 1.0, RunReductions.product, _ * _)
 
     /** Population variance. */

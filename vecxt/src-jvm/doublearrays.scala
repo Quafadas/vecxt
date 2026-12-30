@@ -362,6 +362,7 @@ object doublearrays:
     def `tanh!`: Unit =
       unaryOp(VectorOperators.TANH)
 
+    // Not accelerated by the JDK on ARM (as of 25), so slower than a scalar loop: see `NDArray[Double].tanh`.
     @HotPath
     def tanh: Array[Double] =
       val out = vec.clone()

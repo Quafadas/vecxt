@@ -141,6 +141,40 @@ class NDArrayReductionsSuite extends FunSuite:
 
   // ── Axis reductions — 2-D ─────────────────────────────────────────────────
 
+  test("contiguous sum and product match a scalar loop at every tail length") {
+    for n <- 0 to 70 do
+      val data = Array.tabulate(n)(i => 1.0 + (if i % 2 == 0 then 0.01 else -0.02) * (i % 7))
+      var s = 0.0
+      var p = 1.0
+      data.foreach { x =>
+        s += x
+        p *= x
+      }
+      val arr = NDArray(data, Array(n))
+      assertEqualsDouble(arr.sum, s, 1e-12, s"sum n=$n")
+      assertEqualsDouble(arr.product, p, 1e-12, s"product n=$n")
+    end for
+  }
+
+  test("contiguous sum and product of NaN, infinities and -0.0") {
+    for n <- Seq(1, 3, 37) do
+      def withLast(fill: Double, last: Double) =
+        val data = Array.fill(n)(fill)
+        data(n - 1) = last
+        NDArray(data, Array(n))
+      end withLast
+      assert(withLast(1.0, Double.NaN).sum.isNaN, s"n=$n")
+      assert(withLast(1.0, Double.NaN).product.isNaN, s"n=$n")
+      assertEquals(withLast(1.0, Double.PositiveInfinity).sum, Double.PositiveInfinity)
+      assertEquals(withLast(1.0, Double.NegativeInfinity).product, Double.NegativeInfinity)
+      assertEquals(withLast(-0.0, -0.0).sum, 0.0)
+      // 1 / -0.0 tells the zeros apart
+      assertEquals(1.0 / withLast(1.0, -0.0).product, Double.NegativeInfinity)
+    end for
+    assert(NDArray(Array(Double.PositiveInfinity, Double.NegativeInfinity), Array(2)).sum.isNaN)
+    assert(NDArray(Array(Double.PositiveInfinity, 0.0), Array(2)).product.isNaN)
+  }
+
   test("sum(0) on [2,3]") {
     val arr = NDArray(Array(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), Array(2, 3))
     assertNDArrayShapeAndClose(arr.sum(0), Array(3), Array(3.0, 7.0, 11.0))

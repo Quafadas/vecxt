@@ -286,6 +286,13 @@ object NDArrayDoubleOps:
       else sqrtView(a)
 
     /** Element-wise hyperbolic tangent. */
+    // Deliberately scalar: do not switch to `VectorOperators.TANH` without benchmarking on ARM. As of JDK 25,
+    // `jdk.incubator.vector.VectorMathLibrary` declines TANH for SLEEF (aarch64, riscv64), so it runs `Math.tanh` lane
+    // by lane: about 19.7 ns per element against 11.1 for this loop (M2 Pro, JDK 25.0.5). x86 (SVML) is unmeasured.
+    // The JDK team knows, and may enable it later (May 2026):
+    // https://github.com/openjdk/jdk/pull/29703#discussion_r3293344664
+    // Do not work around it with another formula (e.g. EXPM1). Once the JDK supports it, follow `NDArray[Float].tanh`;
+    // `Array[Double].tanh` would also have to be added on JS and Native.
     def tanh: NDArray[Double] =
       if a.isContiguous then mkNDArray(flatUnaryOp(a.data, Math.tanh), a.shape, a.strides, 0)
       else tanhView(a)
