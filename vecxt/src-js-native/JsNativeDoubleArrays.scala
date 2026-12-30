@@ -175,22 +175,12 @@ trait JsNativeDoubleArrays:
       end if
     end argmin
 
-    def `**!`(power: Double): Unit =
-      var i = 0
-      while i < vec.length do
-        vec(i) = Math.pow(vec(i), power)
-        i += 1
-      end while
-    end `**!`
+    def `**!`(power: Double): Unit = PowerKernel(vec, power, vec)
 
     def **(power: Double): Array[Double] =
-      val newVec = Array.ofDim[Double](vec.length)
-      var i = 0
-      while i < vec.length do
-        newVec(i) = Math.pow(vec(i), power)
-        i += 1
-      end while
-      newVec
+      val out = new Array[Double](vec.length)
+      PowerKernel(vec, power, out)
+      out
     end **
 
     def `fma!`(multiply: Double, add: Double): Unit =

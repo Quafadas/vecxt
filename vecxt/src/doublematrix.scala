@@ -480,14 +480,11 @@ object DoubleMatrix:
     end mean
 
     def **(power: Double): Matrix[Double] =
-      if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.**(m.raw)(power), m.layout)
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.doublearrays.**(m.raw)(power), m.layout)
       else
-        val newArr = Array.ofDim[Double](m.numel)
-        m.layout.foreach2D { (i, j) =>
-          val srcIdx = m.layout.linearIndex(i, j)
-          newArr(i + j * m.rows) = Math.pow(m.raw(srcIdx), power)
-        }
-        Matrix[Double](newArr, m.rows, m.cols)
+        val out = m.deepCopy(asRowMajor = false)
+        vecxt.doublearrays.`**!`(out.raw)(power)
+        out
       end if
     end **
 

@@ -339,14 +339,11 @@ object FloatMatrix:
     end mean
 
     def **(power: Float): Matrix[Float] =
-      if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.all.**(m.raw)(power), m.layout)
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.floatarrays.**(m.raw)(power), m.layout)
       else
-        val newArr = Array.ofDim[Float](m.numel)
-        m.layout.foreach2D { (i, j) =>
-          val srcIdx = m.layout.linearIndex(i, j)
-          newArr(i + j * m.rows) = Math.pow(m.raw(srcIdx).toDouble, power.toDouble).toFloat
-        }
-        Matrix[Float](newArr, m.rows, m.cols)
+        val out = m.deepCopy(asRowMajor = false)
+        vecxt.floatarrays.`**!`(out.raw)(power)
+        out
       end if
     end **
 

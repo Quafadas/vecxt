@@ -370,8 +370,47 @@ object doublearrays:
       out
     end tanh
 
+    /** Exponents 0 to 3 are far cheaper by multiplication than through `POW`.
+      *
+      * 0.5 is not `sqrt`: they differ at -∞ and at -0.0.
+      */
     @HotPath
     def `**!`(power: Double): Unit =
+      if power == 2.0 then squareInPlace
+      else if power == 3.0 then cubeInPlace
+      else if power == 0.0 then java.util.Arrays.fill(vec, 1.0) // NaN too, as in `Math.pow`
+      else if power != 1.0 then powInPlace(power)
+    end `**!`
+
+    private def squareInPlace: Unit =
+      var i = 0
+      val bound = spd.loopBound(vec.length)
+      while i < bound do
+        val v = DoubleVector.fromArray(spd, vec, i)
+        v.mul(v).intoArray(vec, i)
+        i += spdl
+      end while
+      while i < vec.length do
+        vec(i) = vec(i) * vec(i)
+        i += 1
+      end while
+    end squareInPlace
+
+    private def cubeInPlace: Unit =
+      var i = 0
+      val bound = spd.loopBound(vec.length)
+      while i < bound do
+        val v = DoubleVector.fromArray(spd, vec, i)
+        v.mul(v).mul(v).intoArray(vec, i)
+        i += spdl
+      end while
+      while i < vec.length do
+        vec(i) = vec(i) * vec(i) * vec(i)
+        i += 1
+      end while
+    end cubeInPlace
+
+    private def powInPlace(power: Double): Unit =
       var i = 0
       val bp = DoubleVector.broadcast(spd, power)
       val bound = spd.loopBound(vec.length)
@@ -387,7 +426,7 @@ object doublearrays:
         vec(i) = Math.pow(vec(i), power)
         i += 1
       end while
-    end `**!`
+    end powInPlace
 
     @Thin
     def **(power: Double): Array[Double] =

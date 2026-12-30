@@ -317,8 +317,47 @@ object floatarrays:
     def `tanh!`: Unit =
       unaryFloatOp(VectorOperators.TANH)
 
+    /** Exponents 0 to 3 are far cheaper by multiplication than through `POW`.
+      *
+      * 0.5 is not `sqrt`: they differ at -∞ and at -0.0.
+      */
     @HotPath
     def `**!`(power: Float): Unit =
+      if power == 2.0f then squareInPlace
+      else if power == 3.0f then cubeInPlace
+      else if power == 0.0f then java.util.Arrays.fill(vec, 1.0f) // NaN too, as in `Math.pow`
+      else if power != 1.0f then powInPlace(power)
+    end `**!`
+
+    private def squareInPlace: Unit =
+      var i = 0
+      val bound = spf.loopBound(vec.length)
+      while i < bound do
+        val v = FloatVector.fromArray(spf, vec, i)
+        v.mul(v).intoArray(vec, i)
+        i += spfl
+      end while
+      while i < vec.length do
+        vec(i) = vec(i) * vec(i)
+        i += 1
+      end while
+    end squareInPlace
+
+    private def cubeInPlace: Unit =
+      var i = 0
+      val bound = spf.loopBound(vec.length)
+      while i < bound do
+        val v = FloatVector.fromArray(spf, vec, i)
+        v.mul(v).mul(v).intoArray(vec, i)
+        i += spfl
+      end while
+      while i < vec.length do
+        vec(i) = vec(i) * vec(i) * vec(i)
+        i += 1
+      end while
+    end cubeInPlace
+
+    private def powInPlace(power: Float): Unit =
       var i = 0
       val bp = FloatVector.broadcast(spf, power)
       val bound = spf.loopBound(vec.length)
@@ -334,7 +373,7 @@ object floatarrays:
         vec(i) = Math.pow(vec(i).toDouble, power.toDouble).toFloat
         i += 1
       end while
-    end `**!`
+    end powInPlace
 
     @Thin
     def **(power: Float): Array[Float] =
