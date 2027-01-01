@@ -12,8 +12,11 @@ object JvmDoubleMatrix:
   export vecxt.DoubleMatrixPlatformGuards.*
   export vecxt.DoubleMatmulGuards.*
 
-  final val sp_int_doubleLanes =
-    VectorSpecies.of(java.lang.Integer.TYPE, VectorShape.forBitSize(vecxt.doublearrays.spdl * Integer.SIZE));
+  private final val spd = DoubleVector.SPECIES_PREFERRED
+  private final val spdl = spd.length()
+
+  private final val sp_int_doubleLanes =
+    VectorSpecies.of(java.lang.Integer.TYPE, VectorShape.forBitSize(spdl * Integer.SIZE));
 
   extension (m: Matrix[Double]) // inline def /(n: Double): Matrix[Double] =
     //   Matrix(vecxt.arrays./(m.raw)(n), m.shape)
@@ -106,8 +109,8 @@ object JvmDoubleMatrix:
     def *:*=(bmat: Matrix[Boolean]): Unit =
       sameDimMatCheck(m, bmat)
       if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
-        val spd = doublearrays.spd
-        val spdl = doublearrays.spdl
+        val spd = JvmDoubleMatrix.spd
+        val spdl = JvmDoubleMatrix.spdl
         val zero = DoubleVector.zero(spd)
         var i = 0
         while i < spd.loopBound(m.raw.length) do
@@ -320,12 +323,12 @@ object JvmDoubleMatrix:
             val offsetJ = offsetI + j
             DoubleVector
               .fromArray(
-                vecxt.doublearrays.spd,
+                spd,
                 m.raw,
                 offsetJ
               )
               .add(
-                DoubleVector.broadcast(vecxt.doublearrays.spd, arr(i))
+                DoubleVector.broadcast(spd, arr(i))
               )
               .intoArray(
                 m.raw,
@@ -352,12 +355,12 @@ object JvmDoubleMatrix:
             val offsetI = offsetJ + i
             DoubleVector
               .fromArray(
-                vecxt.doublearrays.spd,
+                spd,
                 m.raw,
                 offsetI
               )
               .add(
-                DoubleVector.fromArray(vecxt.doublearrays.spd, arr, i)
+                DoubleVector.fromArray(spd, arr, i)
               )
               .intoArray(
                 m.raw,
@@ -401,8 +404,8 @@ object JvmDoubleMatrix:
       if m.rowStride != 1 then FmaCols.loop(m, multiply, add)
       else
         FmaCols.check(m, multiply, add)
-        val spd = doublearrays.spd
-        val spdl = doublearrays.spdl
+        val spd = JvmDoubleMatrix.spd
+        val spdl = JvmDoubleMatrix.spdl
         val rows = m.rows
         val bound = spd.loopBound(rows)
         val out = new Array[Double](m.numel)
@@ -452,7 +455,7 @@ object JvmDoubleMatrix:
             while i < upperBound do
               val iBlockIndex = blockIndex + i * m.rowStride
               DoubleVector
-                .fromArray(vecxt.doublearrays.spd, m.raw, iBlockIndex, rowStrides, 0)
+                .fromArray(spd, m.raw, iBlockIndex, rowStrides, 0)
                 .add(n)
                 .intoArray(m.raw, iBlockIndex, rowStrides, 0)
               i += sp_int_doubleLanes.length
@@ -482,7 +485,7 @@ object JvmDoubleMatrix:
             while j < upperBound do
               val jblockIndex = blockIndex + j * m.colStride
               DoubleVector
-                .fromArray(vecxt.doublearrays.spd, m.raw, jblockIndex, colStrides, 0)
+                .fromArray(spd, m.raw, jblockIndex, colStrides, 0)
                 .add(n)
                 .intoArray(m.raw, jblockIndex, colStrides, 0)
 

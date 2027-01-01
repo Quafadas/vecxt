@@ -2,9 +2,29 @@ package vecxt.rangeExtender
 
 export MatrixRange.*
 
+/** The ways to select positions along one axis of a matrix, as in `m(0 to 2, ::)`, and the helpers that interpret them.
+  *
+  * The names are also available directly from the package `vecxt.rangeExtender`. They are not part of `vecxt.all`, and
+  * are not needed for indexing. Import them to write a method that takes a selection as a parameter.
+  */
 object MatrixRange:
   import vecxt.IntArraysX.contiguous
 
+  /** A selection of positions along one axis, counting from 0: a `Range` with any step, an array of positions in any
+    * order, or `::` for all of them.
+    *
+    * {{{
+    * import vecxt.rangeExtender.RangeExtender
+    *
+    * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6), Array(7, 8, 9))
+    * def rowsOf(selection: RangeExtender) = m(selection, ::)
+    *
+    * rowsOf(1 to 2) // => [[4, 5, 6], [7, 8, 9]]
+    * rowsOf(2 to 0 by -2) // => [[7, 8, 9], [1, 2, 3]]
+    * rowsOf(Array(1, 1)) // => [[4, 5, 6], [4, 5, 6]]
+    * rowsOf(::) // => [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+    * }}}
+    */
   type RangeExtender = Range | Array[Int] | ::.type
 
   /** The selections which are evenly spaced whatever their values, so that selecting with them gives a view and never a
@@ -12,6 +32,22 @@ object MatrixRange:
     */
   type SliceExtender = Range | ::.type
 
+  /** The positions that `r` selects, as an array.
+    *
+    * Caveats: the positions are not checked against `max`, which is used only for `::`. If `r` is an array it is
+    * returned itself, not copied.
+    *
+    * {{{
+    * import vecxt.rangeExtender.range
+    *
+    * range(::, 4) // => [0, 1, 2, 3]
+    * range(1 to 5 by 2, 4) // => [1, 3, 5]
+    * range(Array(2, 0), 4) // => [2, 0]
+    * }}}
+    *
+    * @param max
+    *   the size of the axis
+    */
   def range(r: RangeExtender, max: Int): Array[Int] = r match
     case _: ::.type    => Array.range(0, max)
     case r: Range      => r.toArray

@@ -2,13 +2,22 @@ package vecxt
 
 /** Copies elements picked by position along each axis into a dense column-major array. Every operation that
   * materialises a view or gathers by index goes through here.
+  *
+  * The public callers include `NDArray`'s `toArray` and its selection by index:
+  *
+  * {{{
+  * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+  * a // => [[1, 3, 5], [2, 4, 6]]
+  * a.T.toArray // => [1, 3, 5, 2, 4, 6]
+  * a(Array(1, 0), Array(2, 0)) // => [[6, 2], [5, 1]]
+  * }}}
   */
 private[vecxt] object IndexedCopy:
 
   /** Below this, `System.arraycopy` costs more to call than it saves. */
   private final val MinBulk = 32
 
-  /** Offsets of `size` positions `stride` apart. */
+  /** Offsets of `size` positions `stride` apart, starting at 0: a whole axis of a view. */
   def offsets(size: Int, stride: Int): Array[Int] =
     val out = new Array[Int](size)
     var i = 0
@@ -19,7 +28,9 @@ private[vecxt] object IndexedCopy:
     out
   end offsets
 
-  /** Offsets of the positions in `indices`. */
+  /** Offsets of the positions in `indices`, on an axis with the given stride. The indices may repeat and be in any
+    * order, and are not checked.
+    */
   def offsets(indices: Array[Int], stride: Int): Array[Int] =
     val out = new Array[Int](indices.length)
     var i = 0
@@ -32,7 +43,18 @@ private[vecxt] object IndexedCopy:
 
   /** Fills `dst` with `src(offset + axes(0)(i) + axes(1)(j) + ...)`, `i` varying fastest.
     *
-    * `dst` must have the same runtime element type as `src`, and exactly one element per combination of positions.
+    * `dst` must have the same runtime element type as `src`, and exactly one element per combination of positions. It
+    * must not be the same array as `src`. None of this is checked, and nor are the positions.
+    *
+    * @param src
+    *   the array to read
+    * @param offset
+    *   the position in `src` that the entries of `axes` count from
+    * @param axes
+    *   for each axis, the offsets of the positions to copy, as made by [[offsets]]. If there are no axes, one element
+    *   is copied. If any axis has no positions, none are.
+    * @param dst
+    *   the array to fill
     */
   def apply[A](src: Array[A], offset: Int, axes: Array[Array[Int]], dst: Array[A]): Unit =
     val run = innermostRun(axes)
@@ -130,6 +152,7 @@ private[vecxt] object IndexedCopy:
     starts
   end runStarts
 
+  /** Whether each offset is one more than the one before, so that the run can be copied as a block. */
   private def adjacent(offsets: Array[Int]): Boolean =
     var i = 1
     while i < offsets.length && offsets(i) == offsets(i - 1) + 1 do i += 1
