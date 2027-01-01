@@ -359,7 +359,7 @@ object NDArrayFloatReductions:
       * NDArray.fromArray(Array(1.0f, Float.NaN, 2.0f)).argmax // => 1
       * }}}
       *
-      * Caveat: if there are no elements this is -1 for an array that owns its data, but currently 0 for an empty view.
+      * If there are no elements this is -1.
       */
     @targetName("ndFloatArgmax")
     def argmax: Int =
@@ -384,7 +384,7 @@ object NDArrayFloatReductions:
       * NDArray.fromArray(Array(1.0f, Float.NaN, 2.0f)).argmin // => 1
       * }}}
       *
-      * Caveat: if there are no elements this is -1 for an array that owns its data, but currently 0 for an empty view.
+      * If there are no elements this is -1.
       */
     @targetName("ndFloatArgmin")
     def argmin: Int =
