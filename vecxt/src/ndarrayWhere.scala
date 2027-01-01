@@ -65,14 +65,8 @@ object NDArrayWhere:
     * where(a > 2.0, 0.0, a) // => [[1.0, 2.0, 0.0], [0.0, 0.0, 0.0]]
     * }}}
     *
-    * `x` must have exactly the element type of `y`. `where(mask, 0, a)` with an `NDArray[Double]` compiles, but
-    * currently picks the variant for two single values, and gives an array that holds the number 0 and the whole of `a`
-    * as elements. Write `0.0`.
-    *
-    * {{{
-    * val a = NDArray(Array(1.0, 2.0), Array(2))
-    * where(a > 1.0, 0, a) // => [[1.0, 2.0], 0]
-    * }}}
+    * `x` must have exactly the element type of `y`: with an `NDArray[Double]`, `where(mask, 0, a)` does not compile.
+    * Write `0.0`.
     *
     * @throws vecxt.broadcast.ShapeMismatchException
     *   if `condition` and `y` differ in shape
@@ -114,14 +108,13 @@ object NDArrayWhere:
     * where(a > 2.0, 1.0, -1.0) // => [[-1.0, -1.0, 1.0], [1.0, 1.0, 1.0]]
     * }}}
     *
-    * Give both values the same type. `where(mask, 1.0, 2)` is not an `NDArray[Double]`: its elements are boxed, and a
-    * mixture of `Double` and `Int`.
+    * Both values must have the same type: `where(mask, 1.0, 2)` does not compile. Write `2.0`.
     */
   inline def where[A: ClassTag](
       condition: NDArray[Boolean],
       x: A,
       y: A
-  ): NDArray[A] =
+  )(using SingleValueType[A]): NDArray[A] =
     val xs = new Array[A](1)
     xs(0) = x
     val ys = new Array[A](1)
