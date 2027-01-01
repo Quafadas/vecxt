@@ -33,8 +33,9 @@ object ndarray:
     *
     * Don't mutate the shape or strides arrays after creating an NDArray. Derived fields will be wrong. Make a new one.
     *
-    * `==` compares references, not elements. The number of elements, and every position in `data`, must fit in an
-    * `Int`. This is not checked, and a larger shape currently overflows silently.
+    * `==` compares references, not elements. The number of elements must fit in an `Int`. A larger shape throws
+    * `InvalidNDArray`, even for a broadcast view, which would need no memory. Every position in `data` must fit in an
+    * `Int` too, but that is not checked.
     *
     * @param data
     *   the backing array, which may hold more elements than this array reaches
@@ -95,10 +96,10 @@ object ndarray:
     // call one frame down inside ArrayOps.size$extension, check C6b) - see genericArray (vecxt/issues/105).
     private val dataLength: Int = genericArray.length(data)
 
+    // Every NDArray is made by this constructor, so this is also what rejects a shape with too many elements.
     /** The number of elements: the product of `shape`, which is 1 for a scalar.
       *
-      * For a view this is not the length of `data`. It overflows silently if the product does not fit in an `Int`,
-      * which a broadcast view can reach without using any memory.
+      * For a view this is not the length of `data`.
       *
       * {{{
       * val a = NDArray.fromArray(Array(1, 2, 3, 4, 5))
@@ -106,15 +107,7 @@ object ndarray:
       * a.slice(0, 1, 3).data.length // => 5
       * }}}
       */
-    val numel: Int =
-      var prod = 1
-      var i = 0
-      while i < shape.length do
-        prod *= shape(i)
-        i += 1
-      end while
-      prod
-    end numel
+    val numel: Int = shapeProduct(shape)
 
     /** Whether `data` holds exactly the elements of this array, in column-major order.
       *
@@ -277,11 +270,10 @@ object ndarray:
       * NDArray(Array(1, 2, 3), Array(2, 2)) // throws InvalidNDArray
       * }}}
       *
-      * Caveat: only the product of `shape` is checked. A dimension of 0 is allowed, for an empty array. An even number
-      * of negative dimensions, or a product that overflows an `Int`, is currently not detected.
+      * A dimension of 0 is allowed, for an empty array.
       *
       * @throws vecxt.InvalidNDArray
-      *   if the product of `shape` is not the length of `data`
+      *   if a dimension is negative, or the product of `shape` is not the length of `data`
       */
     def apply[A](
         data: Array[A],
@@ -329,11 +321,8 @@ object ndarray:
       *
       * `shape` is copied. An empty `shape` gives a scalar.
       *
-      * Caveat: if the product of `shape` overflows an `Int`, this currently returns an array whose `data` is too short,
-      * or fails with an unrelated exception.
-      *
       * @throws vecxt.InvalidNDArray
-      *   if a dimension is not positive
+      *   if a dimension is not positive, or the product of `shape` does not fit in an `Int`
       */
     def zeros[A](
         shape: Array[Int]
@@ -351,7 +340,7 @@ object ndarray:
       * }}}
       *
       * @throws vecxt.InvalidNDArray
-      *   if a dimension is not positive
+      *   if a dimension is not positive, or the product of `shape` does not fit in an `Int`
       */
     def ones[A](
         shape: Array[Int]
@@ -372,7 +361,7 @@ object ndarray:
       * }}}
       *
       * @throws vecxt.InvalidNDArray
-      *   if a dimension is not positive
+      *   if a dimension is not positive, or the product of `shape` does not fit in an `Int`
       */
     def fill[A](
         shape: Array[Int],
@@ -439,14 +428,28 @@ object ndarray:
     strides
   end reducedStrides
 
-  /** The product of `shape`: 1 if it is empty. Overflows silently. */
+  /** The number of elements in an array of this shape: the product of `shape`, which is 1 if it is empty.
+    *
+    * @throws vecxt.InvalidNDArray
+    *   if a dimension is negative, or the product does not fit in an `Int`
+    */
   private[vecxt] def shapeProduct(shape: Array[Int]): Int =
     var prod = 1
+    var overflowed = false
     var i = 0
     while i < shape.length do
-      prod *= shape(i)
+      val d = shape(i)
+      if d < 0 then throw InvalidNDArray(s"Shape dimensions must not be negative, but shape($i) = $d")
+      end if
+      // Not thrown at once: a later dimension of 0 makes the product 0, whatever the order of the dimensions.
+      if d != 0 && prod > Int.MaxValue / d then overflowed = true
+      else prod *= d
+      end if
       i += 1
     end while
+    if overflowed && prod != 0 then
+      throw InvalidNDArray(s"Shape [${shape.mkString(",")}] has more than ${Int.MaxValue} elements")
+    end if
     prod
   end shapeProduct
 
