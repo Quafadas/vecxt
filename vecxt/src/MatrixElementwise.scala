@@ -265,6 +265,49 @@ object DoubleMatrixElementwise:
     def argmin(dim: DimensionExtender): Matrix[Int] =
       reduced(m, dim, NDArrayReductions.argmin(m.toNDArray)(reducedAxis(dim)))
   end extension
+  // ── In-place ops on a selection ─────────────────────────────────────────
+  //
+  // Never called. They are exactly as specific as the in-place operators of `Matrix[Double]`, so `m(rows, cols) += x` is
+  // ambiguous, and the compiler rewrites it to `m(rows, cols) = m(rows, cols) + x` (see `SelectedMatrix`). Without them
+  // it could change a copy and leave `m` alone, silently. Every in-place operator needs one.
+
+  extension (m: SelectedMatrix[Double])
+    @targetName("selectedDoubleMatrixAddMatrix")
+    inline def +=(other: Matrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixAddNumber")
+    inline def +=(other: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixSubtractMatrix")
+    inline def -=(other: Matrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixSubtractNumber")
+    inline def -=(other: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixMultiplyMatrix")
+    inline def *=(other: Matrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixMultiplyNumber")
+    inline def *=(other: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixDivideMatrix")
+    inline def /=(other: Matrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixDivideNumber")
+    inline def /=(other: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixAddArray")
+    inline def +=(other: Array[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixMask")
+    inline def *:*=(other: Matrix[Boolean]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedDoubleMatrixMaskNowhere")
+    inline def *:*=(other: SelectionCopy.Nowhere): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+
+  // `2.0 *= m` changes `m`, and here nothing is rewritten: these are compile errors.
+  extension (d: Double)
+    @targetName("numberAddSelectedDoubleMatrix")
+    inline def +=(m: SelectedMatrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("numberSubtractSelectedDoubleMatrix")
+    inline def -=(m: SelectedMatrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("numberMultiplySelectedDoubleMatrix")
+    inline def *=(m: SelectedMatrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("numberDivideSelectedDoubleMatrix")
+    inline def /=(m: SelectedMatrix[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+
 end DoubleMatrixElementwise
 
 object FloatMatrixElementwise:
@@ -555,4 +598,49 @@ object FloatMatrixElementwise:
     def argmin(dim: DimensionExtender): Matrix[Int] =
       reduced(m, dim, NDArrayFloatReductions.argmin(m.toNDArray)(reducedAxis(dim)))
   end extension
+  // ── In-place ops on a selection ─────────────────────────────────────────
+  //
+  // Never called. They are exactly as specific as the in-place operators of `Matrix[Float]`, so `m(rows, cols) += x` is
+  // ambiguous, and the compiler rewrites it to `m(rows, cols) = m(rows, cols) + x` (see `SelectedMatrix`). Without them
+  // it could change a copy and leave `m` alone, silently. Every in-place operator needs one.
+
+  extension (m: SelectedMatrix[Float])
+    @targetName("selectedFloatMatrixAddMatrix")
+    inline def +=(other: Matrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixAddNumber")
+    inline def +=(other: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixSubtractMatrix")
+    inline def -=(other: Matrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixSubtractNumber")
+    inline def -=(other: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixMultiplyMatrix")
+    inline def *=(other: Matrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixMultiplyNumber")
+    inline def *=(other: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixDivideMatrix")
+    inline def /=(other: Matrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixDivideNumber")
+    inline def /=(other: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixAddArray")
+    inline def +=(other: Array[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixSubtractArray")
+    inline def -=(other: Array[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixMask")
+    inline def *:*=(other: Matrix[Boolean]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedFloatMatrixMaskNowhere")
+    inline def *:*=(other: SelectionCopy.Nowhere): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+
+  // `2.0 *= m` changes `m`, and here nothing is rewritten: these are compile errors.
+  extension (d: Float)
+    @targetName("numberAddSelectedFloatMatrix")
+    inline def +=(m: SelectedMatrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("numberSubtractSelectedFloatMatrix")
+    inline def -=(m: SelectedMatrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("numberMultiplySelectedFloatMatrix")
+    inline def *=(m: SelectedMatrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("numberDivideSelectedFloatMatrix")
+    inline def /=(m: SelectedMatrix[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+
 end FloatMatrixElementwise

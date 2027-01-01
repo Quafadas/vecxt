@@ -2,7 +2,7 @@ package vecxt
 
 /** strideMatInstantiateCheck performs a set of safety checks when constructing a matrix view with arbitrary strides and
   * offset into a backing array. The checks include:
-  *   - Ensuring the number of rows and columns are positive.
+  *   - Ensuring the number of rows and columns are positive, unless the backing array is empty too.
   *   - Ensuring the offset is within the bounds of the backing array.
   *   - Ensuring both rowStride and colStride are non-zero.
   *   - Calculating the maximum and minimum indices that could be accessed by the matrix view, given the strides and
@@ -41,6 +41,10 @@ object strideMatInstantiateCheck:
     * once, here, rather than being duplicated across every overload below.
     */
   private def checkLengths(length: Int, rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
+
+    // An empty matrix over an empty array has no elements to check. Arithmetic on an empty selection makes these.
+    if length == 0 && offset == 0 && rows >= 0 && cols >= 0 && (rows == 0 || cols == 0) then return
+    end if
 
     // Check basic dimension validity
     if rows <= 0 || cols <= 0 then throw InvalidMatrix(rows, cols, length)

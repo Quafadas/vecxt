@@ -9,9 +9,6 @@ import vecxt.ndarrayOps.readableWhileWriting
 
 object NDArrayBooleanIndexing:
 
-  private[vecxt] inline val InPlaceOnCopy =
-    "a(mask) is a copy, so this would not change a. Write a(mask) += x in one expression, or give the copy the type NDArray."
-
   extension [A: ClassTag](arr: NDArray[A])
 
     /** Set elements where mask is true to `value`. Mutates arr.data in-place. Mask must have the same shape as arr, and

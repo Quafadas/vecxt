@@ -1,7 +1,10 @@
 package vecxt
 import scala.annotation.publicInBinary
+import scala.annotation.targetName
 
 import vecxt.annotations.Thin
+import vecxt.rangeExtender.MatrixRange.RangeExtender
+import vecxt.rangeExtender.MatrixRange.SliceExtender
 
 object matrix:
 
@@ -240,7 +243,73 @@ object matrix:
       * unchanged: "rows: …, cols: …, rowStride: …, colStride: …, offset: …, data length: …".
       */
     def layoutString: String = layout.toString
+
+    // Selections are members, with no `using` clause, because the compiler rewrites `m(rows, cols) += x` to
+    // `m(rows, cols) = m(rows, cols) + x` only for members. As extension methods they would not take part.
+
+    /** The selected rows and columns, as a view: writing to it changes this matrix. An empty selection is a copy. */
+    @targetName("slice")
+    def apply(rows: SliceExtender, cols: SliceExtender): Matrix[A] = MatrixInstance.select(this, rows, cols)
+
+    /** One column, as a view. */
+    @targetName("sliceColumn")
+    def apply(rows: SliceExtender, col: Int): Matrix[A] = MatrixInstance.select(this, rows, Array(col))
+
+    /** One row, as a view. */
+    @targetName("sliceRow")
+    def apply(row: Int, cols: SliceExtender): Matrix[A] = MatrixInstance.select(this, Array(row), cols)
+
+    /** Selects any rows and columns: an `Array[Int]` may be out of order, repeated or sparse. A view if its indices are
+      * consecutive, else a dense column-major copy.
+      *
+      * Either way `m(Array(0, 2), ::) += x` changes `m`, as do `-=`, `*=` and `/=`: see [[SelectedMatrix]]. A position
+      * selected twice is changed once.
+      *
+      * {{{
+      * val m = Matrix(Array(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), 3, 2)
+      * m(Array(0, 2), ::) += 10.0
+      * m // => [[11.0, 14.0], [2.0, 5.0], [13.0, 16.0]]
+      * }}}
+      */
+    @targetName("select")
+    def apply(rows: RangeExtender, cols: RangeExtender): SelectedMatrix[A] = MatrixInstance.select(this, rows, cols)
+
+    /** Any rows of one column. */
+    @targetName("selectColumn")
+    def apply(rows: RangeExtender, col: Int): SelectedMatrix[A] = MatrixInstance.select(this, rows, Array(col))
+
+    /** Any columns of one row. */
+    @targetName("selectRow")
+    def apply(row: Int, cols: RangeExtender): SelectedMatrix[A] = MatrixInstance.select(this, Array(row), cols)
+
+    /** Sets the selected rows and columns to `values`, in place. `values` must have the shape of the selection; if it
+      * does not, nothing is changed.
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if the shapes differ
+      */
+    @targetName("updateSelected")
+    def update(rows: RangeExtender, cols: RangeExtender, values: Matrix[A]): Unit =
+      MatrixInstance.assignSelected(this, rows, cols, values)
+
+    /** Sets any rows of one column, in place. */
+    @targetName("updateSelectedColumn")
+    def update(rows: RangeExtender, col: Int, values: Matrix[A]): Unit =
+      MatrixInstance.assignSelected(this, rows, Array(col), values)
+
+    /** Sets any columns of one row, in place. */
+    @targetName("updateSelectedRow")
+    def update(row: Int, cols: RangeExtender, values: Matrix[A]): Unit =
+      MatrixInstance.assignSelected(this, Array(row), cols, values)
   end Matrix
+
+  /** What `m(Array(0, 2), ::)` returns: an ordinary `Matrix`, which may be a copy of the selected elements.
+    *
+    * Its type differs only so that `m(Array(0, 2), ::) += x` can change `m`, as [[vecxt.ndarray.SelectedNDArray]] does
+    * for `NDArray`. After `val s = m(Array(0, 2), ::)`, `s += x` is a compile error. To change only the copy, use
+    * `val s = m(Array(0, 2), ::).deepCopy`.
+    */
+  opaque type SelectedMatrix[A] <: Matrix[A] = Matrix[A]
 
   object Matrix:
 

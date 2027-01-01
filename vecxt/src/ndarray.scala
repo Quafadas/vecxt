@@ -1,8 +1,11 @@
 package vecxt
 
 import scala.annotation.publicInBinary
+import scala.annotation.targetName
 
 import vecxt.annotations.Thin
+import vecxt.rangeExtender.MatrixRange.RangeExtender
+import vecxt.rangeExtender.MatrixRange.SliceExtender
 
 object ndarray:
 
@@ -99,7 +102,7 @@ object ndarray:
     /** The elements where `mask` is true, as a new 1-d array, in column-major order. `mask` must have the same shape as
       * this array.
       *
-      * The result is a copy, but `a(mask) += x` changes `a`, as do `-=`, `*=` and `/=`: see [[Masked]].
+      * The result is a copy, but `a(mask) += x` changes `a`, as do `-=`, `*=` and `/=`: see [[SelectedNDArray]].
       *
       * {{{
       * val a = NDArray(Array(1.0, 2.0, 3.0), Array(3))
@@ -111,7 +114,7 @@ object ndarray:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ
       */
-    def apply(mask: NDArray[Boolean]): Masked[A] = NDArrayBooleanIndexing.select(this, mask)
+    def apply(mask: NDArray[Boolean]): SelectedNDArray[A] = NDArrayBooleanIndexing.select(this, mask)
 
     /** Sets the elements where `mask` is true to `values`, in column-major order: the order in which `a(mask)` returns
       * them. Changes this array in place, which must be contiguous and have the same shape as `mask`.
@@ -133,13 +136,73 @@ object ndarray:
     def update(mask: NDArray[Boolean], values: NDArray[A]): Unit =
       NDArrayBooleanIndexing.assignSelected(this, mask, values)
 
+    // The same for selections by position, for as many axes as `a(i, j, k, l)` allows. With only `Range` and `::` the
+    // result is a view, on which the in-place operators already do the right thing.
+
+    /** Selects along each axis, as a view: writing to it changes this array. An empty selection is a copy. */
+    @targetName("slice2")
+    def apply(s0: SliceExtender, s1: SliceExtender): NDArray[A] = ndarrayOps.select(this, Seq(s0, s1))
+
+    /** Selects along each axis, where an `Array[Int]` picks any positions in any order. A view if those are
+      * consecutive, else a copy.
+      *
+      * Either way `a(Array(0, 2), ::) += x` changes `a`, as do `-=`, `*=` and `/=`: see [[SelectedNDArray]]. A position
+      * selected twice is changed once.
+      *
+      * {{{
+      * val a = NDArray(Array(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), Array(3, 2))
+      * a(Array(0, 2), ::) += 10.0
+      * a // => [[11.0, 14.0], [2.0, 5.0], [13.0, 16.0]]
+      * }}}
+      */
+    @targetName("select2")
+    def apply(s0: RangeExtender, s1: RangeExtender): SelectedNDArray[A] = ndarrayOps.select(this, Seq(s0, s1))
+
+    /** Sets the selected elements to `values`, which has the shape of the selection, or is 0-d, which sets them all to
+      * the same value. Changes this array in place, which must be contiguous. If `values` does not fit, nothing is
+      * changed.
+      *
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if `values` does not fit
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not contiguous, as most slices are not
+      */
+    @targetName("updateSelected2")
+    def update(s0: RangeExtender, s1: RangeExtender, values: NDArray[A]): Unit =
+      ndarrayOps.assignSelected(this, Seq(s0, s1), values)
+
+    @targetName("slice3")
+    def apply(s0: SliceExtender, s1: SliceExtender, s2: SliceExtender): NDArray[A] =
+      ndarrayOps.select(this, Seq(s0, s1, s2))
+
+    @targetName("select3")
+    def apply(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender): SelectedNDArray[A] =
+      ndarrayOps.select(this, Seq(s0, s1, s2))
+
+    @targetName("updateSelected3")
+    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, values: NDArray[A]): Unit =
+      ndarrayOps.assignSelected(this, Seq(s0, s1, s2), values)
+
+    @targetName("slice4")
+    def apply(s0: SliceExtender, s1: SliceExtender, s2: SliceExtender, s3: SliceExtender): NDArray[A] =
+      ndarrayOps.select(this, Seq(s0, s1, s2, s3))
+
+    @targetName("select4")
+    def apply(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, s3: RangeExtender): SelectedNDArray[A] =
+      ndarrayOps.select(this, Seq(s0, s1, s2, s3))
+
+    @targetName("updateSelected4")
+    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, s3: RangeExtender, values: NDArray[A]): Unit =
+      ndarrayOps.assignSelected(this, Seq(s0, s1, s2, s3), values)
+
   end NDArray
 
-  /** What `a(mask)` returns: an ordinary `NDArray`, holding a copy of the selected elements.
+  /** What `a(mask)` and `a(Array(0, 2), ::)` return: an ordinary `NDArray`, which may be a copy of the selected
+    * elements.
     *
     * It has a type of its own only so that `a(mask) += x` can change `a`. The in-place operators do not compile on a
-    * `Masked`, and the compiler then rewrites `a(mask) += x` to `a(mask) = a(mask) + x`, evaluating `a` and `mask`
-    * once.
+    * `SelectedNDArray`, and the compiler then rewrites `a(mask) += x` to `a(mask) = a(mask) + x`, evaluating `a` and
+    * `mask` once.
     *
     * After `val s = a(mask)` there is nothing to rewrite, so `s += x` is a compile error, reported as an ambiguous
     * overload. To change only the copy, give it the type `NDArray`:
@@ -151,8 +214,14 @@ object ndarray:
     * s // => [12.0, 13.0]
     * a // => [1.0, 2.0, 3.0]
     * }}}
+    *
+    * A selection by position is a view if its indices are consecutive, so there use `deepCopy` to be sure of a copy.
     */
-  opaque type Masked[A] <: NDArray[A] = NDArray[A]
+  opaque type SelectedNDArray[A] <: NDArray[A] = NDArray[A]
+
+  private[vecxt] object SelectedNDArray:
+    def apply[A](a: NDArray[A]): SelectedNDArray[A] = a
+  end SelectedNDArray
 
   object NDArray:
 

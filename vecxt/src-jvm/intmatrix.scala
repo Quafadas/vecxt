@@ -205,6 +205,14 @@ object JvmIntMatrix:
     end product
 
   end extension
+  // Never called: see the same overloads in `DoubleMatrixElementwise`.
+  extension (m: SelectedMatrix[Int])
+    @scala.annotation.targetName("selectedIntMatrixMask")
+    inline def *:*=(other: Matrix[Boolean]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @scala.annotation.targetName("selectedIntMatrixMaskNowhere")
+    inline def *:*=(other: SelectionCopy.Nowhere): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+
 end JvmIntMatrix
 
 object NativeIntMatrix:

@@ -35,40 +35,12 @@ private[vecxt] object IndexedCopy:
     * `dst` must have the same runtime element type as `src`, and exactly one element per combination of positions.
     */
   def apply[A](src: Array[A], offset: Int, axes: Array[Array[Int]], dst: Array[A]): Unit =
-    // The innermost loop runs along the first axis with more than one position. Axes before it add a fixed amount.
-    var base = offset
-    var inner = 0
-    var n = 1
-    var k = 0
-    while k < axes.length do
-      n *= axes(k).length
-      k += 1
-    end while
-    if n > 0 then
-      while inner < axes.length - 1 && axes(inner).length == 1 do
-        base += axes(inner)(0)
-        inner += 1
-      end while
-      val run = if axes.length == 0 then new Array[Int](1) else axes(inner)
-      val len = run.length
-      val starts = new Array[Int](n / len)
-      var r = 0
-      while r < starts.length do
-        var pos = base
-        var rest = r
-        k = inner + 1
-        while k < axes.length do
-          val axis = axes(k)
-          pos += axis(rest % axis.length)
-          rest /= axis.length
-          k += 1
-        end while
-        starts(r) = pos
-        r += 1
-      end while
-
+    val run = innermostRun(axes)
+    val starts = runStarts(offset, axes)
+    val len = run.length
+    if starts.length > 0 then
       if len >= MinBulk && adjacent(run) then
-        r = 0
+        var r = 0
         while r < starts.length do
           System.arraycopy(src, starts(r) + run(0), dst, r * len, len)
           r += 1
@@ -93,6 +65,71 @@ private[vecxt] object IndexedCopy:
     end if
   end apply
 
+  /** The reverse of [[apply]]: writes `src` to `dst(offset + axes(0)(i) + axes(1)(j) + ...)`, `i` varying fastest.
+    *
+    * A position selected more than once keeps the last value written to it. `src` and `dst` must not be the same array.
+    */
+  def scatter[A](src: Array[A], dst: Array[A], offset: Int, axes: Array[Array[Int]]): Unit =
+    val run = innermostRun(axes)
+    val starts = runStarts(offset, axes)
+    (dst: Any) match
+      case d: Array[Double]  => write(src.asInstanceOf[Array[Double]], starts, run, d)
+      case d: Array[Float]   => write(src.asInstanceOf[Array[Float]], starts, run, d)
+      case d: Array[Int]     => write(src.asInstanceOf[Array[Int]], starts, run, d)
+      case d: Array[Long]    => write(src.asInstanceOf[Array[Long]], starts, run, d)
+      case d: Array[Boolean] => write(src.asInstanceOf[Array[Boolean]], starts, run, d)
+      case d: Array[Byte]    => write(src.asInstanceOf[Array[Byte]], starts, run, d)
+      case d: Array[Short]   => write(src.asInstanceOf[Array[Short]], starts, run, d)
+      case d: Array[Char]    => write(src.asInstanceOf[Array[Char]], starts, run, d)
+      case d: Array[AnyRef]  => write(src.asInstanceOf[Array[AnyRef]], starts, run, d)
+      case other             =>
+        throw new IllegalArgumentException(s"Not a recognised array type: ${other.getClass.getName}")
+    end match
+  end scatter
+
+  /** The first axis with more than one position, or the last axis. The innermost loop runs along it. */
+  private def innermost(axes: Array[Array[Int]]): Int =
+    var k = 0
+    while k < axes.length - 1 && axes(k).length == 1 do k += 1
+    end while
+    k
+  end innermost
+
+  /** The positions along the innermost axis. A 0-d array has no axes, and one element. */
+  private def innermostRun(axes: Array[Array[Int]]): Array[Int] =
+    if axes.length == 0 then new Array[Int](1) else axes(innermost(axes))
+
+  /** Where each run along the innermost axis starts. Empty if there is nothing to copy. */
+  private def runStarts(offset: Int, axes: Array[Array[Int]]): Array[Int] =
+    val inner = innermost(axes)
+    // Axes before the innermost one add a fixed amount.
+    var base = offset
+    var count = if innermostRun(axes).length == 0 then 0 else 1
+    var k = 0
+    while k < axes.length do
+      if k < inner then base += axes(k)(0)
+      else if k > inner then count *= axes(k).length
+      end if
+      k += 1
+    end while
+    val starts = new Array[Int](count)
+    var r = 0
+    while r < count do
+      var pos = base
+      var rest = r
+      k = inner + 1
+      while k < axes.length do
+        val axis = axes(k)
+        pos += axis(rest % axis.length)
+        rest /= axis.length
+        k += 1
+      end while
+      starts(r) = pos
+      r += 1
+    end while
+    starts
+  end runStarts
+
   private def adjacent(offsets: Array[Int]): Boolean =
     var i = 1
     while i < offsets.length && offsets(i) == offsets(i - 1) + 1 do i += 1
@@ -115,5 +152,20 @@ private[vecxt] object IndexedCopy:
       r += 1
     end while
   end copy
+
+  private inline def write[B](src: Array[B], starts: Array[Int], run: Array[Int], dst: Array[B]): Unit =
+    var in = 0
+    var r = 0
+    while r < starts.length do
+      val start = starts(r)
+      var i = 0
+      while i < run.length do
+        dst(start + run(i)) = src(in)
+        in += 1
+        i += 1
+      end while
+      r += 1
+    end while
+  end write
 
 end IndexedCopy

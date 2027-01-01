@@ -33,6 +33,14 @@ class StrideMatInstantiateCheckTest extends FunSuite:
     intercept[InvalidMatrix]:
       strideMatInstantiateCheck[Double](data, 3, -1, 1, 3, 0)
 
+  test("strideMatInstantiateCheck - an empty matrix needs an empty array"):
+    val empty = Array.empty[Double]
+    strideMatInstantiateCheck[Double](empty, 3, 0, 1, 3, 0)
+    strideMatInstantiateCheck[Double](empty, 0, 4, 1, 0, 0)
+    intercept[InvalidMatrix](strideMatInstantiateCheck[Double](Array(1.0), 3, 0, 1, 3, 0))
+    intercept[InvalidMatrix](strideMatInstantiateCheck[Double](empty, -1, 0, 1, 3, 0))
+    intercept[IndexOutOfBoundsException](strideMatInstantiateCheck[Double](empty, 1, 1, 1, 1, 0))
+
   test("strideMatInstantiateCheck - invalid offset should fail"):
     val data = Array.tabulate(12)(_.toDouble)
 

@@ -7,6 +7,11 @@ object MatrixRange:
 
   type RangeExtender = Range | Array[Int] | ::.type
 
+  /** The selections which are evenly spaced whatever their values, so that selecting with them gives a view and never a
+    * copy, unless it is empty. An `Array[Int]` gives a view only if its indices happen to be consecutive.
+    */
+  type SliceExtender = Range | ::.type
+
   def range(r: RangeExtender, max: Int): Array[Int] = r match
     case _: ::.type    => Array.range(0, max)
     case r: Range      => r.toArray

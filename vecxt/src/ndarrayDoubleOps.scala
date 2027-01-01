@@ -995,29 +995,29 @@ object NDArrayDoubleOps:
 
   end extension
 
-  // ── In-place ops on `a(mask)` ───────────────────────────────────────────
+  // ── In-place ops on a selection ───────────────────────────────────────────
   //
   // Never called. They are exactly as specific as the in-place operators of `NDArray[Double]`, so `a(mask) += x` is
-  // ambiguous, and the compiler rewrites it to `a(mask) = a(mask) + x` (see `Masked`). Without them it would change a
+  // ambiguous, and the compiler rewrites it to `a(mask) = a(mask) + x` (see `SelectedNDArray`). Without them it would change a
   // copy and leave `a` alone, silently. Every in-place operator needs one.
 
-  extension (a: Masked[Double])
+  extension (a: SelectedNDArray[Double])
     @targetName("maskedDoubleAddArray")
-    inline def +=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def +=(b: NDArray[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
     @targetName("maskedDoubleAddNumber")
-    inline def +=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def +=(b: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
     @targetName("maskedDoubleSubtractArray")
-    inline def -=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def -=(b: NDArray[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
     @targetName("maskedDoubleSubtractNumber")
-    inline def -=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def -=(b: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
     @targetName("maskedDoubleMultiplyArray")
-    inline def *=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def *=(b: NDArray[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
     @targetName("maskedDoubleMultiplyNumber")
-    inline def *=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def *=(b: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
     @targetName("maskedDoubleDivideArray")
-    inline def /=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def /=(b: NDArray[Double]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
     @targetName("maskedDoubleDivideNumber")
-    inline def /=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    inline def /=(b: Double): Unit = scala.compiletime.error(SelectionCopy.InPlace)
   end extension
 
 end NDArrayDoubleOps

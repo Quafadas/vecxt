@@ -8,6 +8,55 @@ import vecxt.matrix.*
 import vecxt.rangeExtender.*
 
 object MatrixInstance:
+
+  /** `m(rowRange, colRange)`: a view if both allow it, else a dense column-major copy. */
+  private[vecxt] def select[A](m: Matrix[A], rowRange: RangeExtender, colRange: RangeExtender): Matrix[A] =
+    selectionCheck(rowRange, m.rows)
+    selectionCheck(colRange, m.cols)
+    val nRows = selectedCount(rowRange, m.rows)
+    val nCols = selectedCount(colRange, m.cols)
+    val row = runStart(rowRange, m.rows)
+    val col = runStart(colRange, m.cols)
+
+    if row >= 0 && col >= 0 then
+      Matrix(
+        raw = m.raw,
+        rows = nRows,
+        cols = nCols,
+        rowStride = m.rowStride * runStep(rowRange),
+        colStride = m.colStride * runStep(colRange),
+        offset = m.layout.linearIndex(row, col)
+      )
+    else
+      val out = ClassTag[A](m.elementClass).newArray(nRows * nCols)
+      val rows = IndexedCopy.offsets(range(rowRange, m.rows), m.rowStride)
+      val cols = IndexedCopy.offsets(range(colRange, m.cols), m.colStride)
+      IndexedCopy(m.raw, m.offset, Array(rows, cols), out)
+      Matrix(out, (nRows, nCols))
+    end if
+  end select
+
+  /** `m(rowRange, colRange) = values`. Everything is checked before the first write. */
+  private[vecxt] def assignSelected[A](
+      m: Matrix[A],
+      rowRange: RangeExtender,
+      colRange: RangeExtender,
+      values: Matrix[A]
+  ): Unit =
+    selectionCheck(rowRange, m.rows)
+    selectionCheck(colRange, m.cols)
+    val nRows = selectedCount(rowRange, m.rows)
+    val nCols = selectedCount(colRange, m.cols)
+    if values.rows != nRows || values.cols != nCols then
+      throw MatrixDimensionMismatch(nCols, nRows, values.cols, values.rows)
+    end if
+    val dense = values.isDenseColMajor && values.hasSimpleContiguousMemoryLayout && !(values.raw eq m.raw)
+    val src = if dense then values.raw else values.deepCopy(using ClassTag(m.elementClass)).raw
+    val rows = IndexedCopy.offsets(range(rowRange, m.rows), m.rowStride)
+    val cols = IndexedCopy.offsets(range(colRange, m.cols), m.colStride)
+    IndexedCopy.scatter(src, m.raw, m.offset, Array(rows, cols))
+  end assignSelected
+
   extension [A](m: Matrix[A])
     inline def update(rc: RowCol, value: A): Unit =
       update(rc._1, rc._2, value)
@@ -107,25 +156,6 @@ object MatrixInstance:
       end match
     end updateInPlace
 
-    def apply(rowRange: RangeExtender, col: Int)(using ClassTag[A]): Matrix[A] =
-      apply(rowRange, Array(col))
-    end apply
-
-    def apply(row: Int, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
-      apply(Array(row), colRange)
-    end apply
-
-    /** Selects arbitrary rows and columns — a gather, not a slice: either index array may be out of order, repeated or
-      * sparse.
-      *
-      * Two paths. When both selections are `::`, a `Range` with any step, or consecutive indices, the result is a
-      * zero-copy [[submatrix]] view; otherwise the selected elements are gathered into a fresh dense column-major
-      * matrix.
-      */
-    def apply(rowRange: RangeExtender, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
-      submatrix(rowRange, colRange)
-    end apply
-
     /** Returns a dense column-major copy. */
     def deepCopy(using ct: ClassTag[A]): Matrix[A] =
       deepCopy(asRowMajor = false)
@@ -205,29 +235,7 @@ object MatrixInstance:
       * indices, else a dense column-major copy. Writing to a view changes `m`; use [[deepCopy]] to avoid that.
       */
     def submatrix(rowRange: RangeExtender, colRange: RangeExtender)(using ct: ClassTag[A]): Matrix[A] =
-      selectionCheck(rowRange, m.rows)
-      selectionCheck(colRange, m.cols)
-      val nRows = selectedCount(rowRange, m.rows)
-      val nCols = selectedCount(colRange, m.cols)
-      val row = runStart(rowRange, m.rows)
-      val col = runStart(colRange, m.cols)
-
-      if row >= 0 && col >= 0 then
-        Matrix(
-          raw = m.raw,
-          rows = nRows,
-          cols = nCols,
-          rowStride = m.rowStride * runStep(rowRange),
-          colStride = m.colStride * runStep(colRange),
-          offset = m.layout.linearIndex(row, col)
-        )
-      else
-        val out = Array.ofDim[A](nRows * nCols)
-        val rows = IndexedCopy.offsets(range(rowRange, m.rows), m.rowStride)
-        val cols = IndexedCopy.offsets(range(colRange, m.cols), m.colStride)
-        IndexedCopy(m.raw, m.offset, Array(rows, cols), out)
-        Matrix(out, (nRows, nCols))
-      end if
+      select(m, rowRange, colRange)
     end submatrix
 
   end extension

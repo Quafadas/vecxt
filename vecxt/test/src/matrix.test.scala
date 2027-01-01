@@ -475,7 +475,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("*= on submatrix mutates underlying array in place") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val s = base(::, Array(1, 2))
+    val s: Matrix[Double] = base(::, Array(1, 2)) // a view, as the indices are consecutive
     s *= 3.0
     assertEqualsDouble(s(0, 0), 9.0, 1e-10)
     assertEqualsDouble(s(1, 0), 12.0, 1e-10)
