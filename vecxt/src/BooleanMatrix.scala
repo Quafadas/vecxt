@@ -7,13 +7,31 @@ import vecxt.matrix.*
   * Each op has the same two branches as the other matrix element-wise ops: when the backing array holds exactly the
   * matrix's elements in order, it delegates to the (SIMD on the JVM) array op and reuses `m.layout`; otherwise it walks
   * the view through `linearIndex`, and any new result is dense column-major.
+  *
+  * A `Matrix[Boolean]` usually comes from a comparison, and serves as a mask. Every operation accepts a view.
+  *
+  * {{{
+  * val m = Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))
+  * val middle = m > 1.0 && m < 6.0
+  * middle // => [[false, true, true], [true, true, false]]
+  * middle.trues // => 4
+  * m(middle.not) = 0.0
+  * m // => [[0.0, 2.0, 3.0], [4.0, 5.0, 0.0]]
+  * }}}
   */
 object BooleanMatrix:
   export vecxt.BooleanMatrixGuards.*
 
   extension (m: Matrix[Boolean])
 
-    /** True if every element of the matrix is true. True for an empty matrix. */
+    /** True if every element of the matrix is true. True for an empty matrix.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(true, false, true), Array(true, true, false))
+      * a.allTrue // => false
+      * a(::, 0 to 0).allTrue // => true
+      * }}}
+      */
     def allTrue: Boolean =
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.allTrue(m.raw)
       else
@@ -31,7 +49,14 @@ object BooleanMatrix:
         out
     end allTrue
 
-    /** True if at least one element of the matrix is true. */
+    /** True if at least one element of the matrix is true. False for an empty matrix.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(true, false, true), Array(true, true, false))
+      * a.any // => true
+      * a(1, 2 to 2).any // => false
+      * }}}
+      */
     def any: Boolean =
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.any(m.raw)
       else
@@ -49,7 +74,14 @@ object BooleanMatrix:
         out
     end any
 
-    /** The number of true elements in the matrix. */
+    /** The number of true elements in the matrix.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(true, false, true), Array(true, true, false))
+      * a.trues // => 4
+      * a(0, ::).trues // => 2
+      * }}}
+      */
     def trues: Int =
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.trues(m.raw)
       else
@@ -61,7 +93,13 @@ object BooleanMatrix:
         sum
     end trues
 
-    /** Element-wise negation, returning a new matrix. */
+    /** Element-wise negation, returning a new matrix. It is written `a.not`, because there is no `!a`.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(true, false, true), Array(true, true, false))
+      * a.not // => [[false, true, false], [false, false, true]]
+      * }}}
+      */
     def not: Matrix[Boolean] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Boolean](BooleanArrays.not(m.raw), m.layout)
       else
@@ -78,6 +116,16 @@ object BooleanMatrix:
       * Throws [[UnsupportedLayoutException]] for a view whose strides alias one backing element to several positions
       * (e.g. a broadcast with a zero stride): each alias would flip the same element again, so the result would depend
       * on how many times it is repeated.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(true, false, true), Array(true, true, false))
+      * a(0 to 0, ::).`not!`
+      * a // => [[false, true, false], [true, true, false]]
+      *
+      * val repeated = Matrix(Array(true, false), 2, 3, 1, 0, 0)
+      * repeated // => [[true, true, true], [false, false, false]]
+      * repeated.`not!` // throws UnsupportedLayoutException
+      * }}}
       */
     def `not!`: Unit =
       inPlaceMatCheck(m)
@@ -90,7 +138,19 @@ object BooleanMatrix:
       end if
     end `not!`
 
-    /** Element-wise logical and. Both matrices must have the same shape. */
+    /** Element-wise logical and, as a new matrix. Both matrices must have the same shape.
+      *
+      * Both sides are always evaluated, unlike `&&` between two `Boolean`s. It binds tighter than `||`.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(true, false, true), Array(true, true, false))
+      * val b = Matrix.fromRows(Array(true, true, false), Array(false, true, false))
+      * a && b // => [[true, false, false], [false, true, false]]
+      * }}}
+      *
+      * @throws MatrixDimensionMismatch
+      *   if the shapes differ. A single row or column is not broadcast.
+      */
     def &&(that: Matrix[Boolean]): Matrix[Boolean] =
       sameDimMatCheck(m, that)
       if sameDenseElementWiseMemoryLayoutCheck(m, that) then
@@ -104,7 +164,19 @@ object BooleanMatrix:
       end if
     end &&
 
-    /** Element-wise logical or. Both matrices must have the same shape. */
+    /** Element-wise logical or, as a new matrix. Both matrices must have the same shape.
+      *
+      * Both sides are always evaluated, unlike `||` between two `Boolean`s.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(true, false, true), Array(true, true, false))
+      * val b = Matrix.fromRows(Array(true, true, false), Array(false, true, false))
+      * a || b // => [[true, true, true], [true, true, false]]
+      * }}}
+      *
+      * @throws MatrixDimensionMismatch
+      *   if the shapes differ. A single row or column is not broadcast.
+      */
     def ||(that: Matrix[Boolean]): Matrix[Boolean] =
       sameDimMatCheck(m, that)
       if sameDenseElementWiseMemoryLayoutCheck(m, that) then
@@ -125,6 +197,10 @@ end BooleanMatrix
   */
 private object BooleanArrayOps:
   import vecxt.all.*
+
+  /** `a && b` for arrays of the same length. */
   def and(a: Array[Boolean], b: Array[Boolean]): Array[Boolean] = a && b
+
+  /** `a || b` for arrays of the same length. */
   def or(a: Array[Boolean], b: Array[Boolean]): Array[Boolean] = a || b
 end BooleanArrayOps
