@@ -1,6 +1,22 @@
 package vecxt.reinsurance
 
+import vecxt.dimCheck
+
+/** The number of values in the tail: `n * (1 - alpha)` rounded down, but at least one if there are any values at all.
+  *
+  * In floating point, a product that should be whole can land just below it: `10 * (1 - 0.9)` is 0.9999999999999998.
+  * The error grows with `n`, so the tolerance does too.
+  */
+private[vecxt] def tailSize(n: Int, alpha: Double): Int =
+  require(alpha >= 0.0 && alpha <= 1.0, s"alpha must be between 0 and 1 (0.95 for 95%), but was $alpha")
+  val whole = Math.floor(n * (1.0 - alpha) + n * 1e-12).toInt
+  Math.min(n, Math.max(1, whole))
+end tailSize
+
 /** Tail risk measures of a set of simulated or observed outcomes, each taken to be equally likely.
+  *
+  * All of them use a tail of `n * (1 - alpha)` values, rounded down to a whole number, but never less than one value.
+  * `alpha` must be between 0 and 1.
   *
   * These are not part of `vecxt.all`: use `import vecxt.reinsurance.*`.
   */
@@ -24,22 +40,9 @@ extension (thisVector: Array[Double])
     * }}}
     *
     * Caveats:
-    *   - The number shared is divided by `n * (1 - alpha)`, which is not rounded, while the tail is. So the result is
-    *     below 1 even for identical data, unless that is a whole number.
-    *   - There is no tolerance for rounding error here. With 10 values, `alpha = 0.9` should leave a tail of one value,
-    *     but `10 * (1 - 0.9)` is a little less than 1, so the tail is empty and the result is 0, even for identical
-    *     data.
     *   - If values are tied at the edge of the tail, the ones that come first in the array are taken.
-    *   - Lengths are not compared: a mismatch gives a meaningless number. A NaN counts as the largest value.
-    *   - `alpha = 1` gives NaN.
-    *
-    * {{{
-    * import vecxt.reinsurance.*
-    *
-    * val a = Array(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0)
-    * a.qdep(0.75, a) // => 0.8
-    * a.qdep(0.9, a) // => 0.0
-    * }}}
+    *   - A NaN counts as the largest value.
+    *   - Empty arrays give NaN.
     *
     * @param alpha
     *   Confidence level (e.g., 0.95 for 95% confidence)
@@ -47,12 +50,14 @@ extension (thisVector: Array[Double])
     *   The second array to compare against, as long as this one
     * @return
     *   The proportion of shared tail observations (0.0 to 1.0)
+    * @throws java.lang.IllegalArgumentException
+    *   if `alpha` is not between 0 and 1
+    * @throws vecxt.VectorDimensionMismatch
+    *   if the arrays differ in length
     */
   def qdep(alpha: Double, thatVector: Array[Double]): Double =
-    val numYears = thisVector.length
-    val nte = numYears * (1.0 - alpha);
-
-    val fte = Math.floor(nte).toInt;
+    dimCheck(thisVector, thatVector)
+    val fte = tailSize(thisVector.length, alpha)
 
     val order = Ordering.Double.TotalOrdering.reverse
 
@@ -65,7 +70,7 @@ extension (thisVector: Array[Double])
     val tailIdxThat = originalPositionThat.slice(0, fte).toSet
 
     val sharedTail = tailIdxThis.intersect(tailIdxThat).size
-    sharedTail.toDouble / nte
+    sharedTail.toDouble / fte
   end qdep
 
   /** Calculate Tail Value at Risk (TVaR), also known as Conditional Value at Risk (CVaR) or Expected Shortfall: the
@@ -95,12 +100,9 @@ extension (thisVector: Array[Double])
     *   - The tail is a whole number of values. The usual definition of Expected Shortfall gives a partial weight to the
     *     next value, so the two agree only if `n * (1 - alpha)` is whole. Below, a tail of 2.5 values is cut to 2, and
     *     the usual definition gives 1.8.
-    *   - A tolerance of `1e-11` keeps an exact tail from being rounded down to one value less. It is too small for
-    *     about a million values and more: with 1,000,000 values and `alpha = 0.9`, the tail currently has 99,999 and
-    *     not 100,000.
-    *   - If there is not one whole value in the tail, the result is NaN. [[VaR]] gives the minimum in that case.
-    *   - `alpha` is not checked. Passing 95 instead of 0.95 gives zero, and a negative `alpha` reads past the end of
-    *     the array.
+    *   - If `n * (1 - alpha)` is less than one, the result is the minimum, as for [[VaR]]. The usual definition gives
+    *     the minimum there too.
+    *   - An empty array gives NaN.
     *   - A NaN counts as the largest value, so it is left out of the tail without notice.
     *
     * {{{
@@ -108,18 +110,19 @@ extension (thisVector: Array[Double])
     *
     * val profit = Array(5.0, 1.0, 4.0, 2.0, 3.0, 6.0, 10.0, 9.0, 8.0, 7.0)
     * profit.tVar(0.75) // => 1.5
-    * profit.tVar(0.95).isNaN // => true
+    * profit.tVar(0.95) // => 1.0
     * }}}
     *
     * @param alpha
     *   Confidence level (e.g., 0.95 for 95% confidence)
     * @return
     *   The average value in the tail (lower values)
+    * @throws java.lang.IllegalArgumentException
+    *   if `alpha` is not between 0 and 1
     */
   def tVar(alpha: Double): Double =
     val numYears = thisVector.length
-    val nte = numYears * (1.0 - alpha);
-    val fte = Math.floor(nte + 0.00000000001).toInt; // numberic precision is a pain.
+    val fte = tailSize(numYears, alpha)
     val sorted = thisVector.sorted
     var i = 0
     var tailSum = 0.0;
@@ -145,20 +148,21 @@ extension (thisVector: Array[Double])
     * sign is not changed, so it is a threshold on the profit and not a positive loss. See [[tVar]] for how to use it on
     * losses.
     *
-    * Caveats: if there is not one whole value in the tail, the result is the minimum, as in the second call above.
-    * `alpha` is not checked, and an empty array fails with an index error (undefined behaviour on JS).
+    * If `n * (1 - alpha)` is less than one, the result is the minimum, as in the second call above. An empty array
+    * gives NaN.
     *
     * @param alpha
     *   Confidence level (e.g., 0.95 for 95% confidence)
     * @return
     *   The VaR value at the specified confidence level
+    * @throws java.lang.IllegalArgumentException
+    *   if `alpha` is not between 0 and 1
     */
   def VaR(alpha: Double): Double =
     val numYears = thisVector.length
-    val nte = numYears * (1.0 - alpha);
-    val fte = Math.floor(nte + 0.00000000001).toInt;
+    val fte = tailSize(numYears, alpha)
     val sorted = thisVector.sorted
-    if fte > 0 then sorted(fte - 1) else sorted(0)
+    if fte > 0 then sorted(fte - 1) else Double.NaN
     end if
   end VaR
 
@@ -181,11 +185,12 @@ extension (thisVector: Array[Double])
     *   Confidence level (e.g., 0.95 for 95% confidence)
     * @return
     *   A named tuple with (cl, VaR, TVaR) where cl = 1-alpha
+    * @throws java.lang.IllegalArgumentException
+    *   if `alpha` is not between 0 and 1
     */
   def tVarWithVaR(alpha: Double): (cl: Double, VaR: Double, TVaR: Double) =
     val numYears = thisVector.length
-    val nte = numYears * (1.0 - alpha);
-    val fte = Math.floor(nte + 0.00000000001).toInt;
+    val fte = tailSize(numYears, alpha)
     val sorted = thisVector.sorted
 
     var i = 0
@@ -195,7 +200,7 @@ extension (thisVector: Array[Double])
       i += 1;
     end while
     val tvar = tailSum / fte.toDouble
-    val var_value = if fte > 0 then sorted(fte - 1) else sorted(0)
+    val var_value = if fte > 0 then sorted(fte - 1) else Double.NaN
     val confidence_level = 1.0 - alpha
 
     (cl = confidence_level, VaR = var_value, TVaR = tvar)
@@ -219,6 +224,8 @@ extension (thisVector: Array[Double])
     * @return
     *   Array of named tuples containing (cl, VaR, TVaR) for each confidence level where cl = 1-alpha, in the order of
     *   `alphas`
+    * @throws java.lang.IllegalArgumentException
+    *   if any of `alphas` is not between 0 and 1
     */
   def tVarWithVaRBatch(alphas: Array[Double]): Array[(cl: Double, VaR: Double, TVaR: Double)] =
     val sorted = thisVector.sorted
@@ -228,8 +235,7 @@ extension (thisVector: Array[Double])
     var alphaIdx = 0
     while alphaIdx < alphas.length do
       val alpha = alphas(alphaIdx)
-      val nte = numYears * (1.0 - alpha)
-      val fte = Math.floor(nte + 0.00000000001).toInt
+      val fte = tailSize(numYears, alpha)
 
       var i = 0
       var tailSum = 0.0
@@ -239,7 +245,7 @@ extension (thisVector: Array[Double])
       end while
 
       val tvar = tailSum / fte.toDouble
-      val var_value = if fte > 0 then sorted(fte - 1) else sorted(0)
+      val var_value = if fte > 0 then sorted(fte - 1) else Double.NaN
       val confidence_level = 1.0 - alpha
 
       result(alphaIdx) = (cl = confidence_level, VaR = var_value, TVaR = tvar)
@@ -263,18 +269,18 @@ extension (thisVector: Array[Double])
     * other.mask(profit.tVarIdx(0.5)) // => [20.0, 40.0]
     * }}}
     *
-    * If values are tied at the edge of the tail, the ones that come first in the array are taken. If there is not one
-    * whole value in the tail, every element of the mask is false.
+    * If values are tied at the edge of the tail, the ones that come first in the array are taken.
     *
     * @param alpha
     *   Confidence level (e.g., 0.95 for 95% confidence)
     * @return
     *   A boolean array where true indicates the element is in the tail
+    * @throws java.lang.IllegalArgumentException
+    *   if `alpha` is not between 0 and 1
     */
   def tVarIdx(alpha: Double): Array[Boolean] =
     val numYears = thisVector.length
-    val nte = numYears * (1.0 - alpha);
-    val fte = Math.floor(nte + 0.00000000001).toInt;
+    val fte = tailSize(numYears, alpha)
     val sorted = thisVector.toVector.zipWithIndex.sortBy(_._1).map(_._2)
     val idx = new Array[Boolean](numYears)
     var i = 0

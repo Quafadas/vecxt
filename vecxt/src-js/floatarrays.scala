@@ -571,18 +571,6 @@ object floatarrays:
 
     def toFloat32 = Float32Array.from(js.Array(vec*))
 
-    def apply(index: Array[Boolean]): Array[Float] =
-      val truely = index.trues
-      val newVec = Array.ofDim[Float](truely)
-      var j = 0
-      for i <- 0 until index.length do
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
-
     def mean: Float =
       (vec.sum / vec.length).toFloat
     end mean

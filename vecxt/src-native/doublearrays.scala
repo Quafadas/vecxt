@@ -432,36 +432,7 @@ object doublearrays:
     // end copy
   end extension
 
-  extension [A: ClassTag](vec: Array[A])
-
-    def apply(index: Array[Boolean]): Array[A] =
-      val truely = index.trues
-      val newVec = Array.ofDim[A](truely)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
-  end extension
-
   extension (vec: Array[Double])
-
-    def apply(index: Array[Boolean]) =
-      val trues = index.trues
-      val newVec = new Array[Double](trues)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
 
     def minSIMD: Double = JsNativeReductions.min(vec)
 
