@@ -392,9 +392,6 @@ object matrixUtil:
       * From there it moves one row in `direction` and one column away from the starting edge at each step, until it
       * leaves the matrix.
       *
-      * Caveat: `Vertical.Bottom` currently ignores where to start. It returns the right number of elements, but reads
-      * them from row 0 instead of from `row`, so it is correct only for `row = 0`. `Vertical.Top` is right.
-      *
       * {{{
       * val m = Matrix.fromRows(
       *   Array(1, 2, 3, 4),
@@ -404,10 +401,7 @@ object matrixUtil:
       * m.diag(1, Horizontal.Left, Vertical.Top) // => [5, 2]
       * m.diag(2, Horizontal.Right, Vertical.Top) // => [12, 7, 2]
       * m.diag(0, Horizontal.Right, Vertical.Bottom) // => [4, 7, 10]
-      *
-      * // The diagonal down from row 1 is 5, 10. A view of the lower rows gives it.
-      * m.diag(1, Horizontal.Left, Vertical.Bottom) // => [1, 6]
-      * m(1 to 2, ::).diag // => [5, 10]
+      * m.diag(1, Horizontal.Left, Vertical.Bottom) // => [5, 10]
       * }}}
       *
       * @param row
@@ -425,7 +419,7 @@ object matrixUtil:
       var i = 0
       while i < minDim do
         val thisCol = if startFrom == Horizontal.Right then m.cols - i - 1 else i
-        val rowIdx = if direction == Vertical.Bottom then i else row - i
+        val rowIdx = if direction == Vertical.Bottom then row + i else row - i
         newArr(i) = m((rowIdx, thisCol))
         i += 1
       end while
