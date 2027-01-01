@@ -227,4 +227,24 @@ class MatrixBooleanSuite extends FunSuite:
     intercept[MatrixDimensionMismatch](a || b)
   }
 
+  test("not, && and || - a matrix with no elements gives an empty matrix of the same shape") {
+    val none = Array.empty[Boolean]
+    val empties = List(
+      "0 x 3" -> Matrix(none, 0, 3),
+      "3 x 0" -> Matrix(none, 3, 0),
+      "0 x 0" -> Matrix(none, 0, 0),
+      "0 x 3 row-major" -> Matrix(none, 0, 3, 3, 1, 0),
+      "3 x 0 row-major" -> Matrix(none, 3, 0, 0, 1, 0),
+      "transposed" -> Matrix(none, 0, 3).T,
+      "empty selection" -> Matrix.zeros[Boolean]((2, 3))(0 until 0, ::),
+      "comparison" -> (Matrix(Array.empty[Double], 0, 3) > 1.0)
+    )
+    for (name, m) <- empties do
+      for (op, result) <- List("not" -> m.not, "&&" -> (m && m), "||" -> (m || m)) do
+        assertEquals(result.shape, m.shape, clue = s"$op of $name")
+        assertEquals(result.raw.length, 0, clue = s"$op of $name")
+      end for
+    end for
+  }
+
 end MatrixBooleanSuite

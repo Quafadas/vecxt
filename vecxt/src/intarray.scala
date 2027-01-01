@@ -54,6 +54,17 @@ object IntArraysX:
       end for
       newVec
     end mask
+
+    /** `vec(index)` is the same as `vec.mask(index)`: see [[mask]]. It is `inline` for the same reason.
+      *
+      * @param index
+      *   the selection mask; must be the same length as `vec`
+      * @return
+      *   the selected elements, in `vec`'s order
+      * @throws VectorDimensionMismatch
+      *   if `index` is not the same length as `vec`
+      */
+    inline def apply(index: Array[Boolean])(using ct: ClassTag[A]): Array[A] = vec.mask(index)
   end extension
   extension (arr: Array[Int])
     /** Gathers `arr` at the given positions: element `i` of the result is `arr(indicies(i))`.
@@ -110,10 +121,7 @@ object IntArraysX:
       *
       * Caveat: adding one wraps on overflow, so `Int.MaxValue` followed by `Int.MinValue` counts as consecutive.
       *
-      * That edge case carries weight rather than being a curiosity: `Matrix.submatrix` and
-      * `Matrix.apply(rowRange, colRange)` use this to decide between returning a zero-copy view and gathering into a
-      * fresh array, so a single-index selection such as `mat(Array(1), ::)` takes the view path precisely because a
-      * one-element array answers `true` here.
+      * Selecting from a `Matrix` or `NDArray` with an array copies whatever this says.
       *
       * Not `inline`, for the same reason as [[select]]: the receiver is a concrete `Array[Int]`, so there is no
       * abstract element type for `inline` to specialise away.

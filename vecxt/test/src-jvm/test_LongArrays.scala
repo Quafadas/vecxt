@@ -1,5 +1,6 @@
 package vecxt
 
+import jdk.incubator.vector.LongVector
 import vecxt.LongArrays.*
 
 class LongArraysSuite extends munit.FunSuite:
@@ -17,7 +18,8 @@ class LongArraysSuite extends munit.FunSuite:
     assertEquals(arr.sumSIMD, 15L)
 
   test("sumSIMD - array exactly matching vector length"):
-    val arr = Array.fill(LongArrays.length)(10L)
-    assertEquals(arr.sumSIMD, 10L * LongArrays.length)
+    val lanes = LongVector.SPECIES_PREFERRED.length()
+    val arr = Array.fill(lanes)(10L)
+    assertEquals(arr.sumSIMD, 10L * lanes)
 
 end LongArraysSuite

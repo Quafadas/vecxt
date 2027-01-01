@@ -9,6 +9,17 @@ package vecxt
   */
 private[vecxt] object IntGemmLoops:
 
+  /** `C += alpha * A * B`. It adds to `C`, so the caller clears or scales `C` first.
+    *
+    * Overflow wraps modulo 2^32. It allocates one array of length `inner`.
+    *
+    * @param rows
+    *   the rows of `A` and of `C`, which is also the leading dimension of `C`
+    * @param cols
+    *   the columns of `B` and of `C`
+    * @param inner
+    *   the columns of `A`, equal to the rows of `B`
+    */
   def apply(
       rows: Int,
       cols: Int,
