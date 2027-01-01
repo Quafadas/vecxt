@@ -1,8 +1,28 @@
 package vecxt
 
+/** Selecting, sorting and de-duplicating `Array[Double]`, used through `import vecxt.all.*`.
+  *
+  * These are the operations with one implementation for every platform. Arithmetic, comparisons and statistics are in
+  * `doublearrays`, which each platform implements separately.
+  */
 object DoubleArraysX:
   extension (vec: Array[Double])
     // TODO bnenchmark.
+    /** The elements at the given positions, in the order of the positions, as a new array.
+      *
+      * {{{
+      * val a = Array(10.0, 20.0, 30.0)
+      * a.select(Array(2, 0, 2)) // => [30.0, 10.0, 30.0]
+      * a.select(Array.empty[Int]) // => []
+      * }}}
+      *
+      * A position may be repeated. Positions are not checked, beyond the check that the platform makes on any array:
+      * one that is out of bounds throws an `ArrayIndexOutOfBoundsException` on the JVM and Native, and is undefined
+      * behaviour on JS.
+      *
+      * @param indicies
+      *   the positions to read, counting from 0. To select with a mask, use `mask`.
+      */
     def select(indicies: Array[Int]): Array[Double] =
       val len = indicies.length
       val out = Array.ofDim[Double](len)
@@ -14,6 +34,23 @@ object DoubleArraysX:
       out
     end select
 
+    /** The distinct elements, in ascending order rather than in order of appearance. This array is not changed.
+      *
+      * {{{
+      * Array(3.0, 1.0, 3.0, 2.0).unique // => [1.0, 2.0, 3.0]
+      * Array(-0.0, 0.0).unique.length // => 1
+      * }}}
+      *
+      * Elements are compared exactly, so values that differ by rounding stay separate. 0.0 and -0.0 count as equal. The
+      * cost is that of a sort.
+      *
+      * NaN is not equal to itself, so every NaN is kept, at the end.
+      *
+      * {{{
+      * Array(1.0, Double.NaN, Double.NaN).unique.length // => 3
+      * Array(Double.NaN).unique.length // => 1
+      * }}}
+      */
     def unique: Array[Double] =
       if vec.length == 0 then Array.empty[Double]
       else
@@ -23,7 +60,7 @@ object DoubleArraysX:
         var elementCount = 1
         var lastElement = data(0)
 
-        var i = 0
+        var i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
@@ -37,7 +74,7 @@ object DoubleArraysX:
         result(0) = data(0)
         lastElement = data(0)
         var idx = 1
-        i = 0
+        i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
@@ -50,10 +87,30 @@ object DoubleArraysX:
 
         result
 
-    /** Sorts the given array in ascending order, with NaN values sorted to the end.
+    /** The positions that would sort this array in ascending order. This array is not changed.
       *
-      * This follows the IEEE total ordering implemented by `java.lang.Double.compare`, ensuring deterministic placement
-      * for `NaN`, infinities, and normal values.
+      * {{{
+      * val a = Array(3.0, 1.0, 2.0)
+      * val order = a.argsort // => [1, 2, 0]
+      * a.select(order) // => [1.0, 2.0, 3.0]
+      * }}}
+      *
+      * The same positions can put a second array into the order of this one. Equal elements keep their original order.
+      *
+      * {{{
+      * val price = Array(3.0, 1.0, 2.0)
+      * val volume = Array(30.0, 10.0, 20.0)
+      * volume.select(price.argsort) // => [10.0, 20.0, 30.0]
+      *
+      * Array(2.0, 1.0, 2.0, 1.0).argsort // => [1, 3, 0, 2]
+      * }}}
+      *
+      * Elements are compared with `java.lang.Double.compare`. So NaNs come last, after positive infinity, and -0.0
+      * comes before 0.0.
+      *
+      * {{{
+      * Array(Double.NaN, 0.0, -0.0, Double.PositiveInfinity).argsort // => [2, 1, 3, 0]
+      * }}}
       */
     def argsort: Array[Int] =
       val n = vec.length

@@ -6,10 +6,15 @@ import vecxt.ndarray.*
   *
   * A slice, transposed or not, has an axis along which elements are adjacent, so its runs have step 1 and suit SIMD.
   * Only the start of each run needs divisions. Runs may visit elements in any order.
+  *
+  * For example, the first two rows of a dense column-major matrix of 9 rows and 5 columns give two runs of 5 elements,
+  * 9 apart. The first 8 rows give five runs of 8 adjacent elements.
+  *
+  * A position here is an index into `a.data`. An axis must be valid, and the methods do not check it.
   */
 private[vecxt] object NDArrayRuns:
 
-  /** The whole array is one run. */
+  /** In place of an axis: the whole array is one run. */
   final val Whole = -1
 
   /** Below this, the work of starting a run outweighs its elements being adjacent. */
@@ -18,7 +23,9 @@ private[vecxt] object NDArrayRuns:
   /** Below this, a loop the JIT has vectorised spends its time in the scalar loops before and after the SIMD one. */
   private final val MinVectorisedRun = 32
 
-  /** The axis to take runs along: the longest whose elements are adjacent, else the longest. */
+  /** The axis to take runs along: the longest whose elements are adjacent, else the longest. [[Whole]] if the array is
+    * contiguous, in column-major or row-major order. An adjacent axis counts only from [[MinAdjacentRun]] elements.
+    */
   def runAxis(a: NDArray[?]): Int =
     if a.isContiguous then Whole
     else
@@ -37,14 +44,21 @@ private[vecxt] object NDArrayRuns:
       end if
   end runAxis
 
+  /** Elements in each run along `axis`, which may be [[Whole]]. */
   // A 0-d view is one run of one element.
   def runLength(a: NDArray[?], axis: Int): Int =
     if axis == Whole then a.numel else if a.ndim == 0 then 1 else a.shape(axis)
 
+  /** How far apart neighbours in a run are in `a.data`. It is negative along a reversed axis and 0 along a stretched
+    * one.
+    */
   def runStep(a: NDArray[?], axis: Int): Int =
     if axis == Whole || a.ndim == 0 then 1 else a.strides(axis)
 
-  /** Where run `r` starts in `a.data`, counting runs along `axis` with the first of the other axes varying fastest. */
+  /** Where run `r` starts in `a.data`, counting runs along `axis` with the first of the other axes varying fastest.
+    *
+    * `r` must be less than the number of runs. No other axis may have length 0, as this divides by their lengths.
+    */
   def runStart(a: NDArray[?], axis: Int, r: Int): Int =
     var pos = a.offset
     if axis != Whole then
@@ -61,7 +75,9 @@ private[vecxt] object NDArrayRuns:
     pos
   end runStart
 
-  /** Calls `f(start, length, step)` for each run. */
+  /** Calls `f(start, length, step)` for each run, and not at all if the array has no elements. Together the runs visit
+    * every element once, but not in column-major order, so `f` must not depend on the order.
+    */
   inline def foreachRun(a: NDArray[?])(inline f: (Int, Int, Int) => Unit): Unit =
     val axis = runAxis(a)
     val len = runLength(a, axis)
@@ -74,7 +90,10 @@ private[vecxt] object NDArrayRuns:
     end while
   end foreachRun
 
-  /** Index, in column-major order, of the first element whose position in `a.data` satisfies `p`; -1 if none does. */
+  /** Index, in column-major order, of the first element whose position in `a.data` satisfies `p`; -1 if none does.
+    *
+    * The index counts elements, and `p` takes a position in `a.data`. They differ for a view.
+    */
   inline def firstIndex(a: NDArray[?])(inline p: Int => Boolean): Int =
     val n = a.numel
     val rows = if a.ndim == 0 then 1 else a.shape(0)
@@ -98,7 +117,10 @@ private[vecxt] object NDArrayRuns:
   def adjacentAlong(a: NDArray[?], axis: Int): Boolean =
     a.strides(axis) == 1 && a.shape(axis) >= MinAdjacentRun
 
-  /** Reduces along `axis` with one call of `kernel(start, length, step)` for each element of `out`. */
+  /** Reduces along `axis` with one call of `kernel(start, length, step)` for each element of `out`.
+    *
+    * `out` is the column-major result without `axis`, so its length must be the product of the other axes.
+    */
   inline def reduceEachRun[B](a: NDArray[?], axis: Int, out: Array[B])(inline kernel: (Int, Int, Int) => B): Unit =
     val len = a.shape(axis)
     val step = a.strides(axis)
@@ -110,6 +132,10 @@ private[vecxt] object NDArrayRuns:
   end reduceEachRun
 
   /** Folds each element of `a` into the element of `out` it reduces to. `inline` for the concrete element types.
+    *
+    * `out` is the column-major result without `axis`. The caller must fill it with the starting value, as `f` takes
+    * what is there as its first argument. `a` must have at least one axis. Elements are visited in column-major order,
+    * so those that share a result are folded in order along `axis`.
     */
   inline def foldAxis[A, B](a: NDArray[A], axis: Int, out: Array[B])(
       inline f: (B, A) => B

@@ -1,5 +1,8 @@
 package vecxt
 
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
+
 import munit.FunSuite
 import all.*
 
@@ -263,6 +266,35 @@ class EigenValueSuite extends FunSuite:
     intercept[IllegalArgumentException] {
       eig(m)
     }
+  }
+
+  test("NaN outside a view does not affect eig, NaN inside it is rejected") {
+    val nan = Double.NaN
+    val parent = Matrix[Double](Array(2.0, 0.0, nan, 0.0, 4.0, nan, nan, nan, nan), 3, 3)
+
+    val (eigenvalues, _, _) = eig(parent(0 until 2, 0 until 2))
+    val sorted = eigenvalues.sorted
+    assertEqualsDouble(sorted(0), 2.0, epsilon)
+    assertEqualsDouble(sorted(1), 4.0, epsilon)
+
+    intercept[IllegalArgumentException](eig(parent(1 until 3, 1 until 3)))
+  }
+
+  // LAPACK loops for ever on an infinite element. In a Future, a regression hits munit's timeout rather than hanging.
+  for inf <- Seq(Double.PositiveInfinity, Double.NegativeInfinity) do
+    test(s"$inf is rejected, Double") {
+      Future(intercept[IllegalArgumentException](eig(Matrix.fromRows(Array(inf, 1.0), Array(1.0, 1.0)))))
+    }
+
+    test(s"$inf is rejected, Float") {
+      Future(intercept[IllegalArgumentException](eig(Matrix.fromRows(Array(inf.toFloat, 1.0f), Array(1.0f, 1.0f)))))
+    }
+  end for
+
+  test("An infinite element outside a view does not affect eig") {
+    val inf = Double.PositiveInfinity
+    val parent = Matrix[Double](Array(2.0, 0.0, inf, 0.0, 4.0, inf, inf, inf, inf), 3, 3)
+    assertEquals(eig(parent(0 until 2, 0 until 2)).eigenvalues.sorted.toSeq, Seq(2.0, 4.0))
   }
 
   test("Determinant equals product of eigenvalues") {
