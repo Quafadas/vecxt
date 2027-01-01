@@ -71,8 +71,8 @@ private[vecxt] object JsNativeReductions:
     t
   end sumSqDev
 
-  /** The mean, and the variance about it. Both are NaN for an empty array, except that `Sample` then gives a variance
-    * of -0.0. `Sample` of one element gives a NaN variance.
+  /** The mean, and the variance about it. Both are NaN for an empty array. `Sample` of one element gives a NaN
+    * variance.
     */
   def meanAndVariance(vec: Array[Double], mode: VarianceMode): MeanAndVariance =
     val μ = sum(vec) / vec.length
