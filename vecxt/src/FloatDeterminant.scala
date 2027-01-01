@@ -38,16 +38,18 @@ object FloatDeterminant:
       * Caveats:
       *   - The result has to fit in a `Float`. The determinant of a large matrix, or of one with very large or very
       *     small elements, easily does not, and becomes infinity or zero.
-      *   - From 3 x 3 upwards, NaN or an infinite element can currently give zero, as for `Double`.
+      *   - NaN anywhere gives NaN. An infinite element gives an infinite determinant, or NaN where the arithmetic meets
+      *     `0 * ∞` or `∞ - ∞`, as for `Double`.
       *
       * {{{
       * (Matrix.eye[Float](3) * 1e20f).det // => Infinity
+      * Matrix.fromRows(Array(1.0f, 2.0f), Array(Float.NaN, 4.0f)).det // => NaN
       * }}}
+      *
+      * The determinant of a 0 x 0 matrix is 1, the empty product.
       *
       * @throws java.lang.IllegalArgumentException
       *   if the matrix is not square
-      * @throws vecxt.InvalidMatrix
-      *   if the matrix is 0 x 0
       */
     @targetName("floatMatrixDet")
     def det: Float = Determinant.det(m.widened).toFloat
@@ -73,12 +75,13 @@ object FloatDeterminant:
       * thirds.inv.max > 1e6f // => true
       * }}}
       *
+      * NaN anywhere gives an inverse full of NaN. An infinite element can give zeros, as in the inverse of a diagonal
+      * matrix, or NaN. The inverse of a 0 x 0 matrix is itself 0 x 0.
+      *
       * @throws java.lang.IllegalArgumentException
       *   if the matrix is not square
       * @throws java.lang.ArithmeticException
       *   if the matrix is singular
-      * @throws vecxt.InvalidMatrix
-      *   if the matrix is 0 x 0
       */
     @targetName("floatMatrixInv")
     def inv: Matrix[Float] =
