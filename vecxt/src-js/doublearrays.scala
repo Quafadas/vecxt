@@ -770,7 +770,8 @@ object doublearrays:
       )
 
     def covariance(thatVector: Array[Double]): Double =
-      JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)
+      val cv = JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean)
+      cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)
     end covariance
 
     def maxElement: Double = vec.max

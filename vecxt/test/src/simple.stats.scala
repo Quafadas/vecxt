@@ -18,6 +18,13 @@ class StatsSuite extends munit.FunSuite:
     assertEqualsDouble(result, 9107.3, 0.001)
   }
 
+  test("covariance of fewer than two pairs is NaN") {
+    assert(Array.empty[Double].covariance(Array.empty[Double]).isNaN, "Double, empty")
+    assert(Array.empty[Float].covariance(Array.empty[Float]).isNaN, "Float, empty")
+    assert(Array(3.0).covariance(Array(4.0)).isNaN, "Double, one pair")
+    assert(Array(3.0f).covariance(Array(4.0f)).isNaN, "Float, one pair")
+  }
+
   test("sum") {
     val v = Array[Double](1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0)
     assertEqualsDouble(v.sum, 55.0, 0.001)

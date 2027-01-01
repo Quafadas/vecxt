@@ -1250,7 +1250,7 @@ object floatarrays:
         i += 1
       end while
 
-      (cv / (n - 1)).toFloat
+      (cv / VarianceMode.denominator(n, VarianceMode.Sample)).toFloat
     end covariance
 
     /** Pearson's r, two-pass, in `Double`; see the `doublearrays` twin for why two-pass.

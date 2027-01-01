@@ -1687,7 +1687,7 @@ object doublearrays:
         i += 1
       end while
 
-      cv / (n - 1)
+      cv / VarianceMode.denominator(n, VarianceMode.Sample)
     end covariance
 
     /** Returns the index of the maximum element in the array using SIMD operations for performance.
