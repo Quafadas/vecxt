@@ -565,7 +565,7 @@ object NDArrayReductions:
 
     // ── Linear algebra ─────────────────────────────────────────────────────
 
-    /** Dot product of two 1-D NDArrays.
+    /** Dot product of two 1-D NDArrays. 0 if they have no elements.
       *
       * {{{
       * val a = NDArray.fromArray(Array(1.0, 2.0, 3.0))
@@ -574,9 +574,6 @@ object NDArrayReductions:
       * a.dot(b(2 to 0 by -1)) // => 28.0
       * a.dot(b.slice(0, 0, 2)) // throws ShapeMismatchException
       * }}}
-      *
-      * Caveat: two empty arrays give 0 on the JVM and JS. On Native this currently throws, unless one of them is a
-      * view.
       *
       * @throws vecxt.InvalidNDArray
       *   if either is not 1-D. For a matrix times a vector, use [[matmul]] with `unsqueeze(1)`.
