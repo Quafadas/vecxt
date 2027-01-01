@@ -75,6 +75,7 @@ object JsDoubleMatrix:
     end *:*
 
     def *:*=(bmat: Matrix[Boolean]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, bmat)
       if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
         var i = 0
@@ -94,6 +95,7 @@ object JsDoubleMatrix:
     end *:*=
 
     def +=(arr: Array[Double]): Unit =
+      inPlaceMatCheck(m)
 
       assert(arr.length == m.cols, s"Array length ${arr.length} != expected ${m.cols}")
 
@@ -104,6 +106,7 @@ object JsDoubleMatrix:
     end +=
 
     def +=(n: Double): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.+=(m.raw)(n)
       else
         // Cache-friendly fallback: iterate with smallest stride in inner loop

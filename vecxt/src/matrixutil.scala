@@ -142,6 +142,7 @@ object matrixUtil:
     inline def mapRowsInPlace(
         inline f: Array[A] => Array[A]
     )(using ClassTag[A]): Unit =
+      inPlaceMatCheck(m)
       var idx = 0
       while idx < m.rows do
         writeRow(m, idx, f(m.row(idx)))
@@ -239,6 +240,7 @@ object matrixUtil:
     inline def mapColsInPlace(
         inline f: Array[A] => Array[A]
     )(using ClassTag[A]): Unit =
+      inPlaceMatCheck(m)
       var idx = 0
       while idx < m.cols do
         writeCol(m, idx, f(m.col(idx)))

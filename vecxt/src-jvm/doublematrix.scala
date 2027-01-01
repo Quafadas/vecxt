@@ -107,6 +107,7 @@ object JvmDoubleMatrix:
     end *:*
 
     def *:*=(bmat: Matrix[Boolean]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, bmat)
       if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
         val spd = JvmDoubleMatrix.spd
@@ -303,6 +304,7 @@ object JvmDoubleMatrix:
       *   Whether to perform bounds checking on the vector length.
       */
     def +=(arr: Array[Double]): Unit =
+      inPlaceMatCheck(m)
 
       assert(arr.length == m.cols, s"Array length ${arr.length} != expected ${m.cols}")
 
@@ -433,6 +435,7 @@ object JvmDoubleMatrix:
     end fmaCols
 
     def +=(n: Double): Unit =
+      inPlaceMatCheck(m)
 
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.+=(m.raw)(n)
       else

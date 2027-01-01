@@ -12,8 +12,7 @@ import vecxt.matrix.Matrix
   * The name says JVM because [[vecxt.all]] exports the same object names on every platform. Here the methods are plain
   * loops, or call `vecxt.floatarrays`. The matrix product is in `JsFloatMatrix` and `NativeFloatMatrix`, and the
   * elementwise functions are in [[FloatMatrix]] and [[FloatMatrixElementwise]]. The notes of the first on results,
-  * views and empty matrices apply here too. The JVM also has `colSums`, which does not exist on JS and Native: use
-  * `sum(Dimension.Cols)`.
+  * views and empty matrices apply here too.
   */
 object JvmFloatMatrix:
   export vecxt.FloatMatrixPlatformGuards.*
@@ -66,6 +65,7 @@ object JvmFloatMatrix:
       */
     @targetName("matmulFloatElementWiseInPlace")
     def *:*=(bmat: Matrix[Boolean]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, bmat)
       if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
         var i = 0
@@ -182,6 +182,7 @@ object JvmFloatMatrix:
       */
     @targetName("floatmatrixAddVectorInPlace")
     def +=(arr: Array[Float]): Unit =
+      inPlaceMatCheck(m)
       assert(arr.length == m.cols, s"Array length ${arr.length} != expected ${m.cols}")
       if m.rowStride == 1 then
         var i = 0
@@ -259,6 +260,7 @@ object JvmFloatMatrix:
       */
     @targetName("floatmatrixSubVectorInPlace")
     def -=(arr: Array[Float]): Unit =
+      inPlaceMatCheck(m)
       assert(arr.length == m.cols, s"Array length ${arr.length} != expected ${m.cols}")
       if m.rowStride == 1 then
         var i = 0
@@ -301,14 +303,16 @@ object JvmFloatMatrix:
       * m // => [[12.0, 13.0], [4.0, 5.0]]
       * }}}
       *
-      * Caveat: if several elements of `m` are the same storage (a broadcast, with a stride of zero), the number of
-      * times that it is changed is not specified, and differs between platforms.
-      *
       * The JVM has a SIMD path for a layout that is not contiguous. There's no Vector API here, so that case is plain
       * `foreach2D`.
+      *
+      * @throws vecxt.UnsupportedLayoutException
+      *   if several elements of `m` are the same storage (a broadcast, with a stride of zero). Use `m + n`, or
+      *   `deepCopy` first.
       */
     @targetName("floatmatrixAddScalarInPlace")
     def +=(n: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.+=(m.raw)(n)
       else
         m.layout.foreach2D { (i, j) =>
@@ -318,7 +322,7 @@ object JvmFloatMatrix:
       end if
     end +=
 
-    /** Subtracts `n` from every element of `m`, in place. The caveat on `+=` about shared elements applies here too.
+    /** Subtracts `n` from every element of `m`, in place. Like `+=`, it rejects a broadcast matrix.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
@@ -328,6 +332,7 @@ object JvmFloatMatrix:
       */
     @targetName("floatmatrixSubScalarInPlace")
     def -=(n: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.-=(m.raw)(n)
       else
         m.layout.foreach2D { (i, j) =>
@@ -346,6 +351,7 @@ object JvmFloatMatrix:
       * }}}
       */
     def *=(d: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then floatarrays.*=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
@@ -649,6 +655,7 @@ object JvmFloatMatrix:
       * }}}
       */
     def -=(m: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do
@@ -672,6 +679,7 @@ object JvmFloatMatrix:
       * }}}
       */
     def /=(m: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do

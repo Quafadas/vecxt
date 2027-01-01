@@ -106,6 +106,7 @@ object JvmIntMatrix:
 
     @scala.annotation.targetName("intMatrixMaskInPlace")
     def *:*=(bmat: Matrix[Boolean]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, bmat)
       if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
         val spi = IntVector.SPECIES_PREFERRED

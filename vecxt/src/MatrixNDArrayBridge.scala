@@ -50,8 +50,8 @@ object MatrixNDArrayBridge:
       * v.unsqueeze(1).toMatrix // => [[1], [2], [3]]
       * }}}
       *
-      * Caveat: for a view made by `broadcastTo`, repeated elements share memory in the matrix too. Writing to one
-      * writes to all of them.
+      * Caveat: for a view made by `broadcastTo`, repeated elements share memory in the matrix too. Setting one sets all
+      * of them, and methods that change the whole matrix in place, such as `+=`, throw [[UnsupportedLayoutException]].
       *
       * @throws vecxt.InvalidNDArray
       *   if the array is not 2-D. There is no guess at whether a 1-D array is a row or a column: use `unsqueeze(0)` or
