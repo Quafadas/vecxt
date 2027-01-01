@@ -514,6 +514,12 @@ object floatarrays:
       Matrix[Float](out, (n, m))
     end outer
 
+    def =:=(num: Float): Array[Boolean] =
+      logicalIdx((a, b) => a == b, num)
+
+    def !:=(num: Float): Array[Boolean] =
+      logicalIdx((a, b) => a != b, num)
+
     def <(num: Float): Array[Boolean] =
       logicalIdx((a, b) => a < b, num)
 

@@ -206,9 +206,9 @@ object CheatsheetTest:
     println(s"Sum all elements (matrix): ${m.sum}")
 
     val sumRows = m.sum(Dimension.Rows)
-    val sumRows0 = m.sum(0)
+    val sumAxis1 = m.sum(1)
     println(s"Sum along rows: ${sumRows.printMat}")
-    println(s"Sum along rows0: ${sumRows0.printMat}")
+    println(s"Sum along axis 1, the same: ${sumAxis1.printMat}")
 
     val sumCols = m.sum(Dimension.Cols)
     println(s"Sum along columns: ${sumCols.shape}")

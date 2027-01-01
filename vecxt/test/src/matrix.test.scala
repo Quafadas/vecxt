@@ -154,8 +154,8 @@ class MatrixExtensionSuite extends FunSuite:
 
     assertMatrixEquals(mat1.mean(Rows), Matrix[Double](Array(3.0, 3.5, 4.0), (3, 1)))
     assertMatrixEquals(mat1.mean(Cols), Matrix[Double](Array(7.0 / 3, 14.0 / 3), (1, 2)))
-    assertMatrixEquals(mat1.mean(0), mat1.mean(Rows))
-    assertMatrixEquals(mat1.mean(1), mat1.mean(Cols))
+    assertMatrixEquals(mat1.mean(0), mat1.mean(Cols))
+    assertMatrixEquals(mat1.mean(1), mat1.mean(Rows))
   }
 
   test("mean along dimension, row-major") {

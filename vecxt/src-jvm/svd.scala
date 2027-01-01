@@ -1,5 +1,7 @@
 package vecxt
 
+import scala.annotation.targetName
+
 import org.netlib.util.intW
 
 import vecxt.BooleanArrays.trues
@@ -230,5 +232,178 @@ object Svd:
     val vtMatrix = Matrix(vtArr, vtRows, n)
     (U = uMatrix, s = singularValues, Vt = vtMatrix)
   end svd
+
+  /** As `pinv` for `Double`, in single precision. */
+  @targetName("pinvFloat")
+  def pinv(matrix: Matrix[Float], toleranceFactor: Float): Matrix[Float] =
+    val (u, singularValues, vt) = svd(matrix, SVDMode.ReducedSVD)
+
+    // Machine epsilon for Float
+    val eps = 1.1920929e-7f
+
+    // Largest singular value
+    val maxSv = if singularValues.nonEmpty then vecxt.floatarrays.maxSIMD(singularValues) else 0.0f
+
+    // SVD-based tolerance
+    val tol = maxSv * math.max(matrix.rows, matrix.cols) * eps * toleranceFactor
+
+    // Compute reciprocals of singular values above tolerance
+    val sInv = singularValues.map(s => if s > tol then 1.0f / s else 0.0f)
+
+    // Compute A⁺ = V * Σ⁺ * Uᵀ
+    // Since we have Vᵀ from SVD, we need V = Vᵀᵀ
+    val v = vt.transpose
+    val ut = u.transpose
+
+    // Scale columns of V by reciprocal singular values
+    val vScaled = Matrix.zeros[Float](v.rows, v.cols)
+    var col = 0
+    while col < v.cols do
+      var row = 0
+      while row < v.rows do
+        vScaled(row, col) = v(row, col) * sInv(col)
+        row += 1
+      end while
+      col += 1
+    end while
+
+    // Multiply: vScaled * Uᵀ
+    JvmFloatMatrix.@@(vScaled)(ut)
+  end pinv
+
+  /** As `rank` for `Double`. Single precision has a much larger `eps`, so this can give a lower rank. */
+  @targetName("rankFloat")
+  def rank(matrix: Matrix[Float], toleranceFactor: Float): Int =
+    val (_, singularValues, _) = svd(matrix, SVDMode.CompleteSVD)
+
+    // Machine epsilon for Float
+    val eps = 1.1920929e-7f
+
+    // Largest singular value
+    val maxSv = if singularValues.nonEmpty then vecxt.floatarrays.maxSIMD(singularValues) else 0.0f
+
+    // SVD-based tolerance (same formula used by LAPACK / NumPy)
+    val tol = maxSv * math.max(matrix.rows, matrix.cols) * eps * toleranceFactor
+
+    // Count singular values above tolerance
+    vecxt.floatarrays.>(singularValues)(tol).trues
+  end rank
+
+  /** As `svd` for `Double`, in single precision (`sgesdd`). */
+  @targetName("svdFloat")
+  def svd(
+      matrix: Matrix[Float],
+      mode: SVDMode
+  ): (U: Matrix[Float], s: Array[Float], Vt: Matrix[Float]) =
+    val (m, n) = matrix.shape
+
+    nonEmptyMatCheck(matrix)
+
+    val minmn = math.min(m, n)
+    val jobz = mode match
+      case SVDMode.CompleteSVD => "A"
+      case SVDMode.ReducedSVD  => "S"
+
+    val aCopy = matrix.deepCopy
+    val singularValues = Array.ofDim[Float](minmn)
+
+    val uCols = mode match
+      case SVDMode.CompleteSVD => m
+      case SVDMode.ReducedSVD  => minmn
+
+    val vtRows = mode match
+      case SVDMode.CompleteSVD => n
+      case SVDMode.ReducedSVD  => minmn
+
+    val lda = math.max(1, m)
+    val ldu = math.max(1, m)
+    val ldvt = math.max(1, vtRows)
+
+    // Allocate ldu * m (not ldu * uCols) because netlib validates u.length >= ldu * m
+    // regardless of ReducedSVD mode (changed in netlib 3.2.0). Only the first uCols
+    // columns contain meaningful data; the Matrix wrapper uses uCols as the column count.
+    val uArr = Array.ofDim[Float](ldu * m)
+    val vtArr = Array.ofDim[Float](ldvt * n)
+
+    val workQuery = Array.ofDim[Float](1)
+    val iwork = Array.ofDim[Int](8 * minmn)
+    val info = new intW(0)
+
+    lapack.sgesdd(
+      jobz,
+      m,
+      n,
+      aCopy.raw,
+      0,
+      lda,
+      singularValues,
+      0,
+      uArr,
+      0,
+      ldu,
+      vtArr,
+      0,
+      ldvt,
+      workQuery,
+      0,
+      -1,
+      iwork,
+      0,
+      info
+    )
+
+    if info.`val` != 0 then throw IllegalStateException(s"SVD workspace query failed. INFO=${info.`val`}")
+    end if
+
+    val optimalWork = workspaceSize(workQuery(0))
+    val work = Array.ofDim[Float](optimalWork)
+    info.`val` = 0
+
+    lapack.sgesdd(
+      jobz,
+      m,
+      n,
+      aCopy.raw,
+      0,
+      lda,
+      singularValues,
+      0,
+      uArr,
+      0,
+      ldu,
+      vtArr,
+      0,
+      ldvt,
+      work,
+      0,
+      optimalWork,
+      iwork,
+      0,
+      info
+    )
+
+    if info.`val` < 0 then
+      throw IllegalArgumentException(s"SVD failed: the ${-info.`val`}th argument had an illegal value")
+    else if info.`val` > 0 then throw IllegalStateException(s"SVD failed to converge. INFO=${info.`val`}")
+    end if
+
+    val uMatrix =
+      if uArr.length == m * uCols then Matrix(uArr, m, uCols)
+      else Matrix(java.util.Arrays.copyOf(uArr, m * uCols), m, uCols)
+    val vtMatrix = Matrix(vtArr, vtRows, n)
+    (U = uMatrix, s = singularValues, Vt = vtMatrix)
+  end svd
+
+  // Only one overload of a method can have default arguments, and the `Double` ones do.
+
+  @targetName("pinvFloatDefault")
+  def pinv(matrix: Matrix[Float]): Matrix[Float] = pinv(matrix, 1.0f)
+
+  @targetName("rankFloatDefault")
+  def rank(matrix: Matrix[Float]): Int = rank(matrix, 1.0f)
+
+  @targetName("svdFloatDefault")
+  def svd(matrix: Matrix[Float]): (U: Matrix[Float], s: Array[Float], Vt: Matrix[Float]) =
+    svd(matrix, SVDMode.CompleteSVD)
 
 end Svd

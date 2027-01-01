@@ -107,7 +107,8 @@ object FloatMatrix:
     def *(m2: Matrix[Float]): Matrix[Float] = m.hadamard(m2)
 
     @targetName("floatMatrixKronecker")
-    def kronecker(other: Matrix[Float]): Matrix[Float] = ???
+    inline def kronecker(other: Matrix[Float]): Matrix[Float] =
+      scala.compiletime.error("kronecker is not implemented yet")
 
     /** Elementwise multiply. `-:-`'s slower cousin, a full elementwise op rather than a delegate, because unlike
       * `-`/`-:-` there is no existing platform-specific `Matrix[Float] * Matrix[Float]` to reuse - see the module doc

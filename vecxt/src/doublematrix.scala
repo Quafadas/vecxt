@@ -257,7 +257,8 @@ object DoubleMatrix:
 
     def *(m2: Matrix[Double]): Matrix[Double] = m.hadamard(m2)
 
-    def kronecker(other: Matrix[Double]): Matrix[Double] = ???
+    inline def kronecker(other: Matrix[Double]): Matrix[Double] =
+      scala.compiletime.error("kronecker is not implemented yet")
 
     def hadamard(m2: Matrix[Double]): Matrix[Double] =
       sameDimMatCheck(m, m2)
@@ -503,8 +504,8 @@ object DoubleMatrix:
     ): Matrix[Double] =
       val whichDim = dim.asInt
       val newShape = m.shape match
-        case (r, c) if whichDim == 0 => (r, 1)
-        case (r, c) if whichDim == 1 => (1, c)
+        case (r, c) if whichDim == 1 => (r, 1)
+        case (r, c) if whichDim == 0 => (1, c)
         case _                       => throw InvalidDimensionException(whichDim)
 
       val newArr = new Array[Double](newShape._1 * newShape._2)
@@ -515,12 +516,12 @@ object DoubleMatrix:
       // would read-modify-write the same `newArr` slot: one dependency chain, carried through memory. Reduce each slot
       // locally instead, stepping along the reduced axis by its stride, with four independent accumulators. In the
       // other direction consecutive elements already update different slots, so `foreach2D` is kept.
-      val chained = if whichDim == 0 then l.unitStrideAxis == 1 else l.unitStrideAxis != 1
+      val chained = if whichDim == 1 then l.unitStrideAxis == 1 else l.unitStrideAxis != 1
       if chained then
         val raw = m.raw
-        val nRed: Int = if whichDim == 0 then l.cols else l.rows
-        val outStride = if whichDim == 0 then l.rowStride else l.colStride
-        val s = if whichDim == 0 then l.colStride else l.rowStride
+        val nRed: Int = if whichDim == 1 then l.cols else l.rows
+        val outStride = if whichDim == 1 then l.rowStride else l.colStride
+        val s = if whichDim == 1 then l.colStride else l.rowStride
         val bound4 = nRed - (nRed % 4)
         var k = 0
         while k < newArr.length do
@@ -550,9 +551,9 @@ object DoubleMatrix:
       else
         l.foreach2D { (i, j) =>
           val idx = l.linearIndex(i, j)
-          if whichDim == 0 then newArr(i) = op(newArr(i), m.raw(idx))
+          if whichDim == 1 then newArr(i) = op(newArr(i), m.raw(idx))
           end if
-          if whichDim == 1 then newArr(j) = op(newArr(j), m.raw(idx))
+          if whichDim == 0 then newArr(j) = op(newArr(j), m.raw(idx))
           end if
         }
       end if
