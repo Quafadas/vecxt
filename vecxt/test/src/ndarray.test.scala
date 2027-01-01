@@ -195,6 +195,47 @@ class NDArraySuite extends FunSuite:
     }
   }
 
+  test("rejects an even number of negative dimensions, whose product matches the data") {
+    intercept[InvalidNDArray](NDArray(Array(1.0, 2.0), Array(-1, -2)))
+    intercept[InvalidNDArray](NDArray(Array.empty[Double], Array(-1, 0)))
+  }
+
+  test("rejects a shape whose product overflows an Int") {
+    // The products wrap to 0, 605032704, -2147479015, 131072 and 1.
+    val shapes =
+      List(
+        Array(65536, 65536),
+        Array(70000, 70000),
+        Array(46341, 46341),
+        Array(65537, 65537, 65536, 2),
+        Array(641, 6700417)
+      )
+    for shape <- shapes do
+      intercept[InvalidNDArray](NDArray.zeros[Double](shape))
+      intercept[InvalidNDArray](NDArray.ones[Double](shape))
+      intercept[InvalidNDArray](NDArray.fill(shape, 1.0))
+      intercept[InvalidNDArray](NDArray.scalar(1.0).broadcastTo(shape))
+      intercept[InvalidNDArray](NDArray(Array(1.0), shape, new Array[Int](shape.length)))
+    end for
+    intercept[InvalidNDArray](NDArray(Array.empty[Double], Array(65536, 65536)))
+    intercept[InvalidNDArray](NDArray(Array(1.0), Array(641, 6700417)))
+    intercept[InvalidNDArray](NDArray(Array(1.0), Array(1)).reshape(Array(641, 6700417)))
+  }
+
+  test("broadcastTo rejects negative dimensions") {
+    intercept[InvalidNDArray](NDArray.scalar(1.0).broadcastTo(Array(-1, -2)))
+  }
+
+  test("accepts a broadcast view of exactly Int.MaxValue elements") {
+    assertEquals(NDArray.scalar(1.0).broadcastTo(Array(1, Int.MaxValue)).numel, Int.MaxValue)
+  }
+
+  test("a dimension of 0 gives no elements, wherever it is in the shape") {
+    for shape <- List(Array(0, 65536, 65536), Array(65536, 0, 65536), Array(65536, 65536, 0)) do
+      assertEquals(NDArray(Array.empty[Double], shape).numel, 0)
+    end for
+  }
+
   test("NDArray.zeros(Array()) creates 0-d zero") {
     val arr = NDArray.zeros[Double](Array())
     assertEquals(arr.ndim, 0)
