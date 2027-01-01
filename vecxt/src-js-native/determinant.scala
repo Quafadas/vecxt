@@ -311,7 +311,7 @@ object Determinant:
         val pivots = new Array[Int](n)
         factorise(lu, n, pivots)
         if !LuFactors.isSingular(lu, n) then Matrix[Double](LuFactors.inverse(lu, n, pivots), n, n)
-        else if LuFactors.hasNaN(m.deepCopy.raw) then Matrix[Double](Array.fill(n * n)(Double.NaN), n, n)
+        else if LuFactors.hasNaN(m.deepCopy.raw) then Matrix.fill(Double.NaN, (n, n))
         else throw new ArithmeticException("Matrix is singular")
         end if
       end if
