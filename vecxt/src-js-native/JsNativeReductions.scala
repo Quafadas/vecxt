@@ -11,9 +11,14 @@ package vecxt
   * Welford, which divides once per element and measured ~7x slower (see `benchmark/src/VarianceBenchmark.scala`).
   *
   * The changed association order moves results by summation-order noise only.
+  *
+  * Nothing here checks its arguments. Where there are two arrays, the second must be at least as long as the first, and
+  * its extra elements are ignored. The suffix gives the element type: none for `Double`, `F` for `Float`, `I` for
+  * `Int`.
   */
 private[vecxt] object JsNativeReductions:
 
+  /** The sum. Zero for an empty array. */
   def sum(vec: Array[Double]): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -37,7 +42,7 @@ private[vecxt] object JsNativeReductions:
     t
   end sum
 
-  /** Sum of squared deviations from `μ`. */
+  /** Sum of squared deviations from `μ`. Zero for an empty array. */
   def sumSqDev(vec: Array[Double], μ: Double): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -66,11 +71,15 @@ private[vecxt] object JsNativeReductions:
     t
   end sumSqDev
 
+  /** The mean, and the variance about it. Both are NaN for an empty array, except that `Sample` then gives a variance
+    * of -0.0. `Sample` of one element gives a NaN variance.
+    */
   def meanAndVariance(vec: Array[Double], mode: VarianceMode): MeanAndVariance =
     val μ = sum(vec) / vec.length
     MeanAndVariance(μ, sumSqDev(vec, μ) / VarianceMode.denominator(vec.length, mode))
   end meanAndVariance
 
+  /** The product. One for an empty array. */
   def product(vec: Array[Double]): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -120,6 +129,7 @@ private[vecxt] object JsNativeReductions:
 
   // ── Float: accumulate in Double, as these platforms always have ──────────────
 
+  /** The sum, accumulated in `Double` and not rounded to `Float`. Zero for an empty array. */
   def sumF(vec: Array[Float]): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -143,6 +153,7 @@ private[vecxt] object JsNativeReductions:
     t
   end sumF
 
+  /** The product, accumulated in `Double` and not rounded to `Float`. One for an empty array. */
   def productF(vec: Array[Float]): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -166,6 +177,7 @@ private[vecxt] object JsNativeReductions:
     t
   end productF
 
+  /** Sum of squared deviations from `μ`, computed in `Double`. Zero for an empty array. */
   def sumSqDevF(vec: Array[Float], μ: Double): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -194,6 +206,7 @@ private[vecxt] object JsNativeReductions:
     t
   end sumSqDevF
 
+  /** [[meanAndVariance]] for `Float`. It is computed in `Double`, and only the two results are rounded. */
   def meanAndVarianceF(vec: Array[Float], mode: VarianceMode): MeanAndVarianceF =
     val μ = sumF(vec) / vec.length
     MeanAndVarianceF(μ.toFloat, (sumSqDevF(vec, μ) / VarianceMode.denominator(vec.length, mode)).toFloat)
@@ -226,7 +239,9 @@ private[vecxt] object JsNativeReductions:
 
   // ── Int ──────────────────────────────────────────────────────────────────────
 
-  /** Integer addition wraps exactly, so the result is bit-identical to a single accumulator. */
+  /** The dot product. Products and sums wrap on overflow. Integer addition wraps exactly, so the result is
+    * bit-identical to a single accumulator.
+    */
   def dotI(a: Array[Int], b: Array[Int]): Int =
     val n = a.length
     val bound4 = n - (n % 4)
@@ -250,7 +265,7 @@ private[vecxt] object JsNativeReductions:
     t
   end dotI
 
-  /** Sum of Ints accumulated in `Double`, so it cannot overflow. */
+  /** Sum of Ints accumulated in `Double`, so it cannot overflow. Exact while it is below 2^53. */
   def sumI(vec: Array[Int]): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -274,6 +289,7 @@ private[vecxt] object JsNativeReductions:
     t
   end sumI
 
+  /** Sum of squared deviations from `μ`, computed in `Double`, so the squares cannot overflow. */
   def sumSqDevI(vec: Array[Int], μ: Double): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -302,6 +318,7 @@ private[vecxt] object JsNativeReductions:
     t
   end sumSqDevI
 
+  /** [[meanAndVariance]] for `Int`, computed in `Double`. */
   def meanAndVarianceI(vec: Array[Int], mode: VarianceMode): MeanAndVariance =
     val μ = sumI(vec) / vec.length
     MeanAndVariance(μ, sumSqDevI(vec, μ) / VarianceMode.denominator(vec.length, mode))
@@ -311,6 +328,7 @@ private[vecxt] object JsNativeReductions:
   // Nothing rounds, so splitting the chain cannot change the result, except which of +0.0 / -0.0 is returned when
   // both are the extreme value.
 
+  /** The largest element, or NaN if any is NaN. Negative infinity for an empty array. */
   def max(vec: Array[Double]): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -364,6 +382,7 @@ private[vecxt] object JsNativeReductions:
     a0
   end max
 
+  /** The smallest element, or NaN if any is NaN. Positive infinity for an empty array. */
   def min(vec: Array[Double]): Double =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -422,6 +441,9 @@ private[vecxt] object JsNativeReductions:
   /** Pearson's r, two-pass: centre on the means, then sum the deviation products. Replaces the one-pass `n·Σxy − Σx·Σy`
     * form, which cancels catastrophically when the mean is large relative to the spread (wrong in the third digit at an
     * offset of 1e6, NaN at 1e8). Two independent sets of three accumulators: six chains.
+    *
+    * NaN if there are fewer than two elements. Caveat: the two sums of squares are multiplied before the square root,
+    * so very large or very small values overflow or underflow there. Deviations of about 1e80 currently give 0.
     */
   def pearson(a: Array[Double], b: Array[Double]): Double =
     val n = a.length
