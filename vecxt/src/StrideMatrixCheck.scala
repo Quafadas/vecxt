@@ -28,11 +28,7 @@ package vecxt
   * check(raw, 0, 3, 1, 1, 0) // throws InvalidMatrix
   * }}}
   *
-  * Caveats:
-  *   - The largest and smallest index are computed in `Int` arithmetic, which currently wraps. A huge layout can
-  *     therefore pass although it does not fit, for instance 65537 rows with a stride of 65536 on an array of one
-  *     element.
-  *   - It does not check whether different elements of the matrix share a place in the array.
+  * Caveat: it does not check whether different elements of the matrix share a place in the array.
   *
   * @throws vecxt.InvalidMatrix
   *   if `rows` or `cols` is not positive
@@ -72,15 +68,18 @@ object strideMatInstantiateCheck:
     // as strideNDArrayCheck in NDArrayCheck.scala, specialised here to exactly two axes instead of a loop over
     // shape.length. No behaviour change: allocates nothing, where the corner-enumeration version built two Seqs, a
     // for-comprehension and a third Seq on every matrix construction, including every zero-copy submatrix view.
-    var minIndex = offset
-    var maxIndex = offset
+    //
+    // In Long, because these products and sums can wrap in Int, to an index that looks valid. They cannot wrap in
+    // Long: each product is at most 2^62 in size, and below it by more than any offset.
+    var minIndex = offset.toLong
+    var maxIndex = offset.toLong
 
-    val rowContribution = (rows - 1) * rowStride
+    val rowContribution = (rows - 1).toLong * rowStride
     if rowContribution > 0 then maxIndex += rowContribution
     else if rowContribution < 0 then minIndex += rowContribution
     end if
 
-    val colContribution = (cols - 1) * colStride
+    val colContribution = (cols - 1).toLong * colStride
     if colContribution > 0 then maxIndex += colContribution
     else if colContribution < 0 then minIndex += colContribution
     end if
