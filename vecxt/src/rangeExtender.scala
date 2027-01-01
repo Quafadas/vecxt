@@ -8,8 +8,6 @@ export MatrixRange.*
   * are not needed for indexing. Import them to write a method that takes a selection as a parameter.
   */
 object MatrixRange:
-  import vecxt.IntArraysX.contiguous
-
   /** A selection of positions along one axis, counting from 0: a `Range` with any step, an array of positions in any
     * order, or `::` for all of them.
     *
@@ -26,6 +24,11 @@ object MatrixRange:
     * }}}
     */
   type RangeExtender = Range | Array[Int] | ::.type
+
+  /** The selections which give a view. An `Array[Int]` always gives a copy, as in NumPy, even if its indices are
+    * consecutive: which one you get depends on what you select with, and never on the values in it.
+    */
+  type SliceExtender = Range | ::.type
 
   /** The positions that `r` selects, as an array.
     *
@@ -77,13 +80,13 @@ object MatrixRange:
     end match
   end selectionCheck
 
-  /** The first position if `r` selects evenly spaced ones, so that a view can represent it, else -1. An empty selection
-    * also gives -1: a `Matrix` view cannot be empty. Builds no index array.
+  /** The first position if selecting with `r` gives a view, else -1. An empty selection also gives -1: a `Matrix` view
+    * cannot be empty.
     */
   private[vecxt] def runStart(r: RangeExtender, max: Int): Int = r match
     case _: ::.type    => if max > 0 then 0 else -1
     case r: Range      => if r.length > 0 then r.start else -1
-    case l: Array[Int] => if l.length > 0 && l.contiguous then l(0) else -1
+    case _: Array[Int] => -1
 
   /** The distance between the positions `r` selects, when [[runStart]] finds a start. */
   private[vecxt] def runStep(r: RangeExtender): Int = r match

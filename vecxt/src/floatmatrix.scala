@@ -12,6 +12,7 @@ import vecxt.matrixUtil.*
   * extension method clashes on the JVM target.
   */
 object FloatMatrix:
+  export vecxt.FloatMatrixGuards.*
 
   extension (m: Matrix[Float])
 

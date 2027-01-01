@@ -622,7 +622,8 @@ object floatarrays:
 
     def -=(vec2: Array[Float]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_saxpy(vec.length, -1.0f, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_saxpy(vec.length, -1.0f, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end -=
 
     def +(vec2: Array[Float]): Array[Float] =
@@ -633,7 +634,8 @@ object floatarrays:
 
     def +=(vec2: Array[Float]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_saxpy(vec.length, 1.0f, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_saxpy(vec.length, 1.0f, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end +=
 
     def +:+(d: Float): Array[Float] =
@@ -679,7 +681,7 @@ object floatarrays:
     end +=
 
     def *=(d: Float): Unit =
-      blas.cblas_sscal(vec.length, d, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_sscal(vec.length, d, vec.at(0), 1)
     end *=
 
     def *(d: Float): Array[Float] =

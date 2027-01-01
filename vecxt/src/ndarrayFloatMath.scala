@@ -11,6 +11,7 @@ import vecxt.ndarrayOps.deepCopy
   * Arithmetic and the most used functions are in [[NDArrayFloatOps]].
   */
 object NDArrayFloatMath:
+  export vecxt.NDArrayFloatMathGuards.*
 
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
   private def tanView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.tan(x).toFloat)

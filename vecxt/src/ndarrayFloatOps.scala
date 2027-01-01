@@ -718,4 +718,29 @@ object NDArrayFloatOps:
 
   end extension
 
+  // ── In-place ops on a selection ───────────────────────────────────────────
+  //
+  // Never called. They are exactly as specific as the in-place operators of `NDArray[Float]`, so `a(mask) += x` is
+  // ambiguous, and the compiler rewrites it to `a(mask) = a(mask) + x` (see `SelectedNDArray`). Without them it would change a
+  // copy and leave `a` alone, silently. Every in-place operator needs one.
+
+  extension (a: SelectedNDArray[Float])
+    @targetName("maskedFloatAddArray")
+    inline def +=(b: NDArray[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedFloatAddNumber")
+    inline def +=(b: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedFloatSubtractArray")
+    inline def -=(b: NDArray[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedFloatSubtractNumber")
+    inline def -=(b: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedFloatMultiplyArray")
+    inline def *=(b: NDArray[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedFloatMultiplyNumber")
+    inline def *=(b: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedFloatDivideArray")
+    inline def /=(b: NDArray[Float]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedFloatDivideNumber")
+    inline def /=(b: Float): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+
 end NDArrayFloatOps

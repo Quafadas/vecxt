@@ -13,6 +13,8 @@ import vecxt.matrix.*
   * select rows or columns without copying, index the matrix instead: `m(0, ::)`.
   */
 object matrixUtil:
+  export vecxt.MatrixMapGuards.*
+
   /** A vertical direction, or an edge to start from: an argument of the directed versions of [[diag]].
     *
     * {{{

@@ -11,6 +11,8 @@ import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 
 object JvmIntMatrix:
+  export vecxt.IntMatrixPlatformGuards.*
+
   extension (m: Matrix[Int])
 
     // The six scalar ops below share one shape, mirroring `JvmFloatMatrix`'s equivalents: a whole-array SIMD fast path

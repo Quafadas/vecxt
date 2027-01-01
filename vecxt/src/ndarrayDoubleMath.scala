@@ -9,6 +9,7 @@ import vecxt.ndarrayOps.deepCopy
   * Arithmetic and the most used functions are in [[NDArrayDoubleOps]].
   */
 object NDArrayDoubleMath:
+  export vecxt.NDArrayDoubleMathGuards.*
 
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
   private def sinView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.sin(x))

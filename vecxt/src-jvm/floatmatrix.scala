@@ -11,6 +11,8 @@ import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
 import jdk.incubator.vector.*
 
 object JvmFloatMatrix:
+  export vecxt.FloatMatrixPlatformGuards.*
+  export vecxt.FloatMatmulGuards.*
 
   private final val spf = FloatVector.SPECIES_PREFERRED
   private final val spfl = spf.length()

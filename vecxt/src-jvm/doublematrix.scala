@@ -9,6 +9,8 @@ import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
 import jdk.incubator.vector.*
 
 object JvmDoubleMatrix:
+  export vecxt.DoubleMatrixPlatformGuards.*
+  export vecxt.DoubleMatmulGuards.*
 
   private final val spd = DoubleVector.SPECIES_PREFERRED
   private final val spdl = spd.length()

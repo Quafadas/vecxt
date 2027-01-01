@@ -4,6 +4,8 @@ import vecxt.MatrixInstance.*
 import vecxt.matrix.*
 
 object JsDoubleMatrix:
+  export vecxt.DoubleMatrixPlatformGuards.*
+  export vecxt.DoubleMatmulGuards.*
 
   extension (m: Matrix[Double])
 

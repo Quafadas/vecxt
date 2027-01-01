@@ -5,8 +5,8 @@ package vecxt
   * factory calls it.
   *
   * It checks that:
-  *   - the number of rows and the number of columns are positive. An empty matrix is rejected, unlike in
-  *     `Matrix(raw, rows, cols)`.
+  *   - the number of rows and the number of columns are positive. An empty matrix is rejected, unless the array is
+  *     empty too.
   *   - the offset is within the bounds of the backing array.
   *   - the smallest and the largest index that the matrix can reach, given its strides and offset, are within the
   *     bounds of the array.
@@ -41,6 +41,10 @@ object strideMatInstantiateCheck:
     * once, here, rather than being duplicated across every overload below.
     */
   private def checkLengths(length: Int, rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
+
+    // An empty matrix over an empty array has no elements to check. Arithmetic on an empty selection makes these.
+    if length == 0 && offset == 0 && rows >= 0 && cols >= 0 && (rows == 0 || cols == 0) then return
+    end if
 
     // Check basic dimension validity
     if rows <= 0 || cols <= 0 then throw InvalidMatrix(rows, cols, length)
