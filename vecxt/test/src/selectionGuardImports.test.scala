@@ -22,8 +22,7 @@ class SelectionGuardImportsSuite extends FunSuite:
     refused("import vecxt.DoubleMatrixElementwise.*; m(Array(0, 2), ::).`abs!`")
     refused("import vecxt.NDArrayDoubleMath.*; a(Array(0, 2), ::).`exp!`")
     refused("import vecxt.matrixUtil.*; m(Array(0, 2), ::).mapRowsInPlace(identity)")
-    val errors = typeCheckErrors("import vecxt.MatrixInstance.*; m(Array(0, 2), ::)(0, 0) = 1.0")
-    assert(errors.exists(_.message.contains("Ambiguous overload")))
+    refused("import vecxt.MatrixInstance.*; m(Array(0, 2), ::).updateInPlace(0 to 0, ::, Array(1.0, 2.0, 3.0))")
   }
 
   test("the operators are still rewritten") {

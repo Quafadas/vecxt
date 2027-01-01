@@ -9,7 +9,6 @@ import vecxt.ndarray.*
 import vecxt.ndarrayOps.readableWhileWriting
 
 object NDArrayBooleanIndexing:
-  export vecxt.NDArrayMaskGuards.*
 
   extension [A: ClassTag](arr: NDArray[A])
 

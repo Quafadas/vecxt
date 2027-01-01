@@ -123,10 +123,10 @@ object ndarray:
     @targetName("slice2")
     def apply(s0: SliceExtender, s1: SliceExtender): NDArray[A] = ndarrayOps.select(this, Seq(s0, s1))
 
-    /** Selects along each axis, where an `Array[Int]` picks any positions in any order. A view if those are
-      * consecutive, else a copy.
+    /** Selects along each axis, where an `Array[Int]` picks any positions in any order. The result is a copy, even if
+      * they are consecutive.
       *
-      * Either way `a(Array(0, 2), ::) += x` changes `a`, as do `-=`, `*=` and `/=`: see [[SelectedNDArray]]. A position
+      * Still, `a(Array(0, 2), ::) += x` changes `a`, as do `-=`, `*=` and `/=`: see [[SelectedNDArray]]. A position
       * selected twice is changed once.
       *
       * {{{
@@ -156,8 +156,7 @@ object ndarray:
 
   end NDArray
 
-  /** What `a(mask)` and `a(Array(0, 2), ::)` return: an ordinary `NDArray`, which may be a copy of the selected
-    * elements.
+  /** What `a(mask)` and `a(Array(0, 2), ::)` return: an ordinary `NDArray`, which is a copy of the selected elements.
     *
     * It has a type of its own only so that `a(mask) += x` can change `a`. The in-place operators do not compile on a
     * `SelectedNDArray`, and the compiler then rewrites `a(mask) += x` to `a(mask) = a(mask) + x`, evaluating `a` and
@@ -174,7 +173,8 @@ object ndarray:
     * a // => [1.0, 2.0, 3.0]
     * }}}
     *
-    * A selection by position is a view if its indices are consecutive, so there use `deepCopy` to be sure of a copy.
+    * It is a view only if what it was selected with has the type `RangeExtender`, and turns out to be a `Range` or
+    * `::`.
     */
   opaque type SelectedNDArray[A] <: NDArray[A] = NDArray[A]
 

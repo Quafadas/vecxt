@@ -3,7 +3,6 @@ package vecxt
 import scala.annotation.targetName
 import scala.reflect.ClassTag
 
-import vecxt.IntArraysX.*
 import vecxt.annotations.Thin
 import vecxt.broadcast.ShapeMismatchException
 import vecxt.broadcast.sameShape
@@ -11,8 +10,6 @@ import vecxt.ndarray.*
 import vecxt.rangeExtender.MatrixRange.*
 
 object ndarrayOps:
-  export vecxt.NDArrayWriteGuards.*
-
   def sameAndContiguousMemoryLayout(a: NDArray[?], b: NDArray[?]): Boolean =
     (a.isColMajor && b.isColMajor) || (a.isRowMajor && b.isRowMajor)
 
@@ -39,9 +36,7 @@ object ndarrayOps:
       selectors(k) match
         case _: ::.type    => // always a view
         case _: Range      => // a view: its step goes into the stride
-        case a: Array[Int] =>
-          if !a.contiguous then isView = false
-          end if
+        case _: Array[Int] => isView = false
       end match
       k += 1
     end while
@@ -69,7 +64,7 @@ object ndarrayOps:
             end if
             if r.isEmpty then 0 else r.start
             end if
-          case a: Array[Int] => if a.isEmpty then 0 else a(0)
+          case _: Array[Int] => 0 // not a view
         newOffset += start * arr.strides(k)
         k += 1
       end while
@@ -575,8 +570,8 @@ object ndarrayOps:
     @targetName("sliceAll")
     def apply(selectors: SliceExtender*): NDArray[A] = select(arr, selectors)
 
-    /** Multi-dimensional slice/select, where a selector may also be an `Array[Int]` → gather. That copies, unless the
-      * indices are consecutive, and if any selector needs a copy, the whole result is one.
+    /** Multi-dimensional slice/select, where a selector may also be an `Array[Int]` → gather. If any selector is one,
+      * the result is a copy.
       *
       * For two to four axes, `a(selectors) += x` changes `a` also when the selection is a copy. For any other number,
       * it does not compile.

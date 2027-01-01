@@ -6,20 +6,21 @@ import vecxt.matrix.*
 import vecxt.ndarray.*
 import vecxt.rangeExtender.MatrixRange.RangeExtender
 
-// What stops a selection which may be a copy being changed in place: there, whether the original changes would depend on
-// whether the selected indices happen to be consecutive.
+// What stops in-place operations on a selection which is a copy. In `m(Array(0, 2), ::).`exp!`` they would change only the
+// copy, which is then discarded.
 //
 // Each object here is exported by the one with the operations it guards, so that one import brings both. They cannot be
 // traits which it extends: the compiler prefers what an object defines to what it inherits, so operators would win
-// against their guards. Everything which writes to a `Matrix` or `NDArray` needs a guard. There are two kinds:
+// against their guards.
+//
+// Every in-place method and operator of `Matrix` and `NDArray` needs a guard. Setting elements, as in `s(0, 0) = 1.0`,
+// does not: it changes `s`, whether that is a copy or a view. There are two kinds of guard:
 //
 //   - Methods, such as `exp!`. The guard is chosen over the method, as its receiver is more specific, and is a compile
 //     error. It has to name the element type if the method does: a generic guard would not be more specific.
 //   - Operators, such as `+=`. The guard is exactly as specific as the operator, so that `m(rows, cols) += x` is
 //     ambiguous, and the compiler rewrites it to `m(rows, cols) = m(rows, cols) + x` (see `SelectedMatrix`). For that
 //     the object needs at least two guards for the operator (see `SelectionCopy.Nowhere`).
-//
-// `update`, which is `m(i, j) = x`, has so many overloads that its guards are ambiguous too. That is the error reported.
 //
 // The guards of the operators of `NDArray` are next to them.
 
@@ -366,23 +367,6 @@ end NDArrayBooleanGuards
 
 private[vecxt] object MatrixWriteGuards:
   extension [A](a: SelectedMatrix[A])
-    @targetName("selectedMatrixUpdateRowCol")
-    inline def update(rc: RowCol, value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedMatrixUpdate")
-    inline def update(row: Row, col: Col, value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedMatrixUpdateMask")
-    inline def update(idx: Matrix[Boolean], value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedMatrixUpdateWhere")
-    inline def update(fct: A => Boolean, value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedMatrixUpdateSelected")
-    inline def update(rows: RangeExtender, cols: RangeExtender, values: Matrix[A]): Unit =
-      scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedMatrixUpdateSelectedColumn")
-    inline def update(rows: RangeExtender, col: Int, values: Matrix[A]): Unit =
-      scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedMatrixUpdateSelectedRow")
-    inline def update(row: Int, cols: RangeExtender, values: Matrix[A]): Unit =
-      scala.compiletime.error(SelectionCopy.Write)
     @targetName("selectedMatrixUpdateInPlace")
     inline def updateInPlace(row: RangeExtender, col: RangeExtender, to: Array[A]): Unit =
       scala.compiletime.error(SelectionCopy.Write)
@@ -397,41 +381,3 @@ private[vecxt] object MatrixMapGuards:
     inline def mapColsInPlace(f: Array[A] => Array[A]): Unit = scala.compiletime.error(SelectionCopy.InPlaceMethod)
   end extension
 end MatrixMapGuards
-
-private[vecxt] object NDArrayWriteGuards:
-  extension [A](a: SelectedNDArray[A])
-    @targetName("selectedNDArrayUpdate1")
-    inline def update(i0: Int, value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdate2")
-    inline def update(i0: Int, i1: Int, value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdate3")
-    inline def update(i0: Int, i1: Int, i2: Int, value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdate4")
-    inline def update(i0: Int, i1: Int, i2: Int, i3: Int, value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdateAt")
-    inline def update(indices: Array[Int], value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdateSelected2")
-    inline def update(s0: RangeExtender, s1: RangeExtender, values: NDArray[A]): Unit =
-      scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdateSelected3")
-    inline def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, values: NDArray[A]): Unit =
-      scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdateSelected4")
-    inline def update(
-        s0: RangeExtender,
-        s1: RangeExtender,
-        s2: RangeExtender,
-        s3: RangeExtender,
-        values: NDArray[A]
-    ): Unit = scala.compiletime.error(SelectionCopy.Write)
-  end extension
-end NDArrayWriteGuards
-
-private[vecxt] object NDArrayMaskGuards:
-  extension [A](a: SelectedNDArray[A])
-    @targetName("selectedNDArrayUpdateMask")
-    inline def update(mask: NDArray[Boolean], value: A): Unit = scala.compiletime.error(SelectionCopy.Write)
-    @targetName("selectedNDArrayUpdateMaskValues")
-    inline def update(mask: NDArray[Boolean], values: NDArray[A]): Unit = scala.compiletime.error(SelectionCopy.Write)
-  end extension
-end NDArrayMaskGuards

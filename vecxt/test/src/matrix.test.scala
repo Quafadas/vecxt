@@ -324,7 +324,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("log! on submatrix (non-contiguous layout) mutates underlying array in place") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub: Matrix[Double] = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`log!`
     assertEqualsDouble(sub(0, 0), Math.log(3.0), 1e-10)
     assertEqualsDouble(sub(1, 0), Math.log(4.0), 1e-10)
@@ -393,7 +393,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("sqrt! on submatrix (non-contiguous layout) does not mutate elements outside the view") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub: Matrix[Double] = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`sqrt!`
     assertEqualsDouble(sub(0, 0), Math.sqrt(3.0), 1e-10)
     assertEqualsDouble(sub(2, 1), Math.sqrt(8.0), 1e-10)
@@ -426,7 +426,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("sin! on submatrix (non-contiguous layout) does not mutate elements outside the view") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub: Matrix[Double] = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`sin!`
     assertEqualsDouble(sub(0, 0), Math.sin(3.0), 1e-10)
     assertEqualsDouble(sub(2, 1), Math.sin(8.0), 1e-10)
@@ -452,7 +452,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("cos! on submatrix (non-contiguous layout) does not mutate elements outside the view") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub: Matrix[Double] = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`cos!`
     assertEqualsDouble(sub(0, 0), Math.cos(3.0), 1e-10)
     assertEqualsDouble(sub(2, 1), Math.cos(8.0), 1e-10)
@@ -475,7 +475,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("*= on submatrix mutates underlying array in place") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val s: Matrix[Double] = base(::, Array(1, 2)) // a view, as the indices are consecutive
+    val s = base(::, 1 to 2)
     s *= 3.0
     assertEqualsDouble(s(0, 0), 9.0, 1e-10)
     assertEqualsDouble(s(1, 0), 12.0, 1e-10)
@@ -1532,7 +1532,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("a gather result is a copy, independent of the source") {
     val src = gather3x3RowMajor
-    val gathered: Matrix[Double] = src(Array[Int](0, 2), ::)
+    val gathered = src(Array[Int](0, 2), ::)
     gathered(0, 0) = -99.0
     assertEqualsDouble(src(0, 0), 1.0, 1e-9)
   }

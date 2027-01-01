@@ -99,10 +99,7 @@ object IntArraysX:
       * `Array(0, 2, 4)` and `Array(0, 0)` are not. An empty or single-element array is vacuously contiguous, since
       * there is no adjacent pair to violate the property.
       *
-      * That edge case carries weight rather than being a curiosity: `Matrix.submatrix` and
-      * `Matrix.apply(rowRange, colRange)` use this to decide between returning a zero-copy view and gathering into a
-      * fresh array, so a single-index selection such as `mat(Array(1), ::)` takes the view path precisely because a
-      * one-element array answers `true` here.
+      * Selecting from a `Matrix` or `NDArray` with an array copies whatever this says.
       *
       * Not `inline`, for the same reason as [[select]]: the receiver is a concrete `Array[Int]`, so there is no
       * abstract element type for `inline` to specialise away.

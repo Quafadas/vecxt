@@ -15,10 +15,6 @@ class SelectedInPlaceMethodsSuite extends FunSuite:
   private inline def refused(inline code: String): Unit =
     assert(typeCheckErrors(code).exists(_.message.contains("may be a copy")), code)
 
-  /** Writing with `a(i, j) = x`, or an operator, is refused because it is ambiguous with its guard. */
-  private inline def tied(inline code: String): Unit =
-    assert(typeCheckErrors(code).exists(_.message.contains("Ambiguous overload")), code)
-
   private val md = Matrix(Array.tabulate(9)(_ / 10.0), 3, 3)
   private val mf = Matrix(Array.tabulate(9)(_ / 10.0f), 3, 3)
   private val mb = Matrix(Array.tabulate(9)(_ % 2 == 0), 3, 3)
@@ -156,58 +152,7 @@ class SelectedInPlaceMethodsSuite extends FunSuite:
     assert(typeChecks("md(0 to 1, ::).updateInPlace(0 to 0, ::, Array(1.0, 2.0, 3.0))"))
   }
 
-  private val rc: RowCol = (0, 0)
   private val sd = md(Array(0, 2), ::)
-  private val sa = ad(Array(0, 2), ::)
-  private val s1 = ad(ad > 0.1)
-  private val a3 = NDArray(Array.tabulate(8)(_.toDouble), Array(2, 2, 2))
-  private val s3 = a3(Array(0), ::, ::)
-  private val a4 = NDArray(Array.tabulate(16)(_.toDouble), Array(2, 2, 2, 2))
-  private val s4 = a4(Array(0), ::, ::, ::)
-
-  test("writing elements of a Matrix") {
-    tied("md(Array(0, 2), ::)(0, 0) = 1.0")
-    tied("sd(0, 0) = 1.0")
-    tied("sd(rc) = 1.0")
-    tied("sd(sd > 0.1) = 1.0")
-    tied("sd((x: Double) => x > 0.1) = 1.0")
-    tied("sd(0 to 1, ::) = md(0 to 1, ::)")
-    tied("sd(::, 1) = md(0 to 1, 1)")
-    tied("sd(1, ::) = md(1, ::)")
-    tied("sd(Array(0, 1), ::) += 1.0")
-    // The same on the original.
-    assert(typeChecks("md(0, 0) = 1.0"))
-    assert(typeChecks("md(rc) = 1.0"))
-    assert(typeChecks("md(md > 0.1) = 1.0"))
-    assert(typeChecks("md((x: Double) => x > 0.1) = 1.0"))
-    assert(typeChecks("md(0 to 1, ::) = md(0 to 1, ::)"))
-    assert(typeChecks("md(::, 1) = md(::, 1)"))
-    assert(typeChecks("md(1, ::) = md(1, ::)"))
-    assert(typeChecks("md(Array(0, 1), ::) += 1.0"))
-  }
-
-  test("writing elements of an NDArray") {
-    tied("s1(0) = 1.0")
-    tied("sa(0, 0) = 1.0")
-    tied("s3(0, 0, 0) = 1.0")
-    tied("s4(0, 0, 0, 0) = 1.0")
-    tied("sa(Array(0, 0)) = 1.0")
-    tied("sa(sa > 0.1) = 1.0")
-    tied("sa(sa > 0.1) = s1")
-    tied("sa(0 to 1, ::) = ad(0 to 1, ::)")
-    tied("s3(::, ::, ::) = a3")
-    tied("s4(::, ::, ::, ::) = a4")
-    tied("sa(sa > 0.1) += 1.0")
-    assert(typeChecks("ad(0, 0) = 1.0"))
-    assert(typeChecks("a3(0, 0, 0) = 1.0"))
-    assert(typeChecks("a4(0, 0, 0, 0) = 1.0"))
-    assert(typeChecks("ad(Array(0, 0)) = 1.0"))
-    assert(typeChecks("ad(ad > 0.1) = 1.0"))
-    assert(typeChecks("ad(ad > 0.1) = s1"))
-    assert(typeChecks("ad(0 to 1, ::) = ad(0 to 1, ::)"))
-    assert(typeChecks("a3(::, ::, ::) = a3"))
-    assert(typeChecks("a4(::, ::, ::, ::) = a4"))
-  }
 
   private val mi = Matrix(Array.tabulate(9)(identity), 3, 3)
   private val out = Matrix.zeros[Double]((2, 3))

@@ -253,16 +253,16 @@ object matrix:
 
     /** One column, as a view. */
     @targetName("sliceColumn")
-    def apply(rows: SliceExtender, col: Int): Matrix[A] = MatrixInstance.select(this, rows, Array(col))
+    def apply(rows: SliceExtender, col: Int): Matrix[A] = MatrixInstance.select(this, rows, col to col)
 
     /** One row, as a view. */
     @targetName("sliceRow")
-    def apply(row: Int, cols: SliceExtender): Matrix[A] = MatrixInstance.select(this, Array(row), cols)
+    def apply(row: Int, cols: SliceExtender): Matrix[A] = MatrixInstance.select(this, row to row, cols)
 
-    /** Selects any rows and columns: an `Array[Int]` may be out of order, repeated or sparse. A view if its indices are
-      * consecutive, else a dense column-major copy.
+    /** Selects any rows and columns: an `Array[Int]` may be out of order, repeated or sparse. The result is a dense
+      * column-major copy, even if the indices are consecutive.
       *
-      * Either way `m(Array(0, 2), ::) += x` changes `m`, as do `-=`, `*=` and `/=`: see [[SelectedMatrix]]. A position
+      * Still, `m(Array(0, 2), ::) += x` changes `m`, as do `-=`, `*=` and `/=`: see [[SelectedMatrix]]. A position
       * selected twice is changed once.
       *
       * {{{
@@ -283,11 +283,14 @@ object matrix:
     def apply(row: Int, cols: RangeExtender): SelectedMatrix[A] = MatrixInstance.select(this, Array(row), cols)
   end Matrix
 
-  /** What `m(Array(0, 2), ::)` returns: an ordinary `Matrix`, which may be a copy of the selected elements.
+  /** What `m(Array(0, 2), ::)` returns: an ordinary `Matrix`, which is a copy of the selected elements.
     *
     * Its type differs only so that `m(Array(0, 2), ::) += x` can change `m`, as [[vecxt.ndarray.SelectedNDArray]] does
-    * for `NDArray`. After `val s = m(Array(0, 2), ::)`, `s += x` is a compile error. To change only the copy, use
-    * `val s = m(Array(0, 2), ::).deepCopy`.
+    * for `NDArray`. After `val s = m(Array(0, 2), ::)`, `s += x` is a compile error. To change only the copy, give it
+    * the type `Matrix`: `val s: Matrix[Double] = m(Array(0, 2), ::)`.
+    *
+    * It is a view only if what it was selected with has the type `RangeExtender`, and turns out to be a `Range` or
+    * `::`.
     */
   opaque type SelectedMatrix[A] <: Matrix[A] = Matrix[A]
 
