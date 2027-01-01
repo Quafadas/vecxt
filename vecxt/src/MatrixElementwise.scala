@@ -2,7 +2,6 @@ package vecxt
 
 import scala.annotation.targetName
 
-import vecxt.MatrixInstance.*
 import vecxt.MatrixNDArrayBridge.*
 import vecxt.dimensionExtender.DimensionExtender.*
 import vecxt.matrix.*
@@ -35,6 +34,8 @@ private[vecxt] object MatrixForwarding:
 end MatrixForwarding
 
 object DoubleMatrixElementwise:
+  export vecxt.DoubleMatrixElementwiseGuards.*
+
   import MatrixForwarding.*
 
   // In place on a view: work out the result first, as the operands may overlap, then write it back.
@@ -268,6 +269,8 @@ object DoubleMatrixElementwise:
 end DoubleMatrixElementwise
 
 object FloatMatrixElementwise:
+  export vecxt.FloatMatrixElementwiseGuards.*
+
   import MatrixForwarding.*
 
   // In place on a view: work out the result first, as the operands may overlap, then write it back.

@@ -2,16 +2,30 @@ package vecxt
 
 /** Ranks from 1, ties sharing the average of the ranks they span. The kernel of `elementRanks` on every platform.
   *
+  * {{{
+  * Array(30.0, 10.0, 20.0, 10.0).elementRanks // => [4.0, 1.5, 3.0, 1.5]
+  * }}}
+  *
   * Sorts the values and their positions together, in primitive arrays. Sorting an `Array[(Double, Int)]` allocates a
   * tuple per element and compares through an `Ordering`; see `benchmark/src/ElementRanksBenchmark.scala`.
   *
   * -0.0 and 0.0 are a tie. NaNs rank above everything else and are not ties: they rank in the order they appear.
+  *
+  * {{{
+  * Array(Double.NaN, 5.0, Double.NaN, 7.0).elementRanks // => [3.0, 1.0, 4.0, 2.0]
+  * Array(0.0, -0.0, -1.0).elementRanks // => [2.5, 2.5, 1.0]
+  * }}}
   */
 private[vecxt] object ElementRanks:
 
   /** Runs of this length are insertion sorted before merging. */
   private final val Run = 16
 
+  /** The rank of each element of `vec`, in the order of `vec`, which is not changed.
+    *
+    * A merge sort, so it takes `O(n log n)` time for any input, and less for one that is already sorted. An empty array
+    * gives an empty result.
+    */
   def apply(vec: Array[Double]): Array[Double] =
     val n = vec.length
     val ranks = new Array[Double](n)
@@ -71,7 +85,15 @@ private[vecxt] object ElementRanks:
     ranks
   end apply
 
-  /** Ranks of `Float`s. Widening to `Double` is exact, so it changes neither the order nor the ties. */
+  /** Ranks of `Float`s. Widening to `Double` is exact, so it changes neither the order nor the ties.
+    *
+    * The ranks are rounded to `Float`. That is exact for up to 2²³ elements, and beyond that neighbouring ranks can
+    * become equal.
+    *
+    * {{{
+    * Array(0.5f, 0.25f, 0.5f).elementRanks // => [2.5, 1.0, 2.5]
+    * }}}
+    */
   def apply(vec: Array[Float]): Array[Float] =
     val n = vec.length
     val wide = new Array[Double](n)
@@ -90,6 +112,9 @@ private[vecxt] object ElementRanks:
     out
   end apply
 
+  /** Sorts each block of [[Run]] elements of the first `m` of `keys` by insertion, moving `order` along with them.
+    * Stable. `keys` must not hold a NaN.
+    */
   private def sortRuns(keys: Array[Double], order: Array[Int], m: Int): Unit =
     var lo = 0
     while lo < m do
@@ -112,7 +137,9 @@ private[vecxt] object ElementRanks:
     end while
   end sortRuns
 
-  /** Merges the sorted `[lo, mid)` and `[mid, hi)` of `keys` into `[lo, hi)` of `toKeys`, and `order` likewise. */
+  /** Merges the sorted `[lo, mid)` and `[mid, hi)` of `keys` into `[lo, hi)` of `toKeys`, and `order` likewise. Stable:
+    * of equal keys, the one from the first range comes first.
+    */
   private def merge(
       keys: Array[Double],
       order: Array[Int],
@@ -160,6 +187,9 @@ private[vecxt] object ElementRanks:
     end if
   end merge
 
+  /** Writes the rank of each of the first `m` sorted `keys` to `ranks`, at the position `order` gives. Equal keys all
+    * get the average of the ranks they span.
+    */
   private def assignRanks(keys: Array[Double], order: Array[Int], m: Int, ranks: Array[Double]): Unit =
     var start = 0
     while start < m do

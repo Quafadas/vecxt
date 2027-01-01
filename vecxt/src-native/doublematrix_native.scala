@@ -8,6 +8,9 @@ import vecxt.MatrixInstance.*
 import vecxt.matrix.*
 
 object NativeDoubleMatrix:
+  export vecxt.DoubleMatrixPlatformGuards.*
+  export vecxt.DoubleMatmulGuards.*
+
   extension (m: Matrix[Double])
     def *:*(bmat: Matrix[Boolean]): Matrix[Double] =
       sameDimMatCheck(m, bmat)

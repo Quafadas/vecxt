@@ -56,7 +56,7 @@ NDArray uses **0-based indexing**. Element at `(i₀, i₁, …, iₙ₋₁)` li
 
 ## Slicing and Views
 
-Slices, transposes and permutations return zero-copy views sharing the backing array — mutation is visible in the original. Gathering by an index array copies. Use `deepCopy` when you need an independent array.
+Slices, transposes and permutations return zero-copy views sharing the backing array — mutation is visible in the original. Gathering by an index array or a mask always copies, even if the indices are consecutive. Use `deepCopy` when you need an independent array.
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
