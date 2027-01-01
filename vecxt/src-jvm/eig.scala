@@ -53,8 +53,6 @@ object Eigenvalues:
     *   - A symmetric matrix is not treated specially, so the eigenvectors of equal eigenvalues need not be orthogonal.
     *   - Some matrices do not have n independent eigenvectors, such as `[[1, 1], [0, 1]]`. This is not reported, and
     *     `eigenVectors` is then singular, or nearly so.
-    *   - If the matrix holds an infinite element, this currently never returns. Check the input first if it may not be
-    *     finite.
     *
     * {{{
     * eig(Matrix.createDiagonal(Array(1.0, 5.0, -3.0))).eigenvalues // => [1.0, 5.0, -3.0]
@@ -72,7 +70,7 @@ object Eigenvalues:
     * @throws vecxt.MatrixNotSquareException
     *   if `m` is not square
     * @throws java.lang.IllegalArgumentException
-    *   if `m` contains NaN
+    *   if `m` contains NaN or an infinite element
     * @throws java.lang.ArithmeticException
     *   if the computation does not converge
     */
@@ -84,7 +82,8 @@ object Eigenvalues:
 
     // dgeev overwrites its input. Check the dense copy: `raw` of a view also holds elements that are not part of the view.
     val A = m.deepCopy
-    require(!A.raw.exists(_.isNaN), "Input matrix contains NaN values")
+    // LAPACK loops for ever on an infinite element.
+    require(A.raw.forall(java.lang.Double.isFinite(_)), "Input matrix contains NaN or infinite values")
 
     val n = m.rows
 
@@ -150,8 +149,7 @@ object Eigenvalues:
 
   /** The eigenvalues and the right eigenvectors of a square `Matrix[Float]`, in single precision (`sgeev`).
     *
-    * The layout of the results and the caveats are those of the version for `Double`: in particular, an infinite
-    * element currently makes this run for ever.
+    * The layout of the results and the caveats are those of the version for `Double`.
     *
     * {{{
     * val a = Matrix.fromRows(Array(2.0f, 1.0f), Array(0.0f, 3.0f))
@@ -172,7 +170,7 @@ object Eigenvalues:
     * @throws vecxt.MatrixNotSquareException
     *   if `m` is not square
     * @throws java.lang.IllegalArgumentException
-    *   if `m` contains NaN
+    *   if `m` contains NaN or an infinite element
     * @throws java.lang.ArithmeticException
     *   if the computation does not converge
     */
@@ -185,7 +183,8 @@ object Eigenvalues:
 
     // sgeev overwrites its input. Check the dense copy: `raw` of a view also holds elements that are not part of the view.
     val A = m.deepCopy
-    require(!A.raw.exists(_.isNaN), "Input matrix contains NaN values")
+    // LAPACK loops for ever on an infinite element.
+    require(A.raw.forall(java.lang.Float.isFinite(_)), "Input matrix contains NaN or infinite values")
 
     val n = m.rows
 
