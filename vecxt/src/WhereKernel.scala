@@ -6,7 +6,8 @@ import vecxt.ndarray.*
 private[vecxt] object WhereKernel:
 
   /** Fills `out`, in column-major order, with `x` where `condition` is true and `y` elsewhere. All three have the same
-    * shape, and `out` has the same runtime element type as `x.data` and `y.data`.
+    * shape, and `out` has the same runtime element type as `x.data` and `y.data`. `out` must have room for every
+    * element. The shapes are not checked here.
     */
   def apply[A](condition: NDArray[Boolean], x: NDArray[A], y: NDArray[A], out: Array[A]): Unit =
     // Reading an abstract `A` would box every element (vecxt/issues/105, check C6a), so recover the arrays' concrete
@@ -37,7 +38,11 @@ private[vecxt] object WhereKernel:
     end match
   end apply
 
-  /** Sets the first `n` elements of `out` where `condition` is true to the one element of `value`. */
+  /** Sets the first `n` elements of `out` where `condition` is true to the one element of `value`.
+    *
+    * The others keep their values. `condition` and `out` are read in the order of their arrays, so both must be laid
+    * out in the same way, and hold at least `n` elements.
+    */
   def assign[A](condition: Array[Boolean], value: Array[A], out: Array[A], n: Int): Unit =
     (out: Any) match
       case o: Array[Double] =>
@@ -56,6 +61,7 @@ private[vecxt] object WhereKernel:
     end match
   end assign
 
+  /** [[apply]] for one element type which has no SIMD version. */
   private inline def scalar[B](condition: NDArray[Boolean], x: NDArray[?], y: NDArray[?], out: Array[B]): Unit =
     val xs = x.data.asInstanceOf[Array[B]]
     val ys = y.data.asInstanceOf[Array[B]]
@@ -172,6 +178,7 @@ private[vecxt] object WhereKernel:
     end while
   end foreachRun
 
+  /** How far apart neighbours along the first axis are. Zero for a 0-d array, which has only one element. */
   private def step(a: NDArray[?]): Int = if a.ndim == 0 then 0 else a.strides(0)
 
   /** Whether elements in column-major order are one apart, or all the same element. */
