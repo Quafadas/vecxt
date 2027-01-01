@@ -8,8 +8,7 @@ import vecxt.matrix.*
   * matrix's elements in order, it delegates to the (SIMD on the JVM) array op and reuses `m.layout`; otherwise it walks
   * the view through `linearIndex`, and any new result is dense column-major.
   *
-  * A `Matrix[Boolean]` usually comes from a comparison, and serves as a mask. Every operation accepts a view. Caveat:
-  * `not`, `&&` and `||` currently throw [[InvalidMatrix]] for a matrix with no elements.
+  * A `Matrix[Boolean]` usually comes from a comparison, and serves as a mask. Every operation accepts a view.
   *
   * {{{
   * val m = Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))
