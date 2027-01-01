@@ -976,6 +976,28 @@ class MatrixExtensionSuite extends FunSuite:
     assertEquals(Matrix(Array.empty[Double], Int.MaxValue, 0).numel, 0)
   }
 
+  test("the dimension exceptions report shapes as (rows, cols)") {
+    val a = Matrix.zeros[Double]((2, 3))
+    val b = Matrix.zeros[Double]((4, 5))
+
+    def check(ex: MatrixDimensionMismatch) =
+      assertEquals((ex.aRows, ex.aCols, ex.bRows, ex.bCols), (2, 3, 4, 5))
+      assertEquals(ex.getMessage, "Matrix dimensions do not match. Matrix A : (2, 3), Matrix B : (4, 5)")
+    end check
+
+    check(intercept[MatrixDimensionMismatch](a @@ b))
+    check(intercept[MatrixDimensionMismatch](a +:+ b))
+    check(intercept[MatrixDimensionMismatch](a.horzcat(b)))
+    check(intercept[MatrixDimensionMismatch](a.vertcat(b)))
+
+    val ex = intercept[InvalidMatrix](Matrix(Array(1.0, 2.0, 3.0, 4.0), 2, 3))
+    assertEquals((ex.rows, ex.cols, ex.data), (2, 3, 4))
+    assertEquals(
+      ex.getMessage,
+      "Matrix dimensions do not match. Matrix A : (2, 3), is provided with data of length 4"
+    )
+  }
+
   test("invalid matrix fails to build") {
     val array = Array[Double](1.0, 2.0, 3.0, 4.0)
     intercept[InvalidMatrix](
