@@ -44,7 +44,8 @@ private[vecxt] object PearsonExtremes:
     ab / Math.sqrt(aa * bb)
   end rescaled
 
-  /** A factor that brings the largest absolute value in `v` to between 1 and 2, or to at least 2^-51 if it is subnormal.
+  /** A factor that brings the largest absolute value in `v` to between 1 and 2, or to at least 2^-51 if it is
+    * subnormal.
     *
     * A power of two, so that multiplying by it is exact. Any rounding would be relative to the elements, and so could
     * swamp a spread that is small next to the mean. Only elements some 300 orders of magnitude below the largest can
