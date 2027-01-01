@@ -238,7 +238,7 @@ class NDArrayElemWiseSuite extends FunSuite:
   test("in-place op throws on non-contiguous array") {
     val a = NDArray(Array(1.0, 2.0, 3.0, 4.0), Array(2, 2))
     val view = a.slice(0, 0, 1) // strided view, not contiguous
-    intercept[UnsupportedOperationException] {
+    intercept[InvalidNDArray] {
       view += NDArray(Array(1.0, 2.0), Array(1, 2))
     }
   }

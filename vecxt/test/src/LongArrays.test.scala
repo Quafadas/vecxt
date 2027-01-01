@@ -28,4 +28,10 @@ class LongArraysSharedSuite extends munit.FunSuite:
     val arr = Array(10L, 20L, 30L, 40L)
     val result = arr.select(Array(0, 2, 3))
     assertEquals(result.toSeq, Seq(10L, 30L, 40L))
+
+  // Exported from `vecxt.all`, a bare `length` turned a mistyped `a.length` into the SIMD lane count.
+  test("vecxt.all does not export the SIMD species or its lane count"):
+    assert(compileErrors("val n: Int = length").contains("Not found: length"))
+    assert(compileErrors("val s = spl").contains("Not found: spl"))
+
 end LongArraysSharedSuite

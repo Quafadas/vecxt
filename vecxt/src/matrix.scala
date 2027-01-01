@@ -1,7 +1,10 @@
 package vecxt
 import scala.annotation.publicInBinary
+import scala.annotation.targetName
 
 import vecxt.annotations.Thin
+import vecxt.rangeExtender.MatrixRange.RangeExtender
+import vecxt.rangeExtender.MatrixRange.SliceExtender
 
 /** The [[Matrix]] type, and the [[Layout]] that says how its elements are arranged in the array behind it.
   *
@@ -56,7 +59,7 @@ object matrix:
     * @param offset
     *   the array index of element `(0, 0)`
     * @param dataLength
-    *   the length of the whole backing array, which for a view is more than `numel`
+    *   the length of the whole backing array, which for a view may differ from `numel`
     * @param kind
     *   reserved, always [[Layout.Strided]]
     */
@@ -69,7 +72,7 @@ object matrix:
       val dataLength: Int,
       val kind: Byte
   ):
-    /** The number of elements, `rows * cols`. For a view this is less than `dataLength`. */
+    /** The number of elements, `rows * cols`. For a view this may differ from `dataLength`. */
     val numel: Int = rows * cols
 
     /** Whether the columns follow one another from the start of the array with no gaps, which is the default order.
@@ -330,6 +333,8 @@ object matrix:
     *   - It is mutable. `m(1, 0) = 7` changes the matrix in place.
     *   - Transposes and slices are views, which share `raw`. Writing to a view changes the matrix it came from, and the
     *     other way round. `deepCopy` gives an independent matrix.
+    *   - Selecting with an `Array[Int]`, as in `m(Array(0, 2), ::)`, gives a copy. Even so, `m(Array(0, 2), ::) += x`
+    *     changes `m`: see [[SelectedMatrix]].
     *   - For a view, `raw` is the array of the *whole* original matrix. Use `m.deepCopy.raw` for just the elements of
     *     `m`.
     *   - `==` compares references, not elements, so two matrices with the same contents are not equal.
@@ -396,7 +401,7 @@ object matrix:
     @Thin
     def offset: Int = layout.offset
 
-    /** The number of elements, `rows * cols`. For a view this is less than `raw.length`.
+    /** The number of elements, `rows * cols`. For a view this may differ from `raw.length`.
       *
       * {{{
       * val m = Matrix.zeros[Double]((2, 3))
@@ -461,7 +466,60 @@ object matrix:
       * unchanged: "rows: …, cols: …, rowStride: …, colStride: …, offset: …, data length: …".
       */
     def layoutString: String = layout.toString
+
+    // Selections are members, with no `using` clause, because the compiler rewrites `m(rows, cols) += x` to
+    // `m(rows, cols) = m(rows, cols) + x` only for members. As extension methods they would not take part.
+
+    /** The selected rows and columns, as a view: writing to it changes this matrix. An empty selection is a copy. */
+    @targetName("slice")
+    def apply(rows: SliceExtender, cols: SliceExtender): Matrix[A] = MatrixInstance.select(this, rows, cols)
+
+    /** One column, as a view. */
+    @targetName("sliceColumn")
+    def apply(rows: SliceExtender, col: Int): Matrix[A] = MatrixInstance.select(this, rows, col to col)
+
+    /** One row, as a view. */
+    @targetName("sliceRow")
+    def apply(row: Int, cols: SliceExtender): Matrix[A] = MatrixInstance.select(this, row to row, cols)
+
+    /** Selects any rows and columns: an `Array[Int]` may be out of order, repeated or sparse. The result is a dense
+      * column-major copy, even if the indices are consecutive.
+      *
+      * Still, `m(Array(0, 2), ::) += x` changes `m`, as do `-=`, `*=` and `/=`: see [[SelectedMatrix]]. A position
+      * selected twice is changed once.
+      *
+      * {{{
+      * val m = Matrix(Array(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), 3, 2)
+      * m(Array(0, 2), ::) += 10.0
+      * m // => [[11.0, 14.0], [2.0, 5.0], [13.0, 16.0]]
+      * }}}
+      */
+    @targetName("select")
+    def apply(rows: RangeExtender, cols: RangeExtender): SelectedMatrix[A] = MatrixInstance.select(this, rows, cols)
+
+    /** Any rows of one column. */
+    @targetName("selectColumn")
+    def apply(rows: RangeExtender, col: Int): SelectedMatrix[A] = MatrixInstance.select(this, rows, Array(col))
+
+    /** Any columns of one row. */
+    @targetName("selectRow")
+    def apply(row: Int, cols: RangeExtender): SelectedMatrix[A] = MatrixInstance.select(this, Array(row), cols)
   end Matrix
+
+  /** What `m(Array(0, 2), ::)` returns: an ordinary `Matrix`, which is a copy of the selected elements.
+    *
+    * Its type differs only so that `m(Array(0, 2), ::) += x` can change `m`, as [[vecxt.ndarray.SelectedNDArray]] does
+    * for `NDArray`. After `val s = m(Array(0, 2), ::)`, `s += x` is a compile error. To change only the copy, give it
+    * the type `Matrix`: `val s: Matrix[Double] = m(Array(0, 2), ::)`.
+    *
+    * It is a view only if what it was selected with has the type `RangeExtender`, and turns out to be a `Range` or
+    * `::`.
+    */
+  opaque type SelectedMatrix[A] <: Matrix[A] = Matrix[A]
+
+  private[vecxt] object SelectedMatrix:
+    def apply[A](m: Matrix[A]): SelectedMatrix[A] = m
+  end SelectedMatrix
 
   /** Factories that wrap an existing array as a [[Matrix]].
     *
@@ -494,12 +552,17 @@ object matrix:
       * Matrix(raw, 3, 3, rowStride = 3, colStride = 1) // throws IndexOutOfBoundsException
       * }}}
       *
-      * With a zero stride, several elements of the matrix are the same element of `raw`, so writing one changes them
-      * all.
+      * With a zero stride, several elements of the matrix are the same element of `raw`, so setting one changes them
+      * all. Methods that change the whole matrix in place, such as `+=`, throw [[UnsupportedLayoutException]] instead.
+      * Use `deepCopy` first.
       *
-      * Caveats: unlike `Matrix(raw, rows, cols)` this rejects a matrix with no rows or no columns. The bounds are
-      * checked in `Int` arithmetic, which currently wraps for strides and dimensions whose product passes
-      * `Int.MaxValue`, so a layout that large can be accepted although it does not fit.
+      * {{{
+      * val repeated = Matrix(Array(1.0, 2.0), 3, 2, rowStride = 0, colStride = 1)
+      * repeated += 1.0 // throws UnsupportedLayoutException
+      * repeated + 1.0 // => [[2.0, 3.0], [2.0, 3.0], [2.0, 3.0]]
+      * }}}
+      *
+      * Caveat: a matrix with no rows or no columns is rejected, unless `raw` is empty and `offset` is 0.
       *
       * @param rowStride
       *   how far apart in `raw` two vertically adjacent elements are
@@ -508,7 +571,7 @@ object matrix:
       * @param offset
       *   the index in `raw` of element `(0, 0)`
       * @throws vecxt.InvalidMatrix
-      *   if `rows` or `cols` is not positive
+      *   if `rows` or `cols` is negative, or is 0 when `raw` is not empty
       * @throws java.lang.IndexOutOfBoundsException
       *   if any element would be outside `raw`
       */
@@ -651,9 +714,6 @@ object matrix:
       * Matrix(Array(1, 2, 3, 4, 5, 6), 2, 3, 3, 1, 0) // => [[1, 2, 3], [4, 5, 6]]
       * Matrix(Array(1, 2, 3, 4, 5), 2, 3) // throws InvalidMatrix
       * }}}
-      *
-      * Caveat: `rows * cols` currently wraps, so dimensions whose product is a multiple of 2^32 pass the check with an
-      * empty array.
       *
       * @param raw
       *   the elements, which are shared with the matrix and not copied

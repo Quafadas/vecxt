@@ -5,6 +5,7 @@ import scala.annotation.targetName
 import vecxt.matrix.*
 
 object JsFloatMatrix:
+  export vecxt.FloatMatmulGuards.*
 
   extension (m: Matrix[Float])
 

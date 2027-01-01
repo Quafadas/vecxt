@@ -15,15 +15,17 @@ import vecxt.all.{*, given}
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
-| Create a 1D array | `NArray(1.0, 2.0, 3.0)` | `np.array([1., 2., 3.])` | `[1 2 3]` |
-| Create a 2D array/matrix | `Matrix(NArray(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), 2, 3)` | `np.array([[1., 2., 3.], [4., 5., 6.]])` | `[1 2 3; 4 5 6]` |
-| Array of zeros | `Matrix.zeros((3, 4))` | `np.zeros((3, 4))` | `zeros(3,4)` |
-| Array of ones | `Matrix.ones((3, 4))` | `np.ones((3, 4))` | `ones(3,4)` |
-| Random array | `NArray.tabulate(12)(_ => scala.util.Random.nextDouble())`  | `np.random.rand(12, 1)` | `rand(12,)` |
-| Identity matrix | `Matrix.eye(3)` | `np.eye(3)` | `eye(3)` |
+| Create a 1D array | `Array(1.0, 2.0, 3.0)` | `np.array([1., 2., 3.])` | `[1 2 3]` |
+| Create a 2D array/matrix | `Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))` | `np.array([[1., 2., 3.], [4., 5., 6.]])` | `[1 2 3; 4 5 6]` |
+| Array of zeros | `Matrix.zeros[Double]((3, 4))` | `np.zeros((3, 4))` | `zeros(3,4)` |
+| Array of ones | `Matrix.ones[Double]((3, 4))` | `np.ones((3, 4))` | `ones(3,4)` |
+| Random matrix | `Matrix.rand(12, 1)` | `np.random.rand(12, 1)` | `rand(12,1)` |
+| Identity matrix | `Matrix.eye[Double](3)` | `np.eye(3)` | `eye(3)` |
 | Get array dimensions | `m.rows, m.cols` or `m.shape` | `a.shape` | `size(a)` |
 | Number of elements | `m.numel` | `a.size` | `numel(a)` |
 | Element type of backing store | `m.elementClass` | `a.dtype` | `class(a)` |
+
+`Matrix(array, rows, cols)` takes its elements in column-major order: `Matrix(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), 2, 3)` is the 2D example above.
 
 `elementClass` reports the *runtime* element type, so it is the way to confirm your data is specialised: a `Matrix[Double]` should report `double`, and `java.lang.Object` means the values have been boxed into an `Object[]` somewhere upstream — which every downstream operation then inherits. It describes the representation, not whether your own generic code avoids boxing.
 
@@ -37,7 +39,7 @@ import vecxt.all.{*, given}
 | Access entire column | `m.col(j)` | `a[:, j]` | `a(:,j)` |
 | First 5 rows | `m(0 until 5, ::)` | `a[:5]` or `a[0:5, :]` | `a(1:5,:)` |
 | Last 5 rows | `m((m.rows-5) until m.rows, ::)` | `a[-5:]` | `a(end-4:end,:)` |
-| Submatrix | `m(0 to 3, 4 to 9)` | `a[0:3, 4:9]` | `a(1:3,5:9)` |
+| Submatrix | `m(0 until 3, 4 until 9)` | `a[0:3, 4:9]` | `a(1:3,5:9)` |
 | Reverse rows | `m(m.rows - 1 to 0 by -1, ::)` | `a[::-1,:]` | `a(end:-1:1,:)` or `flipud(a)` |
 | Transpose | `m.transpose` or `m.T` | `a.transpose()` or `a.T` | `a.'` |
 
@@ -45,17 +47,17 @@ import vecxt.all.{*, given}
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
-| Element-wise addition | `m + n` or `m += n` or `m +:+ n` | `a + b` | `a + b` |
-| Element-wise subtraction | `m - n` or `m -= n` or `m -:- n` | `a - b` | `a - b` |
-| Element-wise multiply | ` m * n or m.hadamard(n)` | `a * b` | `a .* b` |
-| Element-wise divide | `m /:/ n` | `a / b` | `a ./ b` |
+| Element-wise addition | `m + n` or `m +:+ n`, in place `m += n` | `a + b` | `a + b` |
+| Element-wise subtraction | `m - n` or `m -:- n`, in place `m -= n` | `a - b` | `a - b` |
+| Element-wise multiply | `m * n` or `m.hadamard(n)`, in place `m *= n` | `a * b` | `a .* b` |
+| Element-wise divide | `m / n` or `m /:/ n`, in place `m /= n` | `a / b` | `a ./ b` |
 | Scalar addition | `m + scalar` | `a + scalar` | `a + scalar` |
 | Scalar multiplication | `m * scalar` or `scalar * m` | `a * scalar` | `a * scalar` |
 | Scalar division | `m / scalar` | `a / scalar` | `a / scalar` |
-| Element-wise power | `vec ** 3.0` | `a**3` | `a.^3` |
-| Negate | `-vec` | `-a` | `-a` |
-| Absolute value | `vec.abs` | `np.abs(a)` | `abs(a)` |
-| Clip/clamp values | `vec.clamp(min, max)` | `np.clip(a, min, max)` | `max(min, min(a, max))` |
+| Element-wise power | `vec ** 3.0` or `m ** 3.0` | `a**3` | `a.^3` |
+| Negate | `-vec` or `-m` | `-a` | `-a` |
+| Absolute value | `vec.abs` or `m.abs` | `np.abs(a)` | `abs(a)` |
+| Clip/clamp values | `vec.clamp(min, max)` or `m.clamp(min, max)` | `np.clip(a, min, max)` | `max(min, min(a, max))` |
 
 
 ## Matrix Operations
@@ -63,7 +65,7 @@ import vecxt.all.{*, given}
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
 | Matrix multiplication | `m @@ n` or `m.matmul(n)` | `a @ b` | `a * b` |
-| Matrix-vector multiply | `m @@ v` | `a @ v` | `a * v` |
+| Matrix-vector multiply | `m * v` | `a @ v` | `a * v` |
 | Dot product | `vec.dot(vec2)` | `np.dot(a, b)` or `a @ b` | `dot(a,b)` |
 | Outer product | `vec.outer(vec2)` | `np.outer(a, b)` | `a * b.'` or `a(:) * b(:).'` |
 | Determinant | `m.det` | `np.linalg.det(a)` | `det(a)` |
@@ -71,12 +73,14 @@ import vecxt.all.{*, given}
 | Matrix inverse | `m.inv` | `np.linalg.inv(a)` | `inv(a)` |
 | SVD | `val (u, s, v_t) = svd(m)` | `U, S, Vh = np.linalg.svd(a)` | `[U,S,V]=svd(a)` |
 | Pseudo-inverse | `pinv(m)` | `np.linalg.pinv(a)` | `pinv(a)` |
-| Matrix rank | `m.rank` or `rank(m)` | `np.linalg.matrix_rank(a)` | `rank(a)` |
+| Matrix rank | `rank(m)` | `np.linalg.matrix_rank(a)` | `rank(a)` |
 | Solve linear system | `solve(a,b)` | `np.linalg.solve(a, b)` | `a\b` |
 | Eigenvalues/vectors | `eig(m)` | `D, V = np.linalg.eig(a)` | `[V,D]=eig(a)` |
 | Cholesky decomposition | `cholesky(m)` | `np.linalg.cholesky(a)` | `chol(a)` |
-| LU decomposition | `val (l, u, p) = lu(m)` | `P, L, U = scipy.linalg.lu(a)` | `[L,U,P]=lu(a)` |
-| QR decomposition | `val (q, r) = qr(m)` | `Q, R = np.linalg.qr(a)` | `[Q,R]=qr(a,0)` |
+| LU decomposition (`p` holds row swaps, not a matrix) | `val (l, u, p) = lu(m)` | `P, L, U = scipy.linalg.lu(a)` | `[L,U,P]=lu(a)` |
+| QR decomposition | `val (q, r) = qr(m)` | `Q, R = np.linalg.qr(a, mode='complete')` | `[Q,R]=qr(a)` |
+
+These take a `Matrix[Double]` or a `Matrix[Float]`, which uses the single precision LAPACK routines. `svd`, `pinv`, `rank`, `solve`, `eig`, `cholesky`, `lu` and `qr` are only on the JVM so far: on JS and Native they are compile errors.
 
 
 ## Reductions and Aggregations
@@ -84,18 +88,28 @@ import vecxt.all.{*, given}
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
 | Sum all elements | `m.sum` or `vec.sumSIMD` | `a.sum()` | `sum(a(:))` |
-| Sum along rows | `m.sum(0)` or `m.sum(Dimension.Rows)` | `a.sum(axis=0)` | `sum(a)` |
-| Sum along columns | `m.sum(1)` or `m.sum(Dimension.Cols)` | `a.sum(axis=1)` | `sum(a,2)` |
+| Sum of each row | `m.sum(Dimension.Rows)` or `m.sum(1)` | `a.sum(axis=1, keepdims=True)` | `sum(a,2)` |
+| Sum of each column | `m.sum(Dimension.Cols)` or `m.sum(0)` | `a.sum(axis=0, keepdims=True)` | `sum(a,1)` |
 | Mean | `m.mean` | `a.mean()` | `mean(a(:))` |
-| Max | `m.raw.max` or `vec.max` | `a.max()` | `max(a(:))` |
-| Max along rows | `m.max(Dimension.Rows)` | `a.max(axis=0)` | `max(a)` |
-| Max along columns | `m.max(Dimension.Cols)` | `a.max(axis=1)` | `max(a,[],2)` |
+| Max | `m.max` or `vec.max` | `a.max()` | `max(a(:))` |
+| Max of each row | `m.max(Dimension.Rows)` | `a.max(axis=1, keepdims=True)` | `max(a,[],2)` |
+| Max of each column | `m.max(Dimension.Cols)` | `a.max(axis=0, keepdims=True)` | `max(a,[],1)` |
 | Element-wise max | `m.maximum(b)` | `np.maximum(a, b)` | `max(a,b)` |
-| Min | `m.raw.min` or `vec.min` | `a.min()` | `min(a(:))` |
-| Min along axis | `m.min(Dimension.Rows)` or `m.min(Dimension.Cols)` | `a.min(axis=0)` | `min(a)` |
-| Argmax | `vec.argmax` | `a.argmax()` | `[~,idx]=max(a(:))` |
-| Argmin | `vec.argmin` | `a.argmin()` | `[~,idx]=min(a(:))` |
+| Element-wise min | `m.minimum(b)` | `np.minimum(a, b)` | `min(a,b)` |
+| Min | `m.min` or `vec.min` | `a.min()` | `min(a(:))` |
+| Min of each row | `m.min(Dimension.Rows)` | `a.min(axis=1, keepdims=True)` | `min(a,[],2)` |
+| Variance, standard deviation (population) | `m.variance`, `m.std` or `vec.variance`, `vec.std` | `a.var()`, `a.std()` | `var(a(:),1)`, `std(a(:),1)` |
+| Argmax | `vec.argmax` or `m.argmax` | `a.argmax()` | `[~,idx]=max(a(:))` |
+| Argmin | `vec.argmin` or `m.argmin` | `a.argmin()` | `[~,idx]=min(a(:))` |
 | Argsort | `vec.argsort` | `a.argsort()` | `[~,idx]=sort(a(:))` |
+
+`mean`, `product`, `variance`, `std`, `norm`, `argmax` and `argmin` take a dimension too.
+
+A number is NumPy's `axis`, the one the reduction removes, for both `Matrix` and `NDArray`: `m.sum(0)` gives one result per column. `Dimension.Rows` and `Dimension.Cols` say what there is a result *for*, so `Dimension.Rows` is the same as `1`. A `Matrix` stays 2D, as with `keepdims=True`.
+
+**Changed:** before this, the numbers on `Matrix` were the other way round. `Dimension.Rows` and `Dimension.Cols` give what they always did.
+
+`m.argmax` counts in column-major order, where NumPy counts in row-major order.
 
 ## Norms and Distances
 
@@ -111,21 +125,24 @@ import vecxt.all.{*, given}
 |-----------|-------|-------|--------|
 | Exponential | `vec.exp` or `m.exp` | `np.exp(a)` | `exp(a)` |
 | Natural logarithm | `vec.log` or `m.log` | `np.log(a)` | `log(a)` |
-| Log base 10 | `vec.log10` | `np.log10(a)` | `log10(a)` |
+| Log base 10 | `vec.log10` or `m.log10` | `np.log10(a)` | `log10(a)` |
 | Square root | `vec.sqrt` or `m.sqrt` | `np.sqrt(a)` | `sqrt(a)` |
 | Sine | `vec.sin` or `m.sin` | `np.sin(a)` | `sin(a)` |
 | Cosine | `vec.cos` or `m.cos` | `np.cos(a)` | `cos(a)` |
-| Tangent | `vec.tan` | `np.tan(a)` | `tan(a)` |
-| Arcsine | `vec.asin` | `np.arcsin(a)` | `asin(a)` |
-| Arccosine | `vec.acos` | `np.arccos(a)` | `acos(a)` |
-| Arctangent | `vec.atan` | `np.arctan(a)` | `atan(a)` |
-| Hyperbolic sine | `vec.sinh` | `np.sinh(a)` | `sinh(a)` |
-| Hyperbolic cosine | `vec.cosh` | `np.cosh(a)` | `cosh(a)` |
-| Hyperbolic tangent | `vec.tanh` | `np.tanh(a)` | `tanh(a)` |
+| Tangent | `vec.tan` or `m.tan` | `np.tan(a)` | `tan(a)` |
+| Arcsine | `vec.asin` or `m.asin` | `np.arcsin(a)` | `asin(a)` |
+| Arccosine | `vec.acos` or `m.acos` | `np.arccos(a)` | `acos(a)` |
+| Arctangent | `vec.atan` or `m.atan` | `np.arctan(a)` | `atan(a)` |
+| Hyperbolic sine | `vec.sinh` or `m.sinh` | `np.sinh(a)` | `sinh(a)` |
+| Hyperbolic cosine | `vec.cosh` or `m.cosh` | `np.cosh(a)` | `cosh(a)` |
+| Hyperbolic tangent | `vec.tanh` or `m.tanh` | `np.tanh(a)` | `tanh(a)` |
+| `exp(x) - 1`, `log(1 + x)` | `vec.expm1`, `vec.log1p` | `np.expm1(a)`, `np.log1p(a)` | `expm1(a)`, `log1p(a)` |
+| Cube root | `vec.cbrt` or `m.cbrt` | `np.cbrt(a)` | `nthroot(a,3)` |
+| Sigmoid | `vec.sigmoid` or `m.sigmoid` | `scipy.special.expit(a)` | `1 ./ (1 + exp(-a))` |
 
 
 
-In vecxt, each of these function has an "in-place" counterpart that returns unit. e.g. `vec.sin!` which modifies the original vector in place. This may be helpful for performance reasons to avoid memory allocation.
+In vecxt, each of these functions has an "in-place" counterpart that returns unit, e.g. ``vec.`sin!` `` (the backticks are needed), which modifies the original vector in place. This may be helpful for performance reasons to avoid memory allocation.
 
 Such operations can also be called via `tan(vec)`, `exp(matrix)`, etc.
 
@@ -133,7 +150,7 @@ Such operations can also be called via `tan(vec)`, `exp(matrix)`, etc.
 
 Is not supported in an "implicit" fashion. Look at the methods;
 
-`mapRows`, `mapColumns`, `mapRowsToScalar`, `mapColumnsToScalar`, etc. for explict alternatives to broadcasting. Jury still out on this but I never liked implicit broadcasting so it isn't implemented.
+`mapRows`, `mapCols`, `mapRowsToScalar`, `mapColsToScalar`, etc. for explict alternatives to broadcasting. Jury still out on this but I never liked implicit broadcasting so it isn't implemented.
 
 ## Logical Operations
 
@@ -142,14 +159,16 @@ Is not supported in an "implicit" fashion. Look at the methods;
 | Element-wise AND | `a && b` | `np.logical_and(a,b)` | `a & b` |
 | Element-wise OR | `a \|\| b` | `np.logical_or(a,b)` | `a \| b` |
 | Element-wise NOT | `not(a)` | `np.logical_not(a)` | `~a` |
-| Element-wise comparison > | `a > b` or `a.gt(b)` | `a > b` | `a > b` |
-| Element-wise comparison < | `a < b` or `a.lt(b)` | `a < b` | `a < b` |
-| Element-wise comparison >= | `a >= b` or `a.gte(b)` | `a >= b` | `a >= b` |
-| Element-wise comparison <= | `a <= b` or `a.lte(b)` | `a <= b` | `a <= b` |
+| Element-wise comparison > | `a > b` | `a > b` | `a > b` |
+| Element-wise comparison < | `a < b` | `a < b` | `a < b` |
+| Element-wise comparison >= | `a >= b` | `a >= b` | `a >= b` |
+| Element-wise comparison <= | `a <= b` | `a <= b` | `a <= b` |
 | Element-wise equality | `a =:= b` | `a == b` | `a == b` |
 | Element-wise inequality | `a !:= b` | `a != b` | `a ~= b` |
-| Find indices where true | `idx.logicalIdx(...)` | `np.nonzero(a > 0.5)` | `find(a > 0.5)` |
+| Find indices where true | `idx.indices.filter(idx(_))` | `np.nonzero(a > 0.5)` | `find(a > 0.5)` |
 | Boolean indexing | `a.mask(a > 2.0)` | `a[a > 0.5]` | `a(a > 0.5)` |
+| Update where true (`NDArray`) | `a(a > 0.5) += 1.0` | `a[a > 0.5] += 1` | `a(a > 0.5) = a(a > 0.5) + 1` |
+| Update chosen rows (`Matrix`, `NDArray`) | `m(Array(0, 2), ::) += 1.0` | `a[[0, 2], :] += 1` | `a([1 3], :) = a([1 3], :) + 1` |
 | Count true values | `(a > 2.0).trues` | `np.sum(a > 0.5)` | `sum(a > 0.5)` |
 
 ## Array / Matrix Manipulation
@@ -157,23 +176,23 @@ Is not supported in an "implicit" fashion. Look at the methods;
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
 | Extract diagonal | `m.diag` | `np.diag(a)` | `diag(a)` |
-| Create diagonal matrix | `Matrix.createDiag(a)` | `np.diag(v)` | `diag(v,0)` |
+| Create diagonal matrix | `Matrix.createDiagonal(a)` | `np.diag(v)` | `diag(v,0)` |
 | Tile Matrix | `Matrix.tile(m, m, n)` | `np.tile(a, (m, n))` | `repmat(a, m, n)` |
 | Unique values | `vec.unique` | `np.unique(a)` | `unique(a)` |
-| Sort | `narr.sort(vec)()` | `np.sort(a)` | `sort(a)` |
-| Horizontal concatenation | `m.horzcat(n)` or `horzcat(m, n)` | `np.hstack([a, b])` or `np.concatenate([a,b], axis=1)` | `horzcat(a,b)` or `[a b]` |
-| Vertical concatenation | `m.vertcat(n)` or `vertcat(m, n)` | `np.vstack([a, b])` or `np.concatenate([a,b], axis=0)` | `vertcat(a,b)` or `[a; b]` |
-| Repeat array | `NArray.tabulate(vec.length * n)(i => vec(i % vec.length))` | `np.tile(a, n)` or `np.repeat(a, n)` | `repmat(a, 1, n)` or `repelem(a, n)` |
+| Sort | `vec.sorted` | `np.sort(a)` | `sort(a)` |
+| Horizontal concatenation | `m.horzcat(n)` | `np.hstack([a, b])` or `np.concatenate([a,b], axis=1)` | `horzcat(a,b)` or `[a b]` |
+| Vertical concatenation | `m.vertcat(n)` | `np.vstack([a, b])` or `np.concatenate([a,b], axis=0)` | `vertcat(a,b)` or `[a; b]` |
+| Repeat array | `Array.tabulate(vec.length * n)(i => vec(i % vec.length))` | `np.tile(a, n)` | `repmat(a, 1, n)` |
 
 
 ## Special Operations
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
-| Copy array | `vec.clone()` or `narr.copy(vec)` | `a.copy()` | `b = a` (MATLAB copies by value) |
+| Copy array | `vec.clone()` or `m.deepCopy` | `a.copy()` | `b = a` (MATLAB copies by value) |
 | Copy assignment (view vs copy) | `val b = a` (reference) | `b = a` (reference) | `b = a` (copy) |
 | Linspace | `linspace(1,3,4)` | `np.linspace(1, 3, 4)` | `linspace(1,3,4)` |
-| Increments (diff) | `vec.increments` | `np.diff(a)` | `diff(a)` |
+| Increments (diff) | `vec.increments` (keeps the first element) | `np.diff(a, prepend=0)` | `diff([0 a])` |
 | Log-sum-exp | `vec.logSumExp` | `scipy.special.logsumexp(a)` | N/A |
 | Product except self| `vec.productExceptSelf` | `np.prod(a) / a` | `prod(a) ./ a` |
 
@@ -182,8 +201,7 @@ Is not supported in an "implicit" fashion. Look at the methods;
 - **vecxt**: Cross-platform (JVM, JS, Native) Scala 3 library optimizing for SIMD on JVM
 - **NumPy**: Python's numerical computing library
 - **MATLAB**: Commercial numerical computing environment
-- **???**: Feature not yet implemented or discovered in vecxt
 - **Indexing**: vecxt and NumPy use 0-based indexing; MATLAB uses 1-based indexing
 - **Copy semantics**: vecxt and NumPy use reference semantics by default (need explicit copy); MATLAB copies by value
 - **Column vs Row major**: vecxt uses column-major by default, NumPy uses row-major by default
-- **In-place operations**: vecxt supports in-place operations with `!` suffix (e.g., `abs!`, `exp!`)
+- **In-place operations**: vecxt supports in-place operations with `!` suffix (e.g., ``vec.`abs!` ``, ``vec.`exp!` ``)

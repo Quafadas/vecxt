@@ -495,6 +495,12 @@ object floatarrays:
       (maxVal + Math.log(sumExp)).toFloat
     end logSumExp
 
+    def =:=(num: Float): Array[Boolean] =
+      logicalIdx((a, b) => a == b, num)
+
+    def !:=(num: Float): Array[Boolean] =
+      logicalIdx((a, b) => a != b, num)
+
     def <(num: Float): Array[Boolean] =
       logicalIdx((a, b) => a < b, num)
 
@@ -570,18 +576,6 @@ object floatarrays:
   extension (vec: Array[Float])
 
     def toFloat32 = Float32Array.from(js.Array(vec*))
-
-    def apply(index: Array[Boolean]): Array[Float] =
-      val truely = index.trues
-      val newVec = Array.ofDim[Float](truely)
-      var j = 0
-      for i <- 0 until index.length do
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
 
     def mean: Float =
       (vec.sum / vec.length).toFloat
@@ -733,7 +727,9 @@ object floatarrays:
     def elementRanks: Array[Float] = ElementRanks(vec)
 
     def covariance(thatVector: Array[Float]): Float =
-      (JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)).toFloat
+      dimCheck(vec, thatVector)
+      val cv = JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean)
+      (cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)).toFloat
     end covariance
 
     inline def `zeroWhere!`(

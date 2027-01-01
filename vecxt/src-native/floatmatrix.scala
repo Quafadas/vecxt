@@ -8,6 +8,7 @@ import org.ekrich.blas.unsafe.blasEnums
 import vecxt.matrix.*
 
 object NativeFloatMatrix:
+  export vecxt.FloatMatmulGuards.*
 
   extension (m: Matrix[Float])
 
