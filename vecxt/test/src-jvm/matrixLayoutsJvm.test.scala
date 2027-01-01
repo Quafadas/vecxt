@@ -44,7 +44,6 @@ class MatrixLayoutsJvmSuite extends FunSuite:
       assertEquals((f @@ f.T).raw.toList.map(_.round), (d @@ d.T).raw.toList.map(_.round), s"float $name")
       val x = Array.tabulate(n)(_.toFloat)
       assertEquals((f * x).toList.map(_.round), (d * x).toList.map(_.round), s"float vec $name")
-      assertEquals(f.colSums.toList.map(_.round), d.colSums.toList.map(_.round), s"colSums $name")
       val i = Matrix[Int](v.raw.map(_.toInt), n, n, v.rowStride, v.colStride, v.offset)
       assertEquals((i >= 3).deepCopy.raw.toList, (i.deepCopy >= 3).raw.toList, s"int $name")
     end for

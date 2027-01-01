@@ -95,8 +95,8 @@ class MnistBenchmark extends BLASBenchmark:
     val m_inv = 1.0f / bs
     dw1 = m_inv * (xT @@ dz1)
     dw2 = m_inv * (a1T @@ dz2)
-    db1 = dz1.colSums.tap(_ *= m_inv)
-    db2 = dz2.colSums
+    db1 = dz1.sum(Dimension.Cols).raw.tap(_ *= m_inv)
+    db2 = dz2.sum(Dimension.Cols).raw
     ()
   end setup
 
@@ -166,7 +166,7 @@ class MnistBenchmark extends BLASBenchmark:
 
   @Benchmark
   def bwd_04_db2_col_sum(bh: Blackhole): Array[Float] =
-    val result = dz2.colSums
+    val result = dz2.sum(Dimension.Cols).raw
     bh.consume(result)
     result
   end bwd_04_db2_col_sum
@@ -205,7 +205,7 @@ class MnistBenchmark extends BLASBenchmark:
 
   @Benchmark
   def bwd_09_db1_col_sum(bh: Blackhole): Array[Float] =
-    val result = dz1.colSums
+    val result = dz1.sum(Dimension.Cols).raw
     result *= (1.0f / bs)
     bh.consume(result)
     result
@@ -216,11 +216,11 @@ class MnistBenchmark extends BLASBenchmark:
     val m_inv = 1.0f / bs
     val dz2_ = a2 - yBatch
     val dw2_ = m_inv * (a1T @@ dz2_)
-    val db2_ = dz2_.colSums
+    val db2_ = dz2_.sum(Dimension.Cols).raw
     val dz1_ = (dz2_ @@ w2T)
     dz1_.raw.`zeroWhere!`(z1.raw, 0.0f, ComparisonOp.LE)
     val dw1_ = m_inv * (xT @@ dz1_)
-    val db1_ = dz1_.colSums.tap(_ *= m_inv)
+    val db1_ = dz1_.sum(Dimension.Cols).raw.tap(_ *= m_inv)
     bh.consume(dw1_)
   end bwd_full_backward
 
@@ -266,11 +266,11 @@ class MnistBenchmark extends BLASBenchmark:
     // Backward
     val dz2_ = a2_ - yBatch
     val dw2_ = m_inv * (a1_.transpose @@ dz2_)
-    val db2_ = dz2_.colSums
+    val db2_ = dz2_.sum(Dimension.Cols).raw
     val dz1_ = dz2_ @@ w2.transpose
     dz1_.raw.`zeroWhere!`(z1_.raw, 0.0f, ComparisonOp.LE)
     val dw1_ = m_inv * (xBatch.transpose @@ dz1_)
-    val db1_ = dz1_.colSums.tap(_ *= m_inv)
+    val db1_ = dz1_.sum(Dimension.Cols).raw.tap(_ *= m_inv)
     // Update (consume results)
     bh.consume(dw1_)
     bh.consume(dw2_)

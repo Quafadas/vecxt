@@ -46,6 +46,21 @@ class ArrayExtensionSuite extends munit.FunSuite:
 
   }
 
+  test("unique does not add a NaN") {
+    for n <- 1 to 4 do
+      val result = Array.tabulate[Double](n)(_ => Double.NaN).unique
+      assertEquals(result.length, n)
+      assert(result.forall(_.isNaN))
+    end for
+
+    val mixed = Array[Double](2.0, Double.NaN, Double.NaN, 1.0).unique
+    assertEquals(mixed.length, 4)
+    assertEquals(mixed(0), 1.0)
+    assertEquals(mixed(1), 2.0)
+    assert(mixed(2).isNaN)
+    assert(mixed(3).isNaN)
+  }
+
   test("fma") {
     val v1 = Array[Double](1.0, 2.0, 3.0, 4.0, 5.0)
     val result = v1.fma(2.0, 1.0)

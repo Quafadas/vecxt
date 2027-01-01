@@ -6,6 +6,7 @@ import vecxt.matrix.*
 
 /** Cross-platform `Matrix[Int]` operations. The matrix product runs on `IntGemm`, which each platform supplies. */
 object IntMatrix:
+  export vecxt.IntMatmulGuards.*
 
   extension (m: Matrix[Int])
 

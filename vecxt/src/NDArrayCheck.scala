@@ -1,6 +1,7 @@
 package vecxt
 
 import vecxt.ndarray.NDArray
+import vecxt.ndarray.shapeProduct
 
 /** strideNDArrayCheck validates construction of an NDArray with arbitrary strides and offset.
   *
@@ -107,7 +108,7 @@ object strideNDArrayCheck:
   end apply
 end strideNDArrayCheck
 
-/** dimNDArrayCheck validates that the product of shape dimensions equals data.length.
+/** dimNDArrayCheck validates that no dimension is negative, and that their product equals data.length.
   *
   * `NDArray(data, shape)` calls this.
   */
@@ -119,23 +120,17 @@ object dimNDArrayCheck:
     * vecxt.dimNDArrayCheck(Array(1, 2, 3), Array(2, 3)) // throws InvalidNDArray
     * }}}
     *
-    * Caveat: only the product is checked. Dimensions of 0 are accepted, for an empty array. Two negative dimensions, or
-    * a product that overflows an `Int`, can currently pass.
+    * Dimensions of 0 are accepted, for an empty array.
     *
     * @throws vecxt.InvalidNDArray
-    *   if the product of `shape` is not the length of `data`
+    *   if a dimension is negative, or the product of `shape` is not the length of `data`
     */
   def apply[A](
       data: Array[A],
       shape: Array[Int]
   ): Unit =
 
-    var prod = 1
-    var i = 0
-    while i < shape.length do
-      prod *= shape(i)
-      i += 1
-    end while
+    val prod = shapeProduct(shape)
     val dataLength = genericArray.length(data)
     if prod != dataLength then
       throw InvalidNDArray(

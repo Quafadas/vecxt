@@ -40,4 +40,15 @@ class MaskSizesSuite extends munit.FunSuite:
       check(a || b, n, "||")(i => a(i) || b(i))
     end for
   }
+
+  test("&& and || throw when the lengths differ") {
+    // Lengths around the word and vector sizes, so that a short operand can end inside a grouped loop or after it.
+    val lengths = List(0, 1, 2, 7, 8, 9, 16, 33, 64, 65)
+    for n <- lengths; m <- lengths if n != m; x <- List(true, false); y <- List(true, false) do
+      val a = Array.fill(n)(x)
+      val b = Array.fill(m)(y)
+      intercept[VectorDimensionMismatch](a && b)
+      intercept[VectorDimensionMismatch](a || b)
+    end for
+  }
 end MaskSizesSuite
