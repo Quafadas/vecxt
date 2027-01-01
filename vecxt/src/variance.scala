@@ -17,8 +17,7 @@ enum VarianceMode:
   case Population
 
   /** Divides by `n - 1`, which is Bessel's correction. This is the unbiased estimate of a variance from an independent
-    * sample. It is undefined for a single value, for which the result is NaN. For an empty array the variance is
-    * currently `-0.0`, where the population variance is NaN.
+    * sample. It is undefined for fewer than two values, for which the result is NaN.
     */
   case Sample
 end VarianceMode
@@ -32,12 +31,13 @@ object VarianceMode:
     * VarianceMode.denominator(5, VarianceMode.Sample) // => 4.0
     * }}}
     *
-    * Caveat: nothing is checked. In `Sample` mode it is 0 for one value and -1 for none.
+    * It is never negative: in `Sample` mode it is 0 for one value and also for none, so that dividing by it gives NaN
+    * in both cases.
     */
   def denominator(length: Int, mode: VarianceMode): Double =
     mode match
       case VarianceMode.Population => length.toDouble
-      case VarianceMode.Sample     => (length - 1).toDouble
+      case VarianceMode.Sample     => Math.max(length - 1, 0).toDouble
 end VarianceMode
 
 /** The result of a mean-and-variance pass over `Array[Double]` or `Array[Int]`.

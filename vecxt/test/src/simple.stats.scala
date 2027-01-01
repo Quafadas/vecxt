@@ -29,6 +29,30 @@ class StatsSuite extends munit.FunSuite:
     assertEqualsDouble(v.stdDev(VarianceMode.Sample), 2.13809, 0.00001)
   }
 
+  test("variance of an empty array is NaN in both modes, and of a single value only in Sample mode") {
+    for mode <- VarianceMode.values do
+      val d = Array.empty[Double]
+      val f = Array.empty[Float]
+      val i = Array.empty[Int]
+      assert(d.meanAndVariance(mode).variance.isNaN, s"Double meanAndVariance $mode")
+      assert(f.meanAndVariance(mode).variance.isNaN, s"Float meanAndVariance $mode")
+      assert(i.meanAndVariance(mode).variance.isNaN, s"Int meanAndVariance $mode")
+      assert(d.variance(mode).isNaN, s"Double variance $mode")
+      assert(f.variance(mode).isNaN, s"Float variance $mode")
+      assert(i.variance(mode).isNaN, s"Int variance $mode")
+      assert(d.std(mode).isNaN, s"Double std $mode")
+      assert(f.std(mode).isNaN, s"Float std $mode")
+      assert(i.std(mode).isNaN, s"Int std $mode")
+    end for
+
+    assert(Array(3.0).variance(VarianceMode.Sample).isNaN)
+    assert(Array(3.0f).variance(VarianceMode.Sample).isNaN)
+    assert(Array(3).variance(VarianceMode.Sample).isNaN)
+    assertEquals(Array(3.0).variance(VarianceMode.Population), 0.0)
+    assertEquals(Array(3.0f).variance(VarianceMode.Population), 0.0f)
+    assertEquals(Array(3).variance(VarianceMode.Population), 0.0)
+  }
+
   test("elementRanks") {
 
     assertVecEquals(
