@@ -3,6 +3,8 @@ package vecxt
 import munit.FunSuite
 import all.*
 
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.Future
 import scala.util.Random
 class SvdSuite extends FunSuite:
 
@@ -493,5 +495,39 @@ class SvdSuite extends FunSuite:
     val reconstructed = A.matmul(pseudoInv).matmul(A)
 
     assertMatrixEquals(reconstructed, A, 1e-10)
+
+  // LAPACK loops for ever on an infinite element. In a Future, a regression hits munit's timeout rather than hanging.
+  for bad <- Seq(Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity) do
+    def a = Matrix.fromRows(Array(1.0, 0.0), Array(0.0, 1.0), Array(0.0, bad))
+    def f = Matrix.fromRows(Array(1.0f, 0.0f), Array(0.0f, 1.0f), Array(0.0f, bad.toFloat))
+
+    for (name, call) <- Seq[(String, () => Any)](
+        "svd, complete, Double" -> (() => svd(a)),
+        "svd, reduced, Double" -> (() => svd(a, SVDMode.ReducedSVD)),
+        "rank, Double" -> (() => rank(a)),
+        "pinv, Double" -> (() => pinv(a)),
+        "svd, complete, Float" -> (() => svd(f)),
+        "svd, reduced, Float" -> (() => svd(f, SVDMode.ReducedSVD)),
+        "rank, Float" -> (() => rank(f)),
+        "pinv, Float" -> (() => pinv(f))
+      )
+    do
+      test(s"$bad is rejected by $name") {
+        Future(intercept[IllegalArgumentException](call()))
+      }
+    end for
+  end for
+
+  for bad <- Seq(Double.NaN, Double.PositiveInfinity) do
+    test(s"$bad outside a view does not affect svd, rank and pinv") {
+      val parent = Matrix[Double](Array(2.0, 0.0, bad, 0.0, 4.0, bad, bad, bad, bad), 3, 3)
+      val view = parent(0 until 2, 0 until 2)
+      Future {
+        assertArrayEquals(svd(view).s, Array(4.0, 2.0))
+        assertEquals(rank(view), 2)
+        assertMatrixEquals(pinv(view), Matrix.fromRows(Array(0.5, 0.0), Array(0.0, 0.25)))
+      }
+    }
+  end for
 
 end SvdSuite
