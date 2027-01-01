@@ -10,7 +10,12 @@ import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.lapack.JavaLAPACK
 
+/** QR decomposition of a `Matrix[Double]` or a `Matrix[Float]`, using LAPACK. Available after `import vecxt.all.*`, on
+  * the JVM only: on JS and Native a call does not compile.
+  */
 object QR:
+  /** The LAPACK implementation in Java that comes with netlib. No native library is needed.
+    */
   private lazy final val lapack = JavaLAPACK.getInstance()
 
   /** Computes the QR decomposition of a matrix using LAPACK's dgeqrf and dorgqr routines.
@@ -26,16 +31,41 @@ object QR:
     * This is useful for solving least squares problems, computing matrix rank, and other numerical linear algebra
     * tasks.
     *
+    * {{{
+    * val a = Matrix.fromRows(Array(3.0, 1.0), Array(4.0, 2.0), Array(0.0, 2.0))
+    * val (q, r) = qr(a)
+    * q.shape // => (3, 3)
+    * r.shape // => (3, 2)
+    * (q @@ r - a).norm < 1e-12 // => true
+    * (q.T @@ q - Matrix.eye[Double](3)).norm < 1e-12 // => true
+    * }}}
+    *
+    * There is no reduced mode, so a tall matrix needs room for m×m elements. The first n columns of Q and the first n
+    * rows of R are enough to rebuild it:
+    *
+    * {{{
+    * val a = Matrix.fromRows(Array(3.0, 1.0), Array(4.0, 2.0), Array(0.0, 2.0))
+    * val (q, r) = qr(a)
+    * val q1 = q(::, 0 until 2)
+    * val r1 = r(0 until 2, ::)
+    * (q1 @@ r1 - a).norm < 1e-12 // => true
+    * }}}
+    *
+    * Caveats:
+    *   - The signs are those of LAPACK: the diagonal of R can be negative. For the convention with a positive diagonal,
+    *     change the sign of a row of R together with the same column of Q.
+    *   - There is no column pivoting. A matrix without full rank is not reported. It gives a zero, or a tiny number, on
+    *     the diagonal of R.
+    *   - NaN or an infinite element is not reported, and gives NaN in the result.
+    *
     * @param matrix
-    *   The input matrix to decompose. Must have positive dimensions.
+    *   The input matrix to decompose, of any layout. Must have positive dimensions. It is not changed.
     * @return
     *   A named tuple containing:
     *   - Q: The orthogonal matrix (m×m)
     *   - R: The upper triangular matrix (m×n)
-    * @throws IllegalArgumentException
-    *   if matrix dimensions are not positive or if an argument to LAPACK is invalid
-    * @throws ArithmeticException
-    *   if the QR decomposition fails to compute
+    * @throws vecxt.MatrixEmptyException
+    *   if the matrix has no rows or no columns
     */
   def qr(matrix: Matrix[Double]): (Q: Matrix[Double], R: Matrix[Double]) =
     val (m, n) = matrix.shape
@@ -164,7 +194,21 @@ object QR:
     (Q = qMatrix, R = rMatrix)
   end qr
 
-  /** As `qr` for `Double`, in single precision (`sgeqrf` and `sorgqr`). */
+  /** The QR decomposition of a `Matrix[Float]`, in single precision (`sgeqrf` and `sorgqr`).
+    *
+    * The shapes, the signs and the caveats are those of the version for `Double`.
+    *
+    * {{{
+    * val a = Matrix.fromRows(Array(3.0f, 1.0f), Array(4.0f, 2.0f), Array(0.0f, 2.0f))
+    * val (q, r) = qr(a)
+    * q.shape // => (3, 3)
+    * r.shape // => (3, 2)
+    * (q @@ r - a).norm < 1e-5f // => true
+    * }}}
+    *
+    * @throws vecxt.MatrixEmptyException
+    *   if the matrix has no rows or no columns
+    */
   @targetName("qrFloat")
   def qr(matrix: Matrix[Float]): (Q: Matrix[Float], R: Matrix[Float]) =
     val (m, n) = matrix.shape
