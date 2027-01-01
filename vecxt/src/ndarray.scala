@@ -37,8 +37,7 @@ object ndarray:
     * Don't mutate the shape or strides arrays after creating an NDArray. Derived fields will be wrong. Make a new one.
     *
     * `==` compares references, not elements. The number of elements must fit in an `Int`. A larger shape throws
-    * `InvalidNDArray`, even for a broadcast view, which would need no memory. Every position in `data` must fit in an
-    * `Int` too, but that is not checked.
+    * `InvalidNDArray`, even for a broadcast view, which would need no memory.
     *
     * @param data
     *   the backing array, which may hold more elements than this array reaches
@@ -192,8 +191,20 @@ object ndarray:
     // `apply(mask)` is a member, with no `using` clause, because the compiler rewrites
     // `a(mask) += x` to `a(mask) = a(mask) + x` only for members. As an extension method it would not take part.
 
-    /** The elements where `mask` is true, as a new 1-d array, in column-major order. `mask` must have the same shape as
-      * this array.
+    /** The elements where `mask` is true, as a new 1-d array.
+      *
+      * They come in column-major order, whatever the layout of the array: down the first column, then the second. NumPy
+      * would give them row by row. Transpose both the array and the mask for that order.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+      * a // => [[1, 2, 3], [4, 5, 6]]
+      * val even = (a % 2) =:= 0
+      * a(even) // => [4, 2, 6]
+      * a.T(even.T) // => [2, 4, 6]
+      * a(a > 6).shape // => [0]
+      * a(even.T) // throws ShapeMismatchException
+      * }}}
       *
       * The result is a copy, but `a(mask) += x` changes `a`, as do `-=`, `*=` and `/=`: see [[SelectedNDArray]].
       *
@@ -204,6 +215,8 @@ object ndarray:
       * a // => [1.0, 12.0, 13.0]
       * }}}
       *
+      * @param mask
+      *   must have the shape of this array. It is not broadcast
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ
       */

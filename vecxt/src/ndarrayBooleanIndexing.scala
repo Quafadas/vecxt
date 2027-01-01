@@ -8,12 +8,45 @@ import vecxt.broadcast.*
 import vecxt.ndarray.*
 import vecxt.ndarrayOps.readableWhileWriting
 
+/** Setting the elements of an `NDArray` that a mask selects: `a(mask) = value` and `a(mask) = values`.
+  *
+  * A mask has the shape of the array, and usually comes from a comparison. Reading with one, `a(mask)`, is a method of
+  * `NDArray` itself.
+  *
+  * {{{
+  * val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+  * a(a > 3) // => [4, 5, 6]
+  * a(a > 3) += 10
+  * a // => [[1, 2, 3], [14, 15, 16]]
+  * a(a > 3) = 0
+  * a // => [[1, 2, 3], [0, 0, 0]]
+  * }}}
+  */
 object NDArrayBooleanIndexing:
 
   extension [A: ClassTag](arr: NDArray[A])
 
-    /** Set elements where mask is true to `value`. Mutates arr.data in-place. Mask must have the same shape as arr, and
-      * arr must be contiguous.
+    /** Sets the elements where `mask` is true to `value`, in place. This is what `a(mask) = value` calls.
+      *
+      * It writes to `data`, so every array that shares it changes too. The mask may have any layout, and may even share
+      * memory with this array.
+      *
+      * {{{
+      * val a = NDArray(Array(1.0, -4.0, -2.0, 5.0, 3.0, -6.0), Array(2, 3))
+      * a(a < 0.0) = 0.0
+      * a // => [[1.0, 0.0, 3.0], [0.0, 5.0, 0.0]]
+      * val firstTwo = a.slice(1, 0, 2)
+      * firstTwo(firstTwo > 0.0) = 9.0 // throws InvalidNDArray
+      * }}}
+      *
+      * @param mask
+      *   must have the shape of this array. It is not broadcast
+      * @param value
+      *   a single value. For a different value in each place, assign an `NDArray` with one element for each true
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if the shapes differ
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not contiguous, as most slices are not
       */
     inline def update(mask: NDArray[Boolean], value: A): Unit =
 

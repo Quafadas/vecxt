@@ -34,9 +34,6 @@ object strideNDArrayCheck:
     * vecxt.strideNDArrayCheck(data, Array(2, 3), Array(1), 0) // throws InvalidNDArray
     * }}}
     *
-    * Caveat: the positions are computed as `Int`. Strides so large that `(dimension - 1) * stride` overflows can
-    * currently pass.
-    *
     * @param data
     *   the backing array, of which only the length is read
     * @param shape
@@ -80,12 +77,15 @@ object strideNDArrayCheck:
       )
     end if
 
-    // Compute min and max reachable index from all corner combinations
-    var minIdx = offset
-    var maxIdx = offset
+    // Compute min and max reachable index from all corner combinations.
+    //
+    // In Long, because these products and sums can wrap in Int, to an index that looks valid. Stopping at the first axis
+    // that leaves the array keeps the sums from wrapping in Long too: each product is at most 2^62 in size.
+    var minIdx = offset.toLong
+    var maxIdx = offset.toLong
     var j = 0
-    while j < shape.length do
-      val contribution = (shape(j) - 1) * strides(j)
+    while j < shape.length && minIdx >= 0 && maxIdx < dataLength do
+      val contribution = (shape(j) - 1).toLong * strides(j)
       if contribution > 0 then maxIdx += contribution
       else if contribution < 0 then minIdx += contribution
       end if
