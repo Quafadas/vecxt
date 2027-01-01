@@ -13,6 +13,19 @@ package vecxt
   */
 private[vecxt] object JsGemv:
 
+  /** `y = alpha * A * x + beta * y`, with `A` of shape `rows x cols`.
+    *
+    * Reads `cols` elements of `x` and overwrites `rows` elements of `y`. Nothing here is checked, and nothing is
+    * allocated.
+    *
+    * @param offset
+    *   the position in `a` of `A(0, 0)`
+    * @param rowStride
+    *   the distance in `a` from one row to the next, which may be zero or negative
+    * @param colStride
+    *   the same, from one column to the next. At 1, each row is one dot product; otherwise columns are added one at a
+    *   time.
+    */
   def apply(
       rows: Int,
       cols: Int,
@@ -72,7 +85,7 @@ private[vecxt] object JsGemv:
     end if
   end apply
 
-  /** Float twin of the `Double` kernel; see there. */
+  /** `Float` twin of the `Double` kernel; see there. Every intermediate sum is rounded to `Float`. */
   def apply(
       rows: Int,
       cols: Int,
