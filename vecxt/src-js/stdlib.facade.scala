@@ -59,20 +59,14 @@ trait BlasArrayOps extends js.Object:
     */
   def dnrm2(N: Int, x: Float64Array, strideX: Int): Double = js.native
 
-  /** The dot product of `x` and `y`, but only to `Float` precision.
-    *
-    * Caveat: this is the single-precision routine applied to doubles, so about 7 digits of the result are right. Use
-    * `dot` on `Array[Double]` instead.
+  /** The dot product of `x` and `y`.
     *
     * {{{
     * import scala.scalajs.js.typedarray.*
-    * val x = Float64Array.of(0.1, 0.2)
-    * val y = Float64Array.of(3.0, 4.0)
-    * vecxt.blas.sdot(2, x, 1, y, 1) == 1.1 // => false
-    * math.abs(vecxt.blas.sdot(2, x, 1, y, 1) - 1.1) < 1e-6 // => true
+    * vecxt.blas.ddot(2, Float64Array.of(1.0, 2.0), 1, Float64Array.of(3.0, 4.0), 1) // => 11.0
     * }}}
     */
-  def sdot(N: Int, x: Float64Array, strideX: Int, y: Float64Array, strideY: Int): Double = js.native
+  def ddot(N: Int, x: Float64Array, strideX: Int, y: Float64Array, strideY: Int): Double = js.native
 
   /** Adds `alpha * x` to `y`, in place. The `Float` form of [[daxpy]].
     *
@@ -113,7 +107,7 @@ trait BlasArrayOps extends js.Object:
     */
   def snrm2(N: Int, x: js.typedarray.Float32Array, strideX: Int): Float = js.native
 
-  /** The dot product of `x` and `y`.
+  /** The dot product of `x` and `y`. The `Float` form of [[ddot]].
     *
     * {{{
     * import scala.scalajs.js.typedarray.*
