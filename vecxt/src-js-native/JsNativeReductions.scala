@@ -442,8 +442,8 @@ private[vecxt] object JsNativeReductions:
     * form, which cancels catastrophically when the mean is large relative to the spread (wrong in the third digit at an
     * offset of 1e6, NaN at 1e8). Two independent sets of three accumulators: six chains.
     *
-    * NaN if there are fewer than two elements. Caveat: the two sums of squares are multiplied before the square root,
-    * so very large or very small values overflow or underflow there. Deviations of about 1e80 currently give 0.
+    * Very large and very small values are rescaled, so they do not overflow or underflow. NaN if there are fewer than
+    * two elements, if either array is constant, or if any element is NaN or infinite.
     */
   def pearson(a: Array[Double], b: Array[Double]): Double =
     val n = a.length
@@ -477,10 +477,16 @@ private[vecxt] object JsNativeReductions:
       aa0 += da * da
       bb0 += db * db
     end if
-    (ab0 + ab1) / Math.sqrt((aa0 + aa1) * (bb0 + bb1))
+    val aa = aa0 + aa1
+    val bb = bb0 + bb1
+    if PearsonExtremes.inSafeRange(aa) && PearsonExtremes.inSafeRange(bb) then (ab0 + ab1) / Math.sqrt(aa * bb)
+    else PearsonExtremes.rescaled(a, b)
+    end if
   end pearson
 
-  /** Float Pearson, computed in `Double` (means included) as these platforms always have. */
+  /** Float Pearson, computed in `Double` (means included) as these platforms always have. Needs no rescaling: the
+    * squares of even the largest and smallest `Float` are well within the range of a `Double`.
+    */
   def pearsonF(a: Array[Float], b: Array[Float]): Double =
     val n = a.length
     val μa = sumF(a) / n

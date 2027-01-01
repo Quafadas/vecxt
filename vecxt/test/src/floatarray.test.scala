@@ -505,6 +505,15 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
     end for
   }
 
+  test("float pearsonCorrelationCoefficient at the limits of Float") {
+    // The sums are in Double, where the squares of these neither overflow nor underflow.
+    for x <- Seq(Float.MinPositiveValue, Float.MaxValue) do
+      val a = Array[Float](x, -x, x, -x, 0.0f)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(a).toDouble, 1.0, 1e-6)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(Array[Float](-x, x, -x, x, 0.0f)).toDouble, -1.0, 1e-6)
+    end for
+  }
+
   test("float covariance") {
     val v1 = Array[Float](1.0f, 2.0f, 3.0f, 4.0f, 5.0f)
     val v2 = Array[Float](2.0f, 4.0f, 6.0f, 8.0f, 10.0f)
