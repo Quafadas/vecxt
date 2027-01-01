@@ -5,6 +5,7 @@ import scala.reflect.ClassTag
 import vecxt.BooleanArrays.trues
 import vecxt.annotations.HotPath
 
+/** Selecting from arrays, on every platform: `mask`, `select` and `contiguous`. Import `vecxt.all.*` to use them. */
 object IntArraysX:
 
   extension [A](vec: Array[A])
@@ -12,6 +13,13 @@ object IntArraysX:
       *
       * The result is exactly `index.trues` long — the mask selects, it does not resize or pad — so a mask that is all
       * `false` yields an empty array.
+      *
+      * {{{
+      * Array(1.5, 2.5, 3.5).mask(Array(true, false, true)) // => [1.5, 3.5]
+      * val a = Array(4, 7, 1, 9)
+      * a.mask(a > 3) // => [4, 7, 9]
+      * a.mask(Array(true, false)) // throws VectorDimensionMismatch
+      * }}}
       *
       * Stays `inline`, unlike its neighbours [[select]] and [[contiguous]], and the difference is not stylistic. `A` is
       * abstract here, so `Array[A]` erases to `Object` and every one of `dimCheck(vec, index)` (which reads
@@ -53,8 +61,13 @@ object IntArraysX:
       * A gather, not a slice — `indicies` may be in any order and may repeat, in which case the source element is
       * duplicated. The result's length is `indicies.length`, which is unrelated to `arr.length`.
       *
-      * Out-of-range positions are not validated here; an invalid index fails as an `ArrayIndexOutOfBoundsException`
-      * from the read itself.
+      * Out-of-range positions are not validated here. On the JVM and Native, an invalid index, which includes a
+      * negative one, fails as an `ArrayIndexOutOfBoundsException` from the read itself. On JS it is undefined
+      * behaviour.
+      *
+      * {{{
+      * Array(10, 20, 30).select(Array(2, 0, 0)) // => [30, 10, 10]
+      * }}}
       *
       * Not `inline`: the receiver is a concrete `Array[Int]`, so the reads and writes already compile to
       * `iaload`/`iastore` with nothing for `inline` to specialise, and the body holds a loop rather than a constant to
@@ -87,6 +100,15 @@ object IntArraysX:
       * Strictly ascending with a step of exactly one: `Array(0, 1, 2)` is contiguous, while `Array(2, 1, 0)`,
       * `Array(0, 2, 4)` and `Array(0, 0)` are not. An empty or single-element array is vacuously contiguous, since
       * there is no adjacent pair to violate the property.
+      *
+      * {{{
+      * Array(3, 4, 5).contiguous // => true
+      * Array(3, 5, 6).contiguous // => false
+      * Array(5, 4, 3).contiguous // => false
+      * Array.empty[Int].contiguous // => true
+      * }}}
+      *
+      * Caveat: adding one wraps on overflow, so `Int.MaxValue` followed by `Int.MinValue` counts as consecutive.
       *
       * That edge case carries weight rather than being a curiosity: `Matrix.submatrix` and
       * `Matrix.apply(rowRange, colRange)` use this to decide between returning a zero-copy view and gathering into a
