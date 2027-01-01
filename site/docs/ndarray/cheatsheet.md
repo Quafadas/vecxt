@@ -82,11 +82,14 @@ Slices, transposes and permutations return zero-copy views sharing the backing a
 | Insert size-1 dim | `arr.unsqueeze(0)` | `np.expand_dims(a, 0)` | N/A |
 | Alias for unsqueeze | `arr.expandDims(0)` | `np.expand_dims(a, 0)` | N/A |
 | To flat `Array[A]` | `arr.toArray` | `a.ravel()` | `a(:)` |
+| 2D to `Matrix[A]` | `arr.toMatrix` | N/A | N/A |
+| From `Matrix[A]` | `m.toNDArray` | N/A | N/A |
 
 **Zero-copy vs copy:**
 - `reshape` on a contiguous array returns a zero-copy view; on a non-contiguous array (e.g. transposed) it copies.
 - `flatten` on a contiguous array is zero-copy; otherwise copies.
 - `squeeze` / `unsqueeze` are always zero-copy.
+- `toMatrix` / `toNDArray` are always zero-copy, for any strides. `toMatrix` needs a 2D array: use `unsqueeze(0)` or `unsqueeze(1)` first to make a 1D array a row or a column.
 
 ## Element-wise Operations (`NDArray[Double]`)
 
