@@ -231,12 +231,19 @@ object MatrixInstance:
       newMat
     end apply
 
-    /** The selected rows and columns: a zero-copy view when both are `::`, a `Range` with any step, or consecutive
-      * indices, else a dense column-major copy. Writing to a view changes `m`; use [[deepCopy]] to avoid that.
+    /** The selected rows and columns, as a zero-copy view. Writing to it changes `m`; use [[deepCopy]] to avoid that.
+      * An empty selection is a copy.
       */
-    def submatrix(rowRange: RangeExtender, colRange: RangeExtender)(using ct: ClassTag[A]): Matrix[A] =
-      select(m, rowRange, colRange)
-    end submatrix
+    @targetName("submatrixSlice")
+    def submatrix(rowRange: SliceExtender, colRange: SliceExtender): Matrix[A] = select(m, rowRange, colRange)
+
+    /** The selected rows and columns, where an `Array[Int]` picks any positions in any order: a zero-copy view if those
+      * are consecutive, else a dense column-major copy.
+      *
+      * As this may be a copy, in-place operators and methods do not compile on the result: see [[SelectedMatrix]].
+      */
+    def submatrix(rowRange: RangeExtender, colRange: RangeExtender): SelectedMatrix[A] =
+      SelectedMatrix(select(m, rowRange, colRange))
 
   end extension
 

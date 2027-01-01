@@ -2,7 +2,6 @@ package vecxt
 
 import scala.annotation.targetName
 
-import vecxt.MatrixInstance.*
 import vecxt.MatrixNDArrayBridge.*
 import vecxt.dimensionExtender.DimensionExtender.*
 import vecxt.matrix.*

@@ -311,6 +311,10 @@ object matrix:
     */
   opaque type SelectedMatrix[A] <: Matrix[A] = Matrix[A]
 
+  private[vecxt] object SelectedMatrix:
+    def apply[A](m: Matrix[A]): SelectedMatrix[A] = m
+  end SelectedMatrix
+
   object Matrix:
 
     def apply[A](
