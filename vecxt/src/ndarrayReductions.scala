@@ -311,7 +311,7 @@ object NDArrayReductions:
       * NDArray.fromArray(Array(1.0, Double.NaN, 2.0)).argmax // => 1
       * }}}
       *
-      * Caveat: if there are no elements this is -1 for an array that owns its data, but currently 0 for an empty view.
+      * If there are no elements this is -1.
       */
     def argmax: Int =
       if a.isColMajor then NDArrayReductionHelpers.argmax(a.data)
@@ -334,7 +334,7 @@ object NDArrayReductions:
       * NDArray.fromArray(Array(1.0, Double.NaN, 2.0)).argmin // => 1
       * }}}
       *
-      * Caveat: if there are no elements this is -1 for an array that owns its data, but currently 0 for an empty view.
+      * If there are no elements this is -1.
       */
     def argmin: Int =
       if a.isColMajor then NDArrayReductionHelpers.argmin(a.data)
