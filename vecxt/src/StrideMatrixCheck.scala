@@ -1,43 +1,47 @@
 package vecxt
 
 /** strideMatInstantiateCheck performs a set of safety checks when constructing a matrix view with arbitrary strides and
-  * offset into a backing array. The checks include:
-  *   - Ensuring the number of rows and columns are positive.
-  *   - Ensuring the offset is within the bounds of the backing array.
-  *   - Ensuring both rowStride and colStride are non-zero.
-  *   - Calculating the maximum and minimum indices that could be accessed by the matrix view, given the strides and
-  *     offset, and ensuring these indices are within the bounds of the array.
-  *   - Throws appropriate exceptions if any check fails.
+  * offset into a backing array, so that no element of the view is outside the array. Every strided `Matrix(...)`
+  * factory calls it.
   *
-  * Validates matrix construction parameters for stride-based layout.
+  * It checks that:
+  *   - the number of rows and the number of columns are positive. An empty matrix is rejected, unlike in
+  *     `Matrix(raw, rows, cols)`.
+  *   - the offset is within the bounds of the backing array.
+  *   - the smallest and the largest index that the matrix can reach, given its strides and offset, are within the
+  *     bounds of the array.
   *
-  * Performs comprehensive bounds checking for matrices with flexible stride patterns, including support for
-  * broadcasting (zero strides) and negative strides for flipped views.
+  * Any strides are allowed if those hold. A zero stride repeats one row or column (broadcasting), and a negative stride
+  * reverses an axis.
   *
-  * Validates:
-  *   - Positive matrix dimensions
-  *   - Valid offset within array bounds
-  *   - Sensible stride values (zero for broadcasting, non-zero otherwise)
-  *   - All matrix elements remain within array bounds
-  *   - Negative strides don't cause negative index access
-  *   - 1x1 matrices have semantically meaningful strides (0 or 1)
+  * {{{
+  * val raw = Array(1, 2, 3, 4, 5, 6)
+  * val check = vecxt.strideMatInstantiateCheck
   *
-  * @param raw
-  *   The underlying data array
-  * @param rows
-  *   Number of matrix rows
-  * @param cols
-  *   Number of matrix columns
-  * @param rowStride
-  *   Memory offset between consecutive rows
-  * @param colStride
-  *   Memory offset between consecutive columns
-  * @param offset
-  *   Starting position in the data array
+  * check(raw, rows = 2, cols = 3, rowStride = 3, colStride = 1, offset = 0)
+  * check(raw, rows = 2, cols = 3, rowStride = -3, colStride = 1, offset = 3)
+  * check(raw, rows = 100, cols = 6, rowStride = 0, colStride = 1, offset = 0)
+  *
+  * check(raw, 3, 3, 3, 1, 0) // throws IndexOutOfBoundsException
+  * check(raw, 2, 3, -3, 1, 0) // throws IndexOutOfBoundsException
+  * check(raw, 1, 1, 1, 1, 6) // throws IndexOutOfBoundsException
+  * check(raw, 0, 3, 1, 1, 0) // throws InvalidMatrix
+  * }}}
+  *
+  * Caveats:
+  *   - The largest and smallest index are computed in `Int` arithmetic, which currently wraps. A huge layout can
+  *     therefore pass although it does not fit, for instance 65537 rows with a stride of 65536 on an array of one
+  *     element.
+  *   - It does not check whether different elements of the matrix share a place in the array.
+  *
+  * @throws vecxt.InvalidMatrix
+  *   if `rows` or `cols` is not positive
+  * @throws java.lang.IndexOutOfBoundsException
+  *   if the offset, or any element, is outside the array
   */
 object strideMatInstantiateCheck:
 
-  /** All of the above only ever reads a length - never an element - so the concrete/generic split only has to happen
+  /** All of the checks only ever read a length - never an element - so the concrete/generic split only has to happen
     * once, here, rather than being duplicated across every overload below.
     */
   private def checkLengths(length: Int, rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
@@ -101,21 +105,41 @@ object strideMatInstantiateCheck:
   // Neither `.length` (ScalaRunTime.array_length, check C6a) nor `.size` (the same call one frame down inside
   // ArrayOps.size$extension, check C6b) is right here. The concrete overloads below use `.length`, which is a
   // single `arraylength` instruction, and overload resolution picks them whenever the caller's type is concrete.
+  /** Checks a layout against an array of any element type.
+    *
+    * @param raw
+    *   The underlying data array. Only its length is read.
+    * @param rows
+    *   Number of matrix rows
+    * @param cols
+    *   Number of matrix columns
+    * @param rowStride
+    *   Memory offset between consecutive rows
+    * @param colStride
+    *   Memory offset between consecutive columns
+    * @param offset
+    *   Starting position in the data array
+    */
   def apply[A](raw: Array[A], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
     checkLengths(genericArray.length(raw), rows, cols, rowStride, colStride, offset)
 
+  /** The same check for an `Array[Double]`. */
   def apply(raw: Array[Double], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
     checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
+  /** The same check for an `Array[Float]`. */
   def apply(raw: Array[Float], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
     checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
+  /** The same check for an `Array[Int]`. */
   def apply(raw: Array[Int], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
     checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
+  /** The same check for an `Array[Long]`. */
   def apply(raw: Array[Long], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
     checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 
+  /** The same check for an `Array[Boolean]`. */
   def apply(raw: Array[Boolean], rows: Row, cols: Col, rowStride: Int, colStride: Int, offset: Int): Unit =
     checkLengths(raw.length, rows, cols, rowStride, colStride, offset)
 end strideMatInstantiateCheck
