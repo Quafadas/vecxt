@@ -957,6 +957,25 @@ class MatrixExtensionSuite extends FunSuite:
 
   }
 
+  test("dimensions whose product overflows an Int fail to build") {
+    val empty = Array.empty[Double]
+    val one = Array(1.0)
+    // In Int arithmetic the products wrap to 0 and to 1, the lengths of these arrays.
+    intercept[InvalidMatrix](Matrix(empty, 65536, 65536))
+    intercept[InvalidMatrix](Matrix(empty, (65536, 65536)))
+    intercept[InvalidMatrix](Matrix((65536, 65536), empty))
+    intercept[InvalidMatrix](Matrix(one, 641, 6700417))
+    intercept[InvalidMatrix](Matrix(Array.empty[Int], 65536, 65536))
+    intercept[InvalidMatrix](dimMatDInstantiateCheck(empty, (65536, 65536)))
+    intercept[InvalidMatrix](dimMatDInstantiateCheck(one, (641, 6700417)))
+    intercept[InvalidMatrix](Matrix.zeros[Double]((65536, 65536)))
+  }
+
+  test("an empty matrix may have one large dimension") {
+    assertEquals(Matrix(Array.empty[Double], 0, Int.MaxValue).numel, 0)
+    assertEquals(Matrix(Array.empty[Double], Int.MaxValue, 0).numel, 0)
+  }
+
   test("invalid matrix fails to build") {
     val array = Array[Double](1.0, 2.0, 3.0, 4.0)
     intercept[InvalidMatrix](

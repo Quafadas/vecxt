@@ -119,7 +119,7 @@ end indexCheckMat
 object dimMatInstantiateCheck:
   def apply[A](raw: Array[A], dim: RowCol) =
     val len = genericArray.length(raw)
-    if dim._1 < 0 || dim._2 < 0 || dim._1 * dim._2 != len
+    if dim._1 < 0 || dim._2 < 0 || dim._1.toLong * dim._2 != len // Int would wrap
     then throw InvalidMatrix(dim._1, dim._2, len)
     end if
   end apply
@@ -239,7 +239,7 @@ case class MatrixNotSymmetricException(rows: Int, cols: Int, i: Int, j: Int, val
 
 object dimMatDInstantiateCheck:
   def apply(raw: Array[Double], dim: RowCol): Unit =
-    if dim._1 < 0 || dim._2 < 0 || dim._1 * dim._2 != raw.length
+    if dim._1 < 0 || dim._2 < 0 || dim._1.toLong * dim._2 != raw.length // Int would wrap
     then throw InvalidMatrix(dim._1, dim._2, raw.length)
 end dimMatDInstantiateCheck
 
