@@ -652,7 +652,7 @@ object DoubleMatrixElementwise:
       * `k % m.rows` and column `k / m.rows`.
       *
       * On a tie it is the first. If there is a NaN, it is the position of the first NaN. For a matrix with no elements
-      * it is -1, or currently 0 if the matrix is a transpose or another view.
+      * it is -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0, 4.0, 0.0), Array(6.0, 0.0, 8.0))
@@ -667,7 +667,7 @@ object DoubleMatrixElementwise:
       * `k % m.rows` and column `k / m.rows`.
       *
       * On a tie it is the first. If there is a NaN, it is the position of the first NaN. For a matrix with no elements
-      * it is -1, or currently 0 if the matrix is a transpose or another view.
+      * it is -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0, 4.0, 0.0), Array(6.0, 0.0, 8.0))
@@ -1433,7 +1433,7 @@ object FloatMatrixElementwise:
       * `k % m.rows` and column `k / m.rows`.
       *
       * On a tie it is the first. If there is a NaN, it is the position of the first NaN. For a matrix with no elements
-      * it is -1, or currently 0 if the matrix is a transpose or another view.
+      * it is -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0f, 4.0f, 0.0f), Array(6.0f, 0.0f, 8.0f))
@@ -1449,7 +1449,7 @@ object FloatMatrixElementwise:
       * `k % m.rows` and column `k / m.rows`.
       *
       * On a tie it is the first. If there is a NaN, it is the position of the first NaN. For a matrix with no elements
-      * it is -1, or currently 0 if the matrix is a transpose or another view.
+      * it is -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0f, 4.0f, 0.0f), Array(6.0f, 0.0f, 8.0f))
