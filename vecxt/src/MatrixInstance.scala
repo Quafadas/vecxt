@@ -8,6 +8,7 @@ import vecxt.matrix.*
 import vecxt.rangeExtender.*
 
 object MatrixInstance:
+  export vecxt.MatrixWriteGuards.*
 
   /** `m(rowRange, colRange)`: a view if both allow it, else a dense column-major copy. */
   private[vecxt] def select[A](m: Matrix[A], rowRange: RangeExtender, colRange: RangeExtender): Matrix[A] =
@@ -109,6 +110,26 @@ object MatrixInstance:
         }
       end if
     end update
+
+    /** Sets the selected rows and columns to `values`, in place. `values` must have the shape of the selection; if it
+      * does not, nothing is changed.
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if the shapes differ
+      */
+    @targetName("updateSelected")
+    def update(rows: RangeExtender, cols: RangeExtender, values: Matrix[A]): Unit =
+      assignSelected(m, rows, cols, values)
+
+    /** Sets any rows of one column, in place. */
+    @targetName("updateSelectedColumn")
+    def update(rows: RangeExtender, col: Int, values: Matrix[A]): Unit =
+      assignSelected(m, rows, Array(col), values)
+
+    /** Sets any columns of one row, in place. */
+    @targetName("updateSelectedRow")
+    def update(row: Int, cols: RangeExtender, values: Matrix[A]): Unit =
+      assignSelected(m, Array(row), cols, values)
 
     @targetName("updateFct")
     inline def update(inline fct: A => Boolean, value: A): Unit =

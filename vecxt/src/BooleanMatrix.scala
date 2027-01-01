@@ -9,6 +9,7 @@ import vecxt.matrix.*
   * the view through `linearIndex`, and any new result is dense column-major.
   */
 object BooleanMatrix:
+  export vecxt.BooleanMatrixGuards.*
 
   extension (m: Matrix[Boolean])
 

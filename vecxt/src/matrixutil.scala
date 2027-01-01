@@ -7,6 +7,8 @@ import vecxt.matrix.*
 
 // import vecxt.arrayUtil.printArr
 object matrixUtil:
+  export vecxt.MatrixMapGuards.*
+
   enum Vertical:
     case Top, Bottom
   end Vertical

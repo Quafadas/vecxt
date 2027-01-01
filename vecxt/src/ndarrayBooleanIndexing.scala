@@ -1,5 +1,6 @@
 package vecxt
 
+import scala.annotation.targetName
 import scala.reflect.ClassTag
 
 import vecxt.NDArrayBooleanOps.countTrue
@@ -8,6 +9,7 @@ import vecxt.ndarray.*
 import vecxt.ndarrayOps.readableWhileWriting
 
 object NDArrayBooleanIndexing:
+  export vecxt.NDArrayMaskGuards.*
 
   extension [A: ClassTag](arr: NDArray[A])
 
@@ -61,6 +63,29 @@ object NDArrayBooleanIndexing:
       end if
     end update
 
+  end extension
+
+  extension [A](arr: NDArray[A])
+    /** Sets the elements where `mask` is true to `values`, in column-major order: the order in which `a(mask)` returns
+      * them. Changes this array in place, which must be contiguous and have the same shape as `mask`.
+      *
+      * `values` is 1-d with one element for each true in `mask`, or 0-d, which sets them all to the same value. If it
+      * does not fit, nothing is changed.
+      *
+      * {{{
+      * val a = NDArray(Array(1.0, 2.0, 3.0), Array(3))
+      * a(a > 1.0) = NDArray(Array(20.0, 30.0), Array(2))
+      * a // => [1.0, 20.0, 30.0]
+      * }}}
+      *
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if the shapes of this array and `mask` differ, or `values` does not fit
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not contiguous, as most slices are not
+      */
+    @targetName("updateMasked")
+    def update(mask: NDArray[Boolean], values: NDArray[A]): Unit =
+      assignSelected(arr, mask, values)
   end extension
 
   /** `arr(mask)`. The result has the same runtime element type as `arr`. */

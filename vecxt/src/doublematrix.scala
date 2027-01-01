@@ -8,6 +8,7 @@ import vecxt.matrix.*
 import vecxt.matrixUtil.*
 
 object DoubleMatrix:
+  export vecxt.DoubleMatrixGuards.*
 
   extension (d: Double)
     def *(m: Matrix[Double]): Matrix[Double] = m * d

@@ -9,6 +9,8 @@ import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
 import jdk.incubator.vector.*
 
 object JvmDoubleMatrix:
+  export vecxt.DoubleMatrixPlatformGuards.*
+  export vecxt.DoubleMatmulGuards.*
 
   final val sp_int_doubleLanes =
     VectorSpecies.of(java.lang.Integer.TYPE, VectorShape.forBitSize(vecxt.doublearrays.spdl * Integer.SIZE));

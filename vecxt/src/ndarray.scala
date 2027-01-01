@@ -96,8 +96,8 @@ object ndarray:
     def layout: String =
       s"ndim: $ndim, shape: [${shape.mkString(",")}], strides: [${strides.mkString(",")}], offset: $offset, data length: $dataLength"
 
-    // `apply(mask)` and `update(mask, values)` are members, with no `using` clause, because the compiler rewrites
-    // `a(mask) += x` to `a(mask) = a(mask) + x` only for members. As extension methods they would not take part.
+    // `apply(mask)` is a member, with no `using` clause, because the compiler rewrites
+    // `a(mask) += x` to `a(mask) = a(mask) + x` only for members. As an extension method it would not take part.
 
     /** The elements where `mask` is true, as a new 1-d array, in column-major order. `mask` must have the same shape as
       * this array.
@@ -115,26 +115,6 @@ object ndarray:
       *   if the shapes differ
       */
     def apply(mask: NDArray[Boolean]): SelectedNDArray[A] = NDArrayBooleanIndexing.select(this, mask)
-
-    /** Sets the elements where `mask` is true to `values`, in column-major order: the order in which `a(mask)` returns
-      * them. Changes this array in place, which must be contiguous and have the same shape as `mask`.
-      *
-      * `values` is 1-d with one element for each true in `mask`, or 0-d, which sets them all to the same value. If it
-      * does not fit, nothing is changed.
-      *
-      * {{{
-      * val a = NDArray(Array(1.0, 2.0, 3.0), Array(3))
-      * a(a > 1.0) = NDArray(Array(20.0, 30.0), Array(2))
-      * a // => [1.0, 20.0, 30.0]
-      * }}}
-      *
-      * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes of this array and `mask` differ, or `values` does not fit
-      * @throws vecxt.InvalidNDArray
-      *   if this array is not contiguous, as most slices are not
-      */
-    def update(mask: NDArray[Boolean], values: NDArray[A]): Unit =
-      NDArrayBooleanIndexing.assignSelected(this, mask, values)
 
     // The same for selections by position, for as many axes as `a(i, j, k, l)` allows. With only `Range` and `::` the
     // result is a view, on which the in-place operators already do the right thing.
@@ -158,19 +138,6 @@ object ndarray:
     @targetName("select2")
     def apply(s0: RangeExtender, s1: RangeExtender): SelectedNDArray[A] = ndarrayOps.select(this, Seq(s0, s1))
 
-    /** Sets the selected elements to `values`, which has the shape of the selection, or is 0-d, which sets them all to
-      * the same value. Changes this array in place, which must be contiguous. If `values` does not fit, nothing is
-      * changed.
-      *
-      * @throws vecxt.broadcast.ShapeMismatchException
-      *   if `values` does not fit
-      * @throws vecxt.InvalidNDArray
-      *   if this array is not contiguous, as most slices are not
-      */
-    @targetName("updateSelected2")
-    def update(s0: RangeExtender, s1: RangeExtender, values: NDArray[A]): Unit =
-      ndarrayOps.assignSelected(this, Seq(s0, s1), values)
-
     @targetName("slice3")
     def apply(s0: SliceExtender, s1: SliceExtender, s2: SliceExtender): NDArray[A] =
       ndarrayOps.select(this, Seq(s0, s1, s2))
@@ -179,10 +146,6 @@ object ndarray:
     def apply(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender): SelectedNDArray[A] =
       ndarrayOps.select(this, Seq(s0, s1, s2))
 
-    @targetName("updateSelected3")
-    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, values: NDArray[A]): Unit =
-      ndarrayOps.assignSelected(this, Seq(s0, s1, s2), values)
-
     @targetName("slice4")
     def apply(s0: SliceExtender, s1: SliceExtender, s2: SliceExtender, s3: SliceExtender): NDArray[A] =
       ndarrayOps.select(this, Seq(s0, s1, s2, s3))
@@ -190,10 +153,6 @@ object ndarray:
     @targetName("select4")
     def apply(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, s3: RangeExtender): SelectedNDArray[A] =
       ndarrayOps.select(this, Seq(s0, s1, s2, s3))
-
-    @targetName("updateSelected4")
-    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, s3: RangeExtender, values: NDArray[A]): Unit =
-      ndarrayOps.assignSelected(this, Seq(s0, s1, s2, s3), values)
 
   end NDArray
 

@@ -70,5 +70,4 @@ object all:
   export vecxt.NDArrayWhere.*
   export vecxt.broadcast.*
   export vecxt.MatrixNDArrayBridge.*
-  export vecxt.SelectedInPlaceMethods.*
 end all

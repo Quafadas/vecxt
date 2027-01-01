@@ -11,6 +11,7 @@ import vecxt.ndarray.*
 import vecxt.rangeExtender.MatrixRange.*
 
 object ndarrayOps:
+  export vecxt.NDArrayWriteGuards.*
 
   def sameAndContiguousMemoryLayout(a: NDArray[?], b: NDArray[?]): Boolean =
     (a.isColMajor && b.isColMajor) || (a.isRowMajor && b.isRowMajor)
@@ -309,6 +310,27 @@ object ndarrayOps:
         arr.offset + i0 * arr.strides(0) + i1 * arr.strides(1) + i2 * arr.strides(2) + i3 * arr.strides(3)
       ) = value
     end update
+
+    /** Sets the selected elements to `values`, which has the shape of the selection, or is 0-d, which sets them all to
+      * the same value. Changes this array in place, which must be contiguous. If `values` does not fit, nothing is
+      * changed.
+      *
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if `values` does not fit
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not contiguous, as most slices are not
+      */
+    @targetName("updateSelected2")
+    def update(s0: RangeExtender, s1: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0, s1), values)
+
+    @targetName("updateSelected3")
+    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0, s1, s2), values)
+
+    @targetName("updateSelected4")
+    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, s3: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0, s1, s2, s3), values)
 
     /** Write a single element using an Array of indices (N-D general case). */
     inline def update(indices: Array[Int], value: A): Unit =

@@ -1468,7 +1468,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("a gather result is a copy, independent of the source") {
     val src = gather3x3RowMajor
-    val gathered = src(Array[Int](0, 2), ::)
+    val gathered: Matrix[Double] = src(Array[Int](0, 2), ::)
     gathered(0, 0) = -99.0
     assertEqualsDouble(src(0, 0), 1.0, 1e-9)
   }

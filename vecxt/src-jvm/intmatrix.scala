@@ -11,6 +11,8 @@ import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 
 object JvmIntMatrix:
+  export vecxt.IntMatrixPlatformGuards.*
+
   extension (m: Matrix[Int])
 
     // The six scalar ops below share one shape, mirroring `JvmFloatMatrix`'s equivalents: a whole-array SIMD fast path
@@ -205,14 +207,6 @@ object JvmIntMatrix:
     end product
 
   end extension
-  // Never called: see the same overloads in `DoubleMatrixElementwise`.
-  extension (m: SelectedMatrix[Int])
-    @scala.annotation.targetName("selectedIntMatrixMask")
-    inline def *:*=(other: Matrix[Boolean]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
-    @scala.annotation.targetName("selectedIntMatrixMaskNowhere")
-    inline def *:*=(other: SelectionCopy.Nowhere): Unit = scala.compiletime.error(SelectionCopy.InPlace)
-  end extension
-
 end JvmIntMatrix
 
 object NativeIntMatrix:

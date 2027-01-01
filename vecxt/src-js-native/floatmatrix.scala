@@ -7,6 +7,8 @@ import vecxt.dimensionExtender.DimensionExtender.*
 import vecxt.matrix.Matrix
 
 object JvmFloatMatrix:
+  export vecxt.FloatMatrixPlatformGuards.*
+
   extension (m: Matrix[Float])
     /** `Boolean`-masked elementwise multiply: keeps `m(i, j)` where `bmat(i, j)` is `true`, zeroes it otherwise. Float
       * counterpart of `JvmFloatMatrix.*:*`, minus the SIMD fast path in `*:*=` below (no `jdk.incubator.vector` on

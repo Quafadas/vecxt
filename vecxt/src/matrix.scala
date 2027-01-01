@@ -281,26 +281,6 @@ object matrix:
     /** Any columns of one row. */
     @targetName("selectRow")
     def apply(row: Int, cols: RangeExtender): SelectedMatrix[A] = MatrixInstance.select(this, Array(row), cols)
-
-    /** Sets the selected rows and columns to `values`, in place. `values` must have the shape of the selection; if it
-      * does not, nothing is changed.
-      *
-      * @throws vecxt.MatrixDimensionMismatch
-      *   if the shapes differ
-      */
-    @targetName("updateSelected")
-    def update(rows: RangeExtender, cols: RangeExtender, values: Matrix[A]): Unit =
-      MatrixInstance.assignSelected(this, rows, cols, values)
-
-    /** Sets any rows of one column, in place. */
-    @targetName("updateSelectedColumn")
-    def update(rows: RangeExtender, col: Int, values: Matrix[A]): Unit =
-      MatrixInstance.assignSelected(this, rows, Array(col), values)
-
-    /** Sets any columns of one row, in place. */
-    @targetName("updateSelectedRow")
-    def update(row: Int, cols: RangeExtender, values: Matrix[A]): Unit =
-      MatrixInstance.assignSelected(this, Array(row), cols, values)
   end Matrix
 
   /** What `m(Array(0, 2), ::)` returns: an ordinary `Matrix`, which may be a copy of the selected elements.
