@@ -530,4 +530,13 @@ class SvdSuite extends FunSuite:
     }
   end for
 
+  test("svd and eig say which element is not finite") {
+    val a = Matrix.fromRows(Array(1.0, 0.0), Array(Double.NaN, 1.0))
+    val f = Matrix.fromRows(Array(1.0f, 0.0f), Array(Float.NaN, 1.0f))
+    for call <- Seq[() => Any](() => svd(a), () => svd(f), () => eig(a), () => eig(f)) do
+      val message = intercept[IllegalArgumentException](call()).getMessage
+      assert(message.contains("mat(1, 0) = NaN"), message)
+    end for
+  }
+
 end SvdSuite

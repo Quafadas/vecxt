@@ -79,11 +79,11 @@ object Eigenvalues:
   ): (eigenvalues: Array[Double], complexEigenValues: Array[Double], eigenVectors: Matrix[Double]) =
     nonEmptyMatCheck(m)
     squareMatCheck(m)
-
-    // dgeev overwrites its input. Check the dense copy: `raw` of a view also holds elements that are not part of the view.
-    val A = m.deepCopy
     // LAPACK loops for ever on an infinite element.
-    require(A.raw.forall(java.lang.Double.isFinite(_)), "Input matrix contains NaN or infinite values")
+    finiteMatCheck(m)
+
+    // dgeev overwrites its input.
+    val A = m.deepCopy
 
     val n = m.rows
 
@@ -180,11 +180,11 @@ object Eigenvalues:
   ): (eigenvalues: Array[Float], complexEigenValues: Array[Float], eigenVectors: Matrix[Float]) =
     nonEmptyMatCheck(m)
     squareMatCheck(m)
-
-    // sgeev overwrites its input. Check the dense copy: `raw` of a view also holds elements that are not part of the view.
-    val A = m.deepCopy
     // LAPACK loops for ever on an infinite element.
-    require(A.raw.forall(java.lang.Float.isFinite(_)), "Input matrix contains NaN or infinite values")
+    finiteMatCheck(m)
+
+    // sgeev overwrites its input.
+    val A = m.deepCopy
 
     val n = m.rows
 

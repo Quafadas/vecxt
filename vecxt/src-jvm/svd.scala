@@ -203,6 +203,8 @@ object Svd:
     val (m, n) = matrix.shape
 
     nonEmptyMatCheck(matrix)
+    // LAPACK loops for ever on an infinite element, and NaN would give a rank of 0.
+    finiteMatCheck(matrix)
 
     val minmn = math.min(m, n)
     val jobz = mode match
@@ -210,9 +212,6 @@ object Svd:
       case SVDMode.ReducedSVD  => "S"
 
     val aCopy = matrix.deepCopy
-    // LAPACK loops for ever on an infinite element, and NaN would give a rank of 0. Check the dense copy: `raw` of a view
-    // also holds elements that are not part of the view.
-    require(aCopy.raw.forall(java.lang.Double.isFinite(_)), "Input matrix contains NaN or infinite values")
     val singularValues = Array.ofDim[Double](minmn)
 
     val uCols = mode match
@@ -429,6 +428,8 @@ object Svd:
     val (m, n) = matrix.shape
 
     nonEmptyMatCheck(matrix)
+    // LAPACK loops for ever on an infinite element, and NaN would give a rank of 0.
+    finiteMatCheck(matrix)
 
     val minmn = math.min(m, n)
     val jobz = mode match
@@ -436,9 +437,6 @@ object Svd:
       case SVDMode.ReducedSVD  => "S"
 
     val aCopy = matrix.deepCopy
-    // LAPACK loops for ever on an infinite element, and NaN would give a rank of 0. Check the dense copy: `raw` of a view
-    // also holds elements that are not part of the view.
-    require(aCopy.raw.forall(java.lang.Float.isFinite(_)), "Input matrix contains NaN or infinite values")
     val singularValues = Array.ofDim[Float](minmn)
 
     val uCols = mode match
