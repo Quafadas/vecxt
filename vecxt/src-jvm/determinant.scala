@@ -164,17 +164,18 @@ object Determinant:
       * Caveats:
       *   - The product can overflow to infinity or underflow to zero although the matrix is well-behaved. To find out
       *     if a matrix is singular, do not compare its determinant with zero: on the JVM, use `rank`.
-      *   - From 3 x 3 upwards, NaN or an infinite element can currently give zero. Check the input first if it may not
-      *     be finite.
+      *   - NaN anywhere gives NaN. An infinite element gives an infinite determinant, or NaN where the arithmetic meets
+      *     `0 * ∞` or `∞ - ∞`. It never gives a finite one.
       *
       * {{{
-      * Matrix.createDiagonal(Array(1.0, Double.PositiveInfinity, 1.0)).det // => 0.0
+      * Matrix.createDiagonal(Array(1.0, Double.PositiveInfinity, 1.0)).det // => Infinity
+      * Matrix.createDiagonal(Array(0.0, Double.PositiveInfinity, 1.0)).det // => NaN
       * }}}
+      *
+      * The determinant of a 0 x 0 matrix is 1, the empty product.
       *
       * @throws java.lang.IllegalArgumentException
       *   if the matrix is not square
-      * @throws vecxt.InvalidMatrix
-      *   if the matrix is 0 x 0, which has a determinant of 1
       */
     def det: Double =
 
@@ -331,15 +332,15 @@ object Determinant:
       *
       * Caveats:
       *   - A matrix that is close to singular, but passes the test, has an inexact inverse. Nothing reports this.
-      *   - NaN and infinite elements are not checked for. NaN usually gives an inverse full of NaN. Depending on where
-      *     it is, a NaN or an infinite element can currently also throw, as if the matrix were singular.
+      *   - NaN anywhere gives an inverse full of NaN. An infinite element can give zeros, as in the inverse of a
+      *     diagonal matrix, or NaN.
+      *
+      * The inverse of a 0 x 0 matrix is itself 0 x 0.
       *
       * @throws java.lang.IllegalArgumentException
       *   if the matrix is not square
       * @throws java.lang.ArithmeticException
       *   if the matrix is singular, or cannot be told from a singular one in `Double` arithmetic
-      * @throws vecxt.InvalidMatrix
-      *   if the matrix is 0 x 0
       */
     def inv: Matrix[Double] =
       if m.rows != m.cols then throw new IllegalArgumentException(s"Matrix must be square, got ${m.rows}x${m.cols}")
