@@ -8,23 +8,16 @@ import vecxt.annotations.Thin
 import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
-import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 import jdk.incubator.vector.VectorOperators
 
 object doublearrays:
 
-  final val spi = IntVector.SPECIES_PREFERRED
-  final val spd = DoubleVector.SPECIES_PREFERRED
-  final val spb = ByteVector.SPECIES_PREFERRED
+  private final val spd = DoubleVector.SPECIES_PREFERRED
+  private final val spdl = spd.length()
 
-  final val spdl = spd.length()
-  final val spbl = spb.length()
-  final val spil = spi.length()
-
-  final val iota: DoubleVector = DoubleVector.fromArray(spd, Array.tabulate(spdl)(_.toDouble), 0)
+  private final val iota: DoubleVector = DoubleVector.fromArray(spd, Array.tabulate(spdl)(_.toDouble), 0)
 
   /** Zero-allocation: fills a caller-owned buffer. */
   @HotPath
