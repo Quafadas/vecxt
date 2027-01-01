@@ -422,13 +422,10 @@ end dimMatDInstantiateCheck
   * a.horzcat(b) // throws MatrixDimensionMismatch
   *
   * val message = try { a.horzcat(b); "" } catch { case e: vecxt.MatrixDimensionMismatch => e.getMessage }
-  * message // => Matrix dimensions do not match. Matrix A : (3, 2), Matrix B : (5, 4)
+  * message // => Matrix dimensions do not match. Matrix A : (2, 3), Matrix B : (4, 5)
   * }}}
-  *
-  * Caveat: as the example shows, the shapes are currently reported as `(cols, rows)`. The library passes the number of
-  * rows for the parameters named `aCols` and `bCols`, and the number of columns for `aRows` and `bRows`.
   */
-case class MatrixDimensionMismatch(aCols: Int, aRows: Int, bCols: Int, bRows: Int)
+case class MatrixDimensionMismatch(aRows: Int, aCols: Int, bRows: Int, bCols: Int)
     extends Exception(
       s"Matrix dimensions do not match. Matrix A : ($aRows, $aCols), Matrix B : ($bRows, $bCols)"
     )
@@ -442,15 +439,12 @@ case class MatrixDimensionMismatch(aCols: Int, aRows: Int, bCols: Int, bRows: In
   * message // => Matrix dimensions do not match. Matrix A : (2, 3), is provided with data of length 4
   * }}}
   *
-  * Caveat: the message shows `(rows, cols)`, but the fields are swapped: the library passes the number of rows as
-  * `cols`, and the number of columns as `rows`.
-  *
   * @param data
   *   the length of the array
   */
-case class InvalidMatrix(cols: Int, rows: Int, data: Int)
+case class InvalidMatrix(rows: Int, cols: Int, data: Int)
     extends Exception(
-      s"Matrix dimensions do not match. Matrix A : ($cols, $rows), is provided with data of length $data"
+      s"Matrix dimensions do not match. Matrix A : ($rows, $cols), is provided with data of length $data"
     )
 
 /** Thrown when an operation cannot work with the memory layout of a matrix, although its shape is right.
