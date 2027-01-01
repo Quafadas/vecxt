@@ -265,6 +265,18 @@ class EigenValueSuite extends FunSuite:
     }
   }
 
+  test("NaN outside a view does not affect eig, NaN inside it is rejected") {
+    val nan = Double.NaN
+    val parent = Matrix[Double](Array(2.0, 0.0, nan, 0.0, 4.0, nan, nan, nan, nan), 3, 3)
+
+    val (eigenvalues, _, _) = eig(parent(0 until 2, 0 until 2))
+    val sorted = eigenvalues.sorted
+    assertEqualsDouble(sorted(0), 2.0, epsilon)
+    assertEqualsDouble(sorted(1), 4.0, epsilon)
+
+    intercept[IllegalArgumentException](eig(parent(1 until 3, 1 until 3)))
+  }
+
   test("Determinant equals product of eigenvalues") {
     val m = Matrix.zeros[Double](3, 3)
     m(0, 0) = 2.0

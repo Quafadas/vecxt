@@ -495,6 +495,12 @@ object floatarrays:
       (maxVal + Math.log(sumExp)).toFloat
     end logSumExp
 
+    def =:=(num: Float): Array[Boolean] =
+      logicalIdx((a, b) => a == b, num)
+
+    def !:=(num: Float): Array[Boolean] =
+      logicalIdx((a, b) => a != b, num)
+
     def <(num: Float): Array[Boolean] =
       logicalIdx((a, b) => a < b, num)
 

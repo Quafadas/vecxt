@@ -245,6 +245,60 @@ object doublearrays:
     def `asin!`: Unit =
       applyUnaryOpInPlace(Math.asin)
 
+    def acos: Array[Double] =
+      applyUnaryOp(Math.acos)
+
+    def `acos!`: Unit =
+      applyUnaryOpInPlace(Math.acos)
+
+    def atan: Array[Double] =
+      applyUnaryOp(Math.atan)
+
+    def `atan!`: Unit =
+      applyUnaryOpInPlace(Math.atan)
+
+    def sinh: Array[Double] =
+      applyUnaryOp(Math.sinh)
+
+    def `sinh!`: Unit =
+      applyUnaryOpInPlace(Math.sinh)
+
+    def cosh: Array[Double] =
+      applyUnaryOp(Math.cosh)
+
+    def `cosh!`: Unit =
+      applyUnaryOpInPlace(Math.cosh)
+
+    def tanh: Array[Double] =
+      applyUnaryOp(Math.tanh)
+
+    def `tanh!`: Unit =
+      applyUnaryOpInPlace(Math.tanh)
+
+    def expm1: Array[Double] =
+      applyUnaryOp(Math.expm1)
+
+    def `expm1!`: Unit =
+      applyUnaryOpInPlace(Math.expm1)
+
+    def log10: Array[Double] =
+      applyUnaryOp(Math.log10)
+
+    def `log10!`: Unit =
+      applyUnaryOpInPlace(Math.log10)
+
+    def log1p: Array[Double] =
+      applyUnaryOp(Math.log1p)
+
+    def `log1p!`: Unit =
+      applyUnaryOpInPlace(Math.log1p)
+
+    def abs: Array[Double] =
+      applyUnaryOp(Math.abs)
+
+    def `abs!`: Unit =
+      applyUnaryOpInPlace(Math.abs)
+
     def - : Array[Double] =
       applyUnaryOp(-_)
 
@@ -375,6 +429,12 @@ object doublearrays:
       end while
       Matrix[Double](out, (n, m))
     end outer
+
+    def =:=(num: Double): Array[Boolean] =
+      logicalIdx((a, b) => a == b, num)
+
+    def !:=(num: Double): Array[Boolean] =
+      logicalIdx((a, b) => a != b, num)
 
     def <(num: Double): Array[Boolean] =
       logicalIdx((a, b) => a < b, num)

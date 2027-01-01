@@ -435,6 +435,59 @@ class DeterminantSuite extends FunSuite:
     }
   }
 
+  private def assertInverse(a: Matrix[Double], tol: Double = 1e-9): Unit =
+    for product <- List(a @@ a.inv, a.inv @@ a); i <- 0 until a.rows; j <- 0 until a.cols do
+      assertEqualsDouble(product(i, j), if i == j then 1.0 else 0.0, tol, s"($i, $j)")
+    end for
+  end assertInverse
+
+  test("LU: a matrix with small elements is not singular") {
+    for n <- 1 to 5; scale <- List(1e-5, 1e-20, 1e20) do
+      val mat = Matrix.eye[Double](n) * scale
+      assertInverse(mat)
+      assertEqualsDouble(mat.det / Math.pow(scale, n), 1.0, 1e-12, s"det, n = $n, scale = $scale")
+    end for
+  }
+
+  test("LU: rows or columns of very different sizes do not make a matrix singular") {
+    val diagonal = Matrix.createDiagonal(Array(1.0, 1e-20, 1e10))
+    assertInverse(diagonal)
+    assertEqualsDouble(diagonal.det / 1e-10, 1.0, 1e-12)
+    val smallRow = Matrix.fromRows[Double](Array(1.0, 1.0, 0.0), Array(1e-20, 2e-20, 0.0), Array(0.0, 0.0, 1.0))
+    assertEqualsDouble(smallRow.det / 1e-20, 1.0, 1e-12)
+    val inverse = smallRow.inv
+    assertEqualsDouble(inverse(0, 0), 2.0, 1e-12)
+    assertEqualsDouble(inverse(1, 1) / 1e20, 1.0, 1e-12)
+    val smallColumn = smallRow.T
+    assertEqualsDouble(smallColumn.det / 1e-20, 1.0, 1e-12)
+    assertEqualsDouble(smallColumn.inv(1, 1) / 1e20, 1.0, 1e-12)
+  }
+
+  test("LU: a matrix which is singular but for rounding is singular, at any scale") {
+    for scale <- List(1e-20, 1.0, 1e20) do
+      val mat =
+        Matrix.fromRows[Double](Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0), Array(7.0, 8.0, 9.0)) * scale
+      assertEquals(mat.det, 0.0, s"scale = $scale")
+      intercept[ArithmeticException](mat.inv)
+    end for
+    intercept[ArithmeticException](Matrix.zeros[Double]((3, 3)).inv)
+  }
+
+  test("LU: NaN is not mistaken for singular") {
+    val mat = Matrix.eye[Double](3)
+    mat(1, 1) = Double.NaN
+    assert(mat.det.isNaN)
+  }
+
+  test("inverse of a 150x150 matrix") {
+    // By cofactors, O(n⁵), this took over a minute.
+    val rng = new scala.util.Random(42)
+    val n = 150
+    val mat = Matrix[Double](Array.fill(n * n)(rng.nextDouble() - 0.5), n, n)
+    assertInverse(mat)
+    assertInverse(mat.T)
+  }
+
   test("double inverse returns original matrix") {
     val mat = Matrix.fromRows[Double](
       Array(1.0, 2.0),

@@ -1,5 +1,7 @@
 package vecxt
 
+import scala.annotation.targetName
+
 import org.netlib.util.intW
 
 import vecxt.MatrixInstance.*
@@ -41,9 +43,6 @@ object Solve:
     if A.rows != b.rows then throw MatrixDimensionMismatch(A.rows, A.cols, b.rows, b.cols)
     end if
 
-    require(!A.raw.exists(_.isNaN), "Input matrix A contains NaN values")
-    require(!b.raw.exists(_.isNaN), "Input matrix b contains NaN values")
-
     val n = A.rows
     val nrhs = b.cols
 
@@ -51,6 +50,10 @@ object Solve:
     // So we need to make copies
     val ACopy = A.deepCopy
     val x = b.deepCopy
+
+    // Check the dense copies: `raw` of a view also holds elements that are not part of the view.
+    require(!ACopy.raw.exists(_.isNaN), "Input matrix A contains NaN values")
+    require(!x.raw.exists(_.isNaN), "Input matrix b contains NaN values")
 
     // Array for pivot indices
     val ipiv = Array.ofDim[Int](n)
@@ -94,6 +97,64 @@ object Solve:
     *   if the matrix A is singular (not invertible)
     */
   def solve(A: Matrix[Double], b: Array[Double]): Array[Double] =
+    // Convert array to column matrix
+    val bMatrix = Matrix(b, b.length, 1)
+    val xMatrix = solve(A, bMatrix)
+
+    // Extract solution from matrix (no copy needed as solve already makes a copy)
+    xMatrix.raw
+  end solve
+
+  /** As `solve` for `Double`, in single precision (`sgesv`). */
+  @targetName("solveFloat")
+  def solve(A: Matrix[Float], b: Matrix[Float]): Matrix[Float] =
+    nonEmptyMatCheck(A)
+    nonEmptyMatCheck(b)
+    squareMatCheck(A)
+    if A.rows != b.rows then throw MatrixDimensionMismatch(A.rows, A.cols, b.rows, b.cols)
+    end if
+
+    val n = A.rows
+    val nrhs = b.cols
+
+    // LAPACK will overwrite A with LU factorization and b with solution
+    // So we need to make copies
+    val ACopy = A.deepCopy
+    val x = b.deepCopy
+
+    // Check the dense copies: `raw` of a view also holds elements that are not part of the view.
+    require(!ACopy.raw.exists(_.isNaN), "Input matrix A contains NaN values")
+    require(!x.raw.exists(_.isNaN), "Input matrix b contains NaN values")
+
+    // Array for pivot indices
+    val ipiv = Array.ofDim[Int](n)
+    val info = new intW(0)
+
+    lapack.sgesv(
+      n,
+      nrhs,
+      ACopy.raw,
+      scala.math.max(1, n),
+      ipiv,
+      x.raw,
+      scala.math.max(1, n),
+      info
+    )
+
+    if info.`val` < 0 then
+      throw new IllegalArgumentException(s"LAPACK sgesv invalid parameter at position: ${-info.`val`}")
+    else if info.`val` > 0 then
+      throw new ArithmeticException(
+        s"Matrix A is singular: U(${info.`val`},${info.`val`}) is exactly zero. The factorization has been completed, but the factor U is exactly singular, so the solution could not be computed."
+      )
+    end if
+
+    x
+  end solve
+
+  /** As `solve` for `Double`, in single precision (`sgesv`). */
+  @targetName("solveFloatVector")
+  def solve(A: Matrix[Float], b: Array[Float]): Array[Float] =
     // Convert array to column matrix
     val bMatrix = Matrix(b, b.length, 1)
     val xMatrix = solve(A, bMatrix)

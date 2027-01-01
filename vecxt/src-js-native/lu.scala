@@ -25,4 +25,8 @@ object LU:
     "Unimplemented on JS / Native at the moment"
   )
 
+  @scala.annotation.targetName("luFloat")
+  inline def lu(m: Matrix[Float]): (L: Matrix[Float], U: Matrix[Float], P: Array[Int]) =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
 end LU

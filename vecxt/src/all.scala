@@ -14,6 +14,7 @@ object all:
   export vecxt.DoubleArraysX.*
   export vecxt.FloatArraysX.*
   export vecxt.IntArraysX.*
+  export vecxt.ArrayElementwise.*
 
   export vecxt.VarianceMode
   export vecxt.MeanAndVariance
@@ -38,10 +39,13 @@ object all:
   export vecxt.NativeDoubleMatrix.*
   export vecxt.DoubleMatrix.*
   export vecxt.FloatMatrix.*
+  export vecxt.DoubleMatrixElementwise.*
+  export vecxt.FloatMatrixElementwise.*
   export vecxt.JvmNativeDoubleMatrix.*
   export vecxt.dimensionExtender.DimensionExtender.*
 
   export vecxt.Determinant.* // Import determinant implementations
+  export vecxt.FloatDeterminant.*
   export vecxt.Svd.* // JS and native are stubs
   export vecxt.Cholesky.* // JS and native are stubs
   export vecxt.Eigenvalues.* // JS and native are stubs
@@ -54,11 +58,13 @@ object all:
   export vecxt.ndarray.*
   export vecxt.ndarrayOps.*
   export vecxt.NDArrayDoubleOps.*
+  export vecxt.NDArrayDoubleMath.*
   export vecxt.NDArrayReductions.*
   export vecxt.NDArrayIntOps.*
   export vecxt.NDArrayIntReductions.*
   export vecxt.NDArrayBooleanOps.*
   export vecxt.NDArrayFloatOps.*
+  export vecxt.NDArrayFloatMath.*
   export vecxt.NDArrayFloatReductions.*
   export vecxt.NDArrayBooleanIndexing.*
   export vecxt.NDArrayWhere.*

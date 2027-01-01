@@ -8,6 +8,71 @@ import vecxt.matrix.Matrix
   */
 object Determinant:
 
+  /** Replaces the row-major `raw` with its LU factors (see [[LuFactors]]), by elimination with partial pivoting. Sets
+    * `pivots(k)` to the row which row `k` was swapped with, and returns the number of swaps.
+    */
+  private def factorise(raw: Array[Double], n: Int, pivots: Array[Int]): Int =
+    var swapCount = 0
+
+    // Perform LU decomposition with partial pivoting
+    var k = 0
+    while k < n do
+      // Find pivot - use direct array access
+      var pivotRow = k
+      val kRowOffset = k * n
+      var maxVal = math.abs(raw(kRowOffset + k))
+      var i = k + 1
+      while i < n do
+        val iRowOffset = i * n
+        val absVal = math.abs(raw(iRowOffset + k))
+        if absVal > maxVal then
+          maxVal = absVal
+          pivotRow = i
+        end if
+        i += 1
+      end while
+
+      pivots(k) = pivotRow
+      // A column of 0s needs no elimination, and leaves a pivot of 0. Any other pivot, or NaN, carries on.
+      if maxVal != 0.0 then
+        // Swap rows if needed - use direct array access
+        if pivotRow != k then
+          swapCount += 1
+          val kOffset = k * n
+          val pivotOffset = pivotRow * n
+          var j = 0
+          while j < n do
+            val tmp = raw(kOffset + j)
+            raw(kOffset + j) = raw(pivotOffset + j)
+            raw(pivotOffset + j) = tmp
+            j += 1
+          end while
+        end if
+
+        // Eliminate below pivot - use direct array access with cached pivot row
+        val pivotRowOffset = k * n
+        val pivot = raw(pivotRowOffset + k)
+        i = k + 1
+        while i < n do
+          val iRowOffset = i * n
+          val factor = raw(iRowOffset + k) / pivot
+          raw(iRowOffset + k) = factor
+
+          // Inner loop: subtract scaled pivot row from current row
+          var j = k + 1
+          while j < n do
+            raw(iRowOffset + j) = raw(iRowOffset + j) - factor * raw(pivotRowOffset + j)
+            j += 1
+          end while
+          i += 1
+        end while
+
+      end if
+      k += 1
+    end while
+    swapCount
+  end factorise
+
   extension (m: Matrix[Double])
 
     /** Calculate the determinant of a square matrix using LU decomposition
@@ -40,80 +105,17 @@ object Determinant:
         val d = m(1, 1)
         a * d - b * c
       else
-        // For larger matrices, use LU decomposition with direct array access for performance
-        // Create a working copy to avoid modifying the original matrix
-        val lu = m.deepCopy(asRowMajor = true)
-        val raw = lu.raw // Direct access to underlying array (row-major)
-        var swapCount = 0
-
-        // Perform LU decomposition with partial pivoting
-        var k = 0
-        var singular = false
-        while k < n && !singular do
-          // Find pivot - use direct array access
-          var pivotRow = k
-          val kRowOffset = k * n
-          var maxVal = math.abs(raw(kRowOffset + k))
-          var i = k + 1
-          while i < n do
-            val iRowOffset = i * n
-            val absVal = math.abs(raw(iRowOffset + k))
-            if absVal > maxVal then
-              maxVal = absVal
-              pivotRow = i
-            end if
-            i += 1
-          end while
-
-          // Check for singular matrix
-          if maxVal < 1e-14 then singular = true
-          else
-            // Swap rows if needed - use direct array access
-            if pivotRow != k then
-              swapCount += 1
-              val kOffset = k * n
-              val pivotOffset = pivotRow * n
-              var j = 0
-              while j < n do
-                val tmp = raw(kOffset + j)
-                raw(kOffset + j) = raw(pivotOffset + j)
-                raw(pivotOffset + j) = tmp
-                j += 1
-              end while
-            end if
-
-            // Eliminate below pivot - use direct array access with cached pivot row
-            val pivotRowOffset = k * n
-            val pivot = raw(pivotRowOffset + k)
-            i = k + 1
-            while i < n do
-              val iRowOffset = i * n
-              val factor = raw(iRowOffset + k) / pivot
-              raw(iRowOffset + k) = factor
-
-              // Inner loop: subtract scaled pivot row from current row
-              var j = k + 1
-              while j < n do
-                raw(iRowOffset + j) = raw(iRowOffset + j) - factor * raw(pivotRowOffset + j)
-                j += 1
-              end while
-              i += 1
-            end while
-
-            k += 1
-          end if
-        end while
-
-        if singular then 0.0
+        // Column-major, so read as row-major this is the transpose, which has the same determinant.
+        val lu = m.deepCopy.raw
+        val swapCount = factorise(lu, n, new Array[Int](n))
+        if LuFactors.isSingular(lu, n) then 0.0
         else
-          // Compute determinant as product of diagonal elements - direct array access
           var determinant = if swapCount % 2 == 0 then 1.0 else -1.0
           var idx = 0
           while idx < n do
-            determinant *= raw(idx * n + idx)
+            determinant *= lu(idx * n + idx)
             idx += 1
           end while
-
           determinant
         end if
       end if
@@ -123,9 +125,9 @@ object Determinant:
       *
       * The adjugate is the transpose of the cofactor matrix. For a matrix A, adj(A) satisfies: A * adj(A) = det(A) * I
       *
-      * This is useful for computing matrix inverses: A⁻¹ = adj(A) / det(A)
+      * To compute an inverse, use `inv`, which is much faster.
       *
-      * Time complexity: O(n⁴) for general case using cofactor expansion
+      * Time complexity: O(n⁵), as it takes the determinant of n² minors
       *
       * @return
       *   the adjugate matrix
@@ -206,67 +208,31 @@ object Determinant:
       Matrix(minorData, minorSize, minorSize)
     end getMinor
 
-    /** Calculate the inverse of a square matrix
+    /** Calculate the inverse of a square matrix, from its LU decomposition with partial pivoting.
       *
-      * The inverse is computed using: A⁻¹ = adj(A) / det(A)
+      * To solve linear equations, prefer `solve` where there is one: it is faster and more accurate.
       *
-      * Time complexity: O(n⁴) using cofactor expansion
+      * Time complexity: O(n³)
       *
       * @return
       *   the inverse matrix
       * @throws IllegalArgumentException
       *   if the matrix is not square
       * @throws ArithmeticException
-      *   if the matrix is singular (determinant is zero)
+      *   if the matrix is singular, or cannot be told from a singular one in `Double` arithmetic. Small elements alone
+      *   do not make it so.
       */
     def inv: Matrix[Double] =
-
       if m.rows != m.cols then throw new IllegalArgumentException(s"Matrix must be square, got ${m.rows}x${m.cols}")
       end if
-
       val n = m.rows
-
-      // Handle small cases directly for efficiency
-      if n == 1 then
-        val det = m(0, 0)
-        if math.abs(det) < 1e-14 then throw new ArithmeticException("Matrix is singular (determinant is zero)")
-        end if
-        Matrix.fromRows[Double](Array(1.0 / det))
-      else if n == 2 then
-        val a = m(0, 0)
-        val b = m(0, 1)
-        val c = m(1, 0)
-        val d = m(1, 1)
-        val det = a * d - b * c
-        if math.abs(det) < 1e-14 then throw new ArithmeticException("Matrix is singular (determinant is zero)")
-        end if
-        val invDet = 1.0 / det
-        Matrix.fromRows[Double](
-          Array(d * invDet, -b * invDet),
-          Array(-c * invDet, a * invDet)
-        )
-      else
-        // For larger matrices, use adj(A) / det(A)
-        val det = m.det
-        if math.abs(det) < 1e-14 then throw new ArithmeticException("Matrix is singular (determinant is zero)")
-        end if
-
-        val adj = m.adj
-        val invDet = 1.0 / det
-
-        // Scale adjugate by 1/det
-        val result = Matrix.zeros[Double](n, n)
-        var i = 0
-        while i < n do
-          var j = 0
-          while j < n do
-            result(i, j) = adj(i, j) * invDet
-            j += 1
-          end while
-          i += 1
-        end while
-        result
+      // Reading column-major data as row-major transposes both the input and the result, so they cancel.
+      val lu = m.deepCopy.raw
+      val pivots = new Array[Int](n)
+      factorise(lu, n, pivots)
+      if LuFactors.isSingular(lu, n) then throw new ArithmeticException("Matrix is singular")
       end if
+      Matrix[Double](LuFactors.inverse(lu, n, pivots), n, n)
     end inv
 
   end extension

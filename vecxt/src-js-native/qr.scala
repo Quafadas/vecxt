@@ -20,4 +20,8 @@ object QR:
     "Unimplemented on JS / Native at the moment"
   )
 
+  @scala.annotation.targetName("qrFloat")
+  inline def qr(matrix: Matrix[Float]): (Q: Matrix[Float], R: Matrix[Float]) =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
 end QR
