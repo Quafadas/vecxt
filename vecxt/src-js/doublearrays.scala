@@ -30,6 +30,7 @@ object doublearrays:
     // end trues
 
     def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
       val result = Array.ofDim[Boolean](vec.length)
       for i <- 0 until vec.length do result(i) = vec(i) && thatIdx(i)
       end for
@@ -37,6 +38,7 @@ object doublearrays:
     end &&
 
     def ||(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
       val result = Array.ofDim[Boolean](vec.length)
       for i <- 0 until vec.length do result(i) = vec(i) || thatIdx(i)
       end for
@@ -770,7 +772,9 @@ object doublearrays:
       )
 
     def covariance(thatVector: Array[Double]): Double =
-      JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)
+      dimCheck(vec, thatVector)
+      val cv = JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean)
+      cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)
     end covariance
 
     def maxElement: Double = vec.max

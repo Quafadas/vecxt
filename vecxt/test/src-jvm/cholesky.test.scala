@@ -124,4 +124,39 @@ class CholeskySuite extends FunSuite:
     do assertEqualsDouble(L(i, j), 0.0, tolerance, clue = s"upper entry at ($i,$j) should be zero")
     end for
   }
+
+  test("large elements that differ only by rounding are symmetric") {
+    val a = Matrix.fromRows(Array(1e10 / 3, 1e10 / 7), Array(1e10 / 7 + 1e-6, 1e10))
+    assertNotEquals(a(0, 1), a(1, 0))
+    val L = cholesky(a)
+    val back = L @@ L.T
+    for i <- 0 until 2; j <- 0 until 2 do assertEqualsDouble(back(i, j), a(i, j), 1e-4)
+    end for
+  }
+
+  test("small elements of opposite sign are not symmetric") {
+    intercept[MatrixNotSymmetricException](cholesky(Matrix.fromRows(Array(4e-8, 1e-8), Array(-1e-8, 1e-7))))
+    intercept[MatrixNotSymmetricException](
+      cholesky(Matrix.fromRows(Array(4e-8f, 1e-8f), Array(-1e-8f, 1e-7f)))
+    )
+  }
+
+  for bad <- Seq(Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity) do
+    test(s"$bad is rejected wherever it is") {
+      // mirrored, only above the diagonal, only below, and on the diagonal
+      for (a, b, c, d) <- Seq((1.0, bad, bad, 1.0), (1.0, bad, 0.0, 1.0), (1.0, 0.0, bad, 1.0), (1.0, 0.0, 0.0, bad))
+      do
+        intercept[IllegalArgumentException](cholesky(Matrix.fromRows(Array(a, b), Array(c, d))))
+        intercept[IllegalArgumentException](
+          cholesky(Matrix.fromRows(Array(a.toFloat, b.toFloat), Array(c.toFloat, d.toFloat)))
+        )
+      end for
+    }
+  end for
+
+  test("NaN outside a view does not affect cholesky") {
+    val nan = Double.NaN
+    val parent = Matrix[Double](Array(4.0, 0.0, nan, 0.0, 9.0, nan, nan, nan, nan), 3, 3)
+    assertEquals(cholesky(parent(0 until 2, 0 until 2)).raw.toSeq, Seq(2.0, 0.0, 0.0, 3.0))
+  }
 end CholeskySuite

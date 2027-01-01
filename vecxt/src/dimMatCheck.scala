@@ -216,15 +216,14 @@ end indexCheckMat
   * vecxt.dimMatInstantiateCheck(Array(1, 2, 3, 4, 5, 6), (2, 3))
   * vecxt.dimMatInstantiateCheck(Array(1, 2, 3, 4, 5, 6), (2, 2)) // throws InvalidMatrix
   * vecxt.dimMatInstantiateCheck(Array(1, 2, 3, 4, 5, 6), (-2, -3)) // throws InvalidMatrix
+  * vecxt.dimMatInstantiateCheck(Array.empty[Int], (65536, 65536)) // throws InvalidMatrix
   * }}}
-  *
-  * Caveat: the product of the dimensions currently wraps, so `(65536, 65536)` is accepted with an empty array.
   */
 object dimMatInstantiateCheck:
   /** Throws [[InvalidMatrix]] if a dimension is negative, or if `rows * cols` is not the length of `raw`. */
   def apply[A](raw: Array[A], dim: RowCol) =
     val len = genericArray.length(raw)
-    if dim._1 < 0 || dim._2 < 0 || dim._1 * dim._2 != len
+    if dim._1 < 0 || dim._2 < 0 || dim._1.toLong * dim._2 != len // Int would wrap
     then throw InvalidMatrix(dim._1, dim._2, len)
     end if
   end apply
@@ -256,37 +255,16 @@ object squareMatCheck:
     if mat.rows != mat.cols then throw MatrixNotSquareException(mat.rows, mat.cols)
 end squareMatCheck
 
-/** Checks that a matrix is square and symmetric, within a tolerance.
-  *
-  * {{{
-  * vecxt.symmetricMatCheck(Matrix.fromRows(Array(1.0, 2.0), Array(2.0, 5.0)))
-  * vecxt.symmetricMatCheck(Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 5.0))) // throws MatrixNotSymmetricException
-  * }}}
-  *
-  * Caveats: for a `Matrix[Double]` the tolerance is absolute, so the default suits elements around 1. It is strict for
-  * large elements, where rounding alone can exceed it. For both element types, anything at all is accepted if the
-  * elements are smaller than the tolerance, and a NaN is never reported as a difference, even if only one of the two
-  * mirrored elements is NaN.
+/** Throws `IllegalArgumentException` if an element is NaN or infinite. Only elements of `mat` itself are looked at, not
+  * the others that `raw` holds if `mat` is a view.
   */
-object symmetricMatCheck:
-  /** Throws if a `Matrix[Double]` is not symmetric. It compares each pair of mirrored elements, and stops at the first
-    * that differ.
-    *
-    * @param tol
-    *   the largest absolute difference allowed between `mat(i, j)` and `mat(j, i)`
-    * @throws vecxt.MatrixNotSquareException
-    *   if `mat` is not square
-    * @throws vecxt.MatrixNotSymmetricException
-    *   if two mirrored elements differ by more than `tol`
-    */
-  def apply(mat: Matrix[Double], tol: Double = 1e-7): Unit =
-    squareMatCheck(mat)
+private[vecxt] object finiteMatCheck:
+  def apply(mat: Matrix[Double]): Unit =
     var i = 0
     while i < mat.rows do
       var j = 0
-      while j < i do
-        if math.abs(mat(i, j) - mat(j, i)) > tol then
-          throw MatrixNotSymmetricException(mat.rows, mat.cols, i, j, mat(i, j), mat(j, i))
+      while j < mat.cols do
+        if !java.lang.Double.isFinite(mat(i, j)) then fail(i, j, mat(i, j))
         end if
         j += 1
       end while
@@ -294,23 +272,86 @@ object symmetricMatCheck:
     end while
   end apply
 
-  /** The check for a `Matrix[Float]`, whose tolerance cannot be chosen. It is relative to the elements compared, as a
-    * `Float` has only about 7 digits: two mirrored elements may differ by 1e-5 times the larger of them, or by 1e-5 if
-    * both are smaller than 1.
+  @targetName("floatFiniteMatCheck")
+  def apply(mat: Matrix[Float]): Unit =
+    var i = 0
+    while i < mat.rows do
+      var j = 0
+      while j < mat.cols do
+        if !java.lang.Float.isFinite(mat(i, j)) then fail(i, j, mat(i, j))
+        end if
+        j += 1
+      end while
+      i += 1
+    end while
+  end apply
+
+  private def fail(i: Int, j: Int, value: Double): Nothing =
+    throw new IllegalArgumentException(s"Matrix must be finite, but has mat($i, $j) = $value")
+end finiteMatCheck
+
+/** Checks that a matrix is square, and symmetric up to rounding.
+  *
+  * {{{
+  * vecxt.symmetricMatCheck(Matrix.fromRows(Array(1.0, 2.0), Array(2.0, 5.0)))
+  * vecxt.symmetricMatCheck(Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 5.0))) // throws MatrixNotSymmetricException
+  * }}}
+  *
+  * The tolerance is relative: `mat(i, j)` and `mat(j, i)` may differ by less than `tol` times the largest of
+  * `|mat(i, j)|`, `|mat(j, i)|` and `sqrt(|mat(i, i) * mat(j, j)|)`. So the result does not depend on the scale of the
+  * matrix, nor on the units of its separate variables. The diagonal takes part because the rounding error in a computed
+  * covariance is proportional to it: two variables that are uncorrelated have a covariance that is only noise, and its
+  * mirrored elements need not even have the same sign.
+  *
+  * NaN is not equal to anything, so an off-diagonal NaN is reported as not symmetric. So is an infinity, unless the
+  * mirrored element is the same infinity.
+  *
+  * {{{
+  * val nan = Matrix.fromRows(Array(1.0, Double.NaN), Array(5.0, 1.0))
+  * vecxt.symmetricMatCheck(nan) // throws MatrixNotSymmetricException
+  * }}}
+  */
+object symmetricMatCheck:
+  /** Throws if a `Matrix[Double]` is not symmetric. It compares each pair of mirrored elements, and stops at the first
+    * that differ.
+    *
+    * @param tol
+    *   the relative difference allowed between `mat(i, j)` and `mat(j, i)`
+    * @throws vecxt.MatrixNotSquareException
+    *   if `mat` is not square
+    * @throws vecxt.MatrixNotSymmetricException
+    *   if two mirrored elements differ by more than the tolerance
+    */
+  def apply(mat: Matrix[Double], tol: Double = 1e-7): Unit =
+    squareMatCheck(mat)
+    var i = 0
+    while i < mat.rows do
+      var j = 0
+      while j < i do
+        val lower = mat(i, j)
+        val upper = mat(j, i)
+        if lower != upper && !isRounding(lower, upper, mat(i, i), mat(j, j), tol) then
+          throw MatrixNotSymmetricException(mat.rows, mat.cols, i, j, lower, upper)
+        end if
+        j += 1
+      end while
+      i += 1
+    end while
+  end apply
+
+  /** The check for a `Matrix[Float]`. Its relative tolerance is always `1e-5`, as a `Float` has only about 7 digits.
     *
     * {{{
     * vecxt.symmetricMatCheck(Matrix.fromRows(Array(1.0f, 1000000.0f), Array(1000001.0f, 1.0f)))
     * vecxt.symmetricMatCheck(Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 1.0f))) // throws MatrixNotSymmetricException
     * }}}
     *
-    * Caveat: an infinity opposite a finite element is currently accepted, because the tolerance is then infinite too.
-    *
     * @throws vecxt.MatrixNotSquareException
     *   if `mat` is not square
     * @throws vecxt.MatrixNotSymmetricException
     *   if two mirrored elements differ by more than the tolerance
     */
-  @scala.annotation.targetName("floatSymmetricMatCheck")
+  @targetName("floatSymmetricMatCheck")
   def apply(mat: Matrix[Float]): Unit =
     squareMatCheck(mat)
     var i = 0
@@ -319,7 +360,7 @@ object symmetricMatCheck:
       while j < i do
         val lower = mat(i, j)
         val upper = mat(j, i)
-        if math.abs(lower - upper) > 1e-5f * math.max(1.0f, math.max(math.abs(lower), math.abs(upper))) then
+        if lower != upper && !isRounding(lower, upper, mat(i, i), mat(j, j), 1e-5) then
           throw MatrixNotSymmetricException(mat.rows, mat.cols, i, j, lower, upper)
         end if
         j += 1
@@ -327,6 +368,14 @@ object symmetricMatCheck:
       i += 1
     end while
   end apply
+
+  private def isRounding(lower: Double, upper: Double, diagI: Double, diagJ: Double, tol: Double): Boolean =
+    // Two roots, as the product of the diagonal elements can overflow or underflow.
+    val diagonal = math.sqrt(math.abs(diagI)) * math.sqrt(math.abs(diagJ))
+    val scale = math.max(diagonal, math.max(math.abs(lower), math.abs(upper)))
+    // Strictly less: false if anything is NaN, and if only one of the two is infinite.
+    math.abs(lower - upper) < tol * scale
+  end isRounding
 end symmetricMatCheck
 
 /** Thrown by operations that need at least one element, such as the matrix decompositions, for an empty matrix. */
@@ -352,7 +401,7 @@ case class MatrixNotSymmetricException(rows: Int, cols: Int, i: Int, j: Int, val
       s"Matrix must be symmetric, but ($rows, $cols) matrix has mat($i, $j) = $valueIJ != mat($j, $i) = $valueJI"
     )
 
-/** The same check as [[dimMatInstantiateCheck]], for an `Array[Double]`. It has the same caveat.
+/** The same check as [[dimMatInstantiateCheck]], for an `Array[Double]`.
   *
   * {{{
   * vecxt.dimMatDInstantiateCheck(Array(1.0, 2.0, 3.0, 4.0), (2, 3)) // throws InvalidMatrix
@@ -361,7 +410,7 @@ case class MatrixNotSymmetricException(rows: Int, cols: Int, i: Int, j: Int, val
 object dimMatDInstantiateCheck:
   /** Throws [[InvalidMatrix]] if a dimension is negative, or if `rows * cols` is not the length of `raw`. */
   def apply(raw: Array[Double], dim: RowCol): Unit =
-    if dim._1 < 0 || dim._2 < 0 || dim._1 * dim._2 != raw.length
+    if dim._1 < 0 || dim._2 < 0 || dim._1.toLong * dim._2 != raw.length // Int would wrap
     then throw InvalidMatrix(dim._1, dim._2, raw.length)
 end dimMatDInstantiateCheck
 

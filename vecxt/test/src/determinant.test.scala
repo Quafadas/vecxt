@@ -479,6 +479,89 @@ class DeterminantSuite extends FunSuite:
     assert(mat.det.isNaN)
   }
 
+  private val Inf = Double.PositiveInfinity
+
+  private def assertAllNaN(m: Matrix[Double], clue: String): Unit =
+    for i <- 0 until m.rows; j <- 0 until m.cols do assert(m(i, j).isNaN, s"$clue: ($i, $j) is ${m(i, j)}")
+    end for
+  end assertAllNaN
+
+  test("LU: an infinite element on the diagonal gives an infinite determinant, wherever it is") {
+    for n <- 1 to 9; k <- 0 until n; value <- List(Inf, -Inf) do
+      val diagonal = Array.fill(n)(2.0)
+      diagonal(k) = value
+      val mat = Matrix.createDiagonal(diagonal)
+      assertEquals(mat.det, value, s"n = $n, k = $k")
+      val inverse = mat.inv
+      for i <- 0 until n; j <- 0 until n do
+        assertEqualsDouble(inverse(i, j), if i == j && i != k then 0.5 else 0.0, 0.0, s"n = $n, k = $k, ($i, $j)")
+      end for
+    end for
+  }
+
+  test("LU: an infinite element never gives a finite determinant") {
+    // Every 3 x 3 matrix of 0s and 1s, with one element replaced. Many of them are singular.
+    for bits <- 0 until 512; at <- 0 until 9; value <- List(Inf, -Inf) do
+      val raw = Array.tabulate(9)(i => ((bits >> i) & 1).toDouble)
+      raw(at) = value
+      val det = Matrix[Double](raw, 3, 3).det
+      assert(det.isNaN || det.isInfinite, s"${raw.mkString(", ")}: $det")
+    end for
+  }
+
+  test("LU: an infinite element does not hide that a matrix is singular") {
+    val zeroColumn = Matrix.createDiagonal(Array(0.0, Inf, 1.0))
+    assert(zeroColumn.det.isNaN)
+    intercept[ArithmeticException](zeroColumn.inv)
+  }
+
+  test("LU: NaN anywhere gives NaN, even in a matrix which is singular without it") {
+    val reported = Matrix.fromRows[Double](Array(0.0, 1.0, 2.0), Array(Double.NaN, 1.0, 2.0), Array(0.0, 3.0, 5.0))
+    assert(reported.det.isNaN)
+    assertAllNaN(reported.inv, "reported")
+    for bits <- 0 until 512; at <- 0 until 9 do
+      val raw = Array.tabulate(9)(i => ((bits >> i) & 1).toDouble)
+      raw(at) = Double.NaN
+      val mat = Matrix[Double](raw, 3, 3)
+      assert(mat.det.isNaN, raw.mkString(", "))
+      assertAllNaN(mat.inv, raw.mkString(", "))
+    end for
+    // Large enough for the JVM to use SIMD
+    for
+      n <- List(2, 5, 9); i <- 0 until n; j <- 0 until n;
+      start <- List(Matrix.eye[Double](n), Matrix.zeros[Double](n, n))
+    do
+      start(i, j) = Double.NaN
+      assert(start.det.isNaN, s"n = $n, ($i, $j)")
+      assertAllNaN(start.inv, s"n = $n, ($i, $j)")
+    end for
+  }
+
+  test("a 0x0 matrix has determinant 1, and is its own inverse") {
+    val empty = Matrix.zeros[Double](0, 0)
+    assertEquals(empty.det, 1.0)
+    assertEquals((empty.inv.rows, empty.inv.cols), (0, 0))
+    assertEquals((empty.adj.rows, empty.adj.cols), (0, 0))
+    intercept[IllegalArgumentException](Matrix.zeros[Double](0, 3).det)
+    intercept[IllegalArgumentException](Matrix.zeros[Double](0, 3).inv)
+  }
+
+  test("Float: infinite elements, NaN and 0x0 are as for Double") {
+    val infinite = Matrix.fromRows[Float](
+      Array(1.0f, 0.0f, 0.0f),
+      Array(0.0f, Float.PositiveInfinity, 0.0f),
+      Array(0.0f, 0.0f, 1.0f)
+    )
+    assertEquals(infinite.det, Float.PositiveInfinity)
+    assertEquals(infinite.inv(1, 1), 0.0f)
+    val nan = Matrix.fromRows[Float](Array(0.0f, 1.0f, 2.0f), Array(Float.NaN, 1.0f, 2.0f), Array(0.0f, 3.0f, 5.0f))
+    assert(nan.det.isNaN)
+    assert(nan.inv.raw.forall(_.isNaN))
+    val empty = Matrix.zeros[Float](0, 0)
+    assertEquals(empty.det, 1.0f)
+    assertEquals((empty.inv.rows, empty.inv.cols), (0, 0))
+  }
+
   test("inverse of a 150x150 matrix") {
     // By cofactors, O(n⁵), this took over a minute.
     val rng = new scala.util.Random(42)
