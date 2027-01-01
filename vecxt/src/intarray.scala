@@ -128,10 +128,9 @@ object IntArraysX:
       *
       * The early exit is the loop condition rather than `scala.util.control.Breaks`. `breakable` takes its block
       * by-name, so the loop became a lambda and the `var`s it mutated had to be boxed into `IntRef`/`BooleanRef` to be
-      * captured — an allocation on a path every `submatrix` and every `apply(rowRange, colRange)` runs, to express an
-      * exit the `while` condition states directly. It also left `@HotPath` with nothing to describe: the per-element
-      * work sat in the synthetic lambda, not in this method's bytecode, so the annotation would have been measuring the
-      * wrong body.
+      * captured — an allocation on every call, to express an exit the `while` condition states directly. It also left
+      * `@HotPath` with nothing to describe: the per-element work sat in the synthetic lambda, not in this method's
+      * bytecode, so the annotation would have been measuring the wrong body.
       *
       * @return
       *   whether the elements ascend by exactly one throughout
