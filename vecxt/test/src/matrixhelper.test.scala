@@ -37,4 +37,18 @@ class MatrixHelperSuite extends FunSuite:
     val diagonal = Array.tabulate[Double](7)(i => (i + 1) * 0.5)
     val diagMatrix = Matrix.createDiagonal(diagonal)
     assertDiagonalMatrix(diagonal, diagMatrix)
+
+  for (rows, cols) <- List((1, 1), (3, 3), (2, 5), (5, 2), (3, 1), (1, 3), (0, 3), (3, 0)) do
+    test(s"eye and eyeOf put the diagonal in the right place: $rows x $cols"):
+      def expected(on: Double) =
+        for j <- 0 until cols; i <- 0 until rows yield if i == j then on else 0.0
+
+      val eye = Matrix.eye[Double]((rows, cols))
+      assertEquals(eye.shape, (rows, cols))
+      assertEquals(eye.raw.toSeq, expected(1.0))
+
+      val eyeOf = Matrix.eyeOf(2.5, (rows, cols))(0.0)
+      assertEquals(eyeOf.shape, (rows, cols))
+      assertEquals(eyeOf.raw.toSeq, expected(2.5))
+  end for
 end MatrixHelperSuite
