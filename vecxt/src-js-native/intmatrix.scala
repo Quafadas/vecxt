@@ -23,8 +23,8 @@ object JvmIntMatrix:
     ): Matrix[Int] =
       val whichDim = dim.asInt
       val newShape = m.shape match
-        case (r, c) if whichDim == 0 => (r, 1)
-        case (r, c) if whichDim == 1 => (1, c)
+        case (r, c) if whichDim == 1 => (r, 1)
+        case (r, c) if whichDim == 0 => (1, c)
         case _                       => throw InvalidDimensionException(whichDim)
 
       val newArr = new Array[Int](newShape._1 * newShape._2)
@@ -32,9 +32,9 @@ object JvmIntMatrix:
       java.util.Arrays.fill(newArr, initial)
       m.layout.foreach2D { (i, j) =>
         val idx = m.layout.linearIndex(i, j)
-        if whichDim == 0 then newArr(i) = op(newArr(i), m.raw(idx))
+        if whichDim == 1 then newArr(i) = op(newArr(i), m.raw(idx))
         end if
-        if whichDim == 1 then newArr(j) = op(newArr(j), m.raw(idx))
+        if whichDim == 0 then newArr(j) = op(newArr(j), m.raw(idx))
         end if
       }
 

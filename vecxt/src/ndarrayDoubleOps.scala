@@ -92,7 +92,7 @@ object NDArrayDoubleOps:
     out
   end flatUnaryOp
 
-  private def sigmoidFlat(data: Array[Double]): Array[Double] =
+  private[vecxt] def sigmoidFlat(data: Array[Double]): Array[Double] =
     if RunReductions.HasSimd then
       // `exp!` is the slow part, and uses SIMD.
       val out = vecxt.doublearrays.unary_-(data)

@@ -33,4 +33,12 @@ object Solve:
     "Unimplemented on JS / Native at the moment"
   )
 
+  @scala.annotation.targetName("solveFloat")
+  inline def solve(A: Matrix[Float], b: Matrix[Float]): Matrix[Float] =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
+  @scala.annotation.targetName("solveFloatVector")
+  inline def solve(A: Matrix[Float], b: Array[Float]): Array[Float] =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
 end Solve

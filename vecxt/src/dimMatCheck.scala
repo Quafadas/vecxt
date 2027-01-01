@@ -150,6 +150,25 @@ object symmetricMatCheck:
       i += 1
     end while
   end apply
+
+  /** The tolerance is relative to the elements compared, as a `Float` has only about 7 digits. */
+  @scala.annotation.targetName("floatSymmetricMatCheck")
+  def apply(mat: Matrix[Float]): Unit =
+    squareMatCheck(mat)
+    var i = 0
+    while i < mat.rows do
+      var j = 0
+      while j < i do
+        val lower = mat(i, j)
+        val upper = mat(j, i)
+        if math.abs(lower - upper) > 1e-5f * math.max(1.0f, math.max(math.abs(lower), math.abs(upper))) then
+          throw MatrixNotSymmetricException(mat.rows, mat.cols, i, j, lower, upper)
+        end if
+        j += 1
+      end while
+      i += 1
+    end while
+  end apply
 end symmetricMatCheck
 
 case class MatrixEmptyException() extends Exception("Matrix must be non-empty")
@@ -180,9 +199,9 @@ case class InvalidMatrix(cols: Int, rows: Int, data: Int)
 
 case class UnsupportedLayoutException(message: String) extends Exception(message)
 
-/** `DimensionExtender` (`Int | Dimension`) accepts any `Int`, not just the two meaningful values (`Rows`/`0`,
-  * `Cols`/`1`) - so `reduceAlongDimension`'s `dim` can't be validated at compile time and a caller can genuinely reach
+/** `DimensionExtender` (`Int | Dimension`) accepts any `Int`, not just the two meaningful values (`Cols`/`0`,
+  * `Rows`/`1`) - so `reduceAlongDimension`'s `dim` can't be validated at compile time and a caller can genuinely reach
   * this at runtime, e.g. `mat.sum(2)`.
   */
 case class InvalidDimensionException(dim: Int)
-    extends Exception(s"Invalid dimension: $dim. Expected 0 (Rows) or 1 (Cols).")
+    extends Exception(s"Invalid dimension: $dim. Expected 0 (one result per column) or 1 (one per row).")

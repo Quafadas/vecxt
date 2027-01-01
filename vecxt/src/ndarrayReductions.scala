@@ -147,6 +147,24 @@ object NDArrayReductions:
     mkNDArray(outIdx, outShape, colMajorStrides(outShape), 0)
   end argReduceAxis
 
+  /** `f(sum of squared deviations, length)` of the elements along `axis`, for each element of the result. Deviations
+    * are from the element of `centres` in the same place, in column-major order.
+    */
+  private inline def squaredDeviations(a: NDArray[Double], axis: Int, centres: Array[Double])(
+      inline f: (Double, Int) => Double
+  ): NDArray[Double] =
+    val outShape = removeAxis(a.shape, axis)
+    val out = new Array[Double](centres.length)
+    val len = a.shape(axis)
+    var r = 0
+    while r < out.length do
+      val start = NDArrayRuns.runStart(a, axis, r)
+      out(r) = f(RunReductions.sumSqDev(a.data, start, len, a.strides(axis), centres(r)), len)
+      r += 1
+    end while
+    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
+  end squaredDeviations
+
   // ── Extension methods on NDArray[Double] ─────────────────────────────────
 
   extension (a: NDArray[Double])
@@ -184,6 +202,9 @@ object NDArrayReductions:
       else
         val m = a.mean
         reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, m), _ + _) / a.numel
+
+    /** Population standard deviation. */
+    def std: Double = Math.sqrt(a.variance)
 
     /** L2 (Euclidean) norm: √(Σ xᵢ²). */
     def norm: Double =
@@ -230,6 +251,27 @@ object NDArrayReductions:
       end while
       result
     end mean
+
+    /** Population variance along axis `axis`. */
+    def variance(axis: Int): NDArray[Double] =
+      if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
+      end if
+      squaredDeviations(a, axis, a.mean(axis).data)(_ / _)
+    end variance
+
+    /** Population standard deviation along axis `axis`. */
+    def std(axis: Int): NDArray[Double] =
+      if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
+      end if
+      squaredDeviations(a, axis, a.mean(axis).data)((s, n) => Math.sqrt(s / n))
+    end std
+
+    /** L2 (Euclidean) norm along axis `axis`. */
+    def norm(axis: Int): NDArray[Double] =
+      if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
+      end if
+      squaredDeviations(a, axis, new Array[Double](shapeProduct(removeAxis(a.shape, axis))))((s, _) => Math.sqrt(s))
+    end norm
 
     /** Min along axis `axis`. NaN wherever the elements reduced include a NaN. */
     def min(axis: Int): NDArray[Double] =

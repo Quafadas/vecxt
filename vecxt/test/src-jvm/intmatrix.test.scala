@@ -21,83 +21,83 @@ class IntMatrixJvmSuite extends FunSuite:
 
   // ── sum ──────────────────────────────────────────────────────────────────
 
-  test("sum(dim=0) reduces each row to a single value"):
+  test("sum(dim=1) reduces each row to a single value"):
     // 3×2 matrix: rows [1,2], [3,4], [5,6]
     val mat = Matrix.fromRows[Int](
       Array[Int](1, 2),
       Array[Int](3, 4),
       Array[Int](5, 6)
     )
-    // dim=0 → one value per row → shape (3,1)
-    val result = mat.sum(0)
+    // dim=1 → one value per row → shape (3,1)
+    val result = mat.sum(1)
     assertEquals(result.rows, 3)
     assertEquals(result.cols, 1)
     assertIntMatrixEquals(result, Matrix(Array[Int](3, 7, 11), (3, 1)))
 
-  test("sum(dim=1) reduces each column to a single value"):
+  test("sum(dim=0) reduces each column to a single value"):
     val mat = Matrix.fromRows[Int](
       Array[Int](1, 2),
       Array[Int](3, 4),
       Array[Int](5, 6)
     )
-    // dim=1 → one value per column → shape (1,2)
-    val result = mat.sum(1)
+    // dim=0 → one value per column → shape (1,2)
+    val result = mat.sum(0)
     assertEquals(result.rows, 1)
     assertEquals(result.cols, 2)
     assertIntMatrixEquals(result, Matrix(Array[Int](9, 12), (1, 2)))
 
   // ── max ──────────────────────────────────────────────────────────────────
 
-  test("max(dim=0) returns row-wise maxima"):
-    val mat = Matrix.fromRows[Int](
-      Array[Int](1, 5),
-      Array[Int](3, 2)
-    )
-    val result = mat.max(0)
-    assertIntMatrixEquals(result, Matrix(Array[Int](5, 3), (2, 1)))
-
-  test("max(dim=1) returns column-wise maxima"):
+  test("max(dim=1) returns row-wise maxima"):
     val mat = Matrix.fromRows[Int](
       Array[Int](1, 5),
       Array[Int](3, 2)
     )
     val result = mat.max(1)
-    assertIntMatrixEquals(result, Matrix(Array[Int](3, 5), (1, 2)))
+    assertIntMatrixEquals(result, Matrix(Array[Int](5, 3), (2, 1)))
 
-  // ── min ──────────────────────────────────────────────────────────────────
-
-  test("min(dim=0) returns row-wise minima"):
+  test("max(dim=0) returns column-wise maxima"):
     val mat = Matrix.fromRows[Int](
       Array[Int](1, 5),
       Array[Int](3, 2)
     )
-    val result = mat.min(0)
-    assertIntMatrixEquals(result, Matrix(Array[Int](1, 2), (2, 1)))
+    val result = mat.max(0)
+    assertIntMatrixEquals(result, Matrix(Array[Int](3, 5), (1, 2)))
 
-  test("min(dim=1) returns column-wise minima"):
+  // ── min ──────────────────────────────────────────────────────────────────
+
+  test("min(dim=1) returns row-wise minima"):
     val mat = Matrix.fromRows[Int](
       Array[Int](1, 5),
       Array[Int](3, 2)
     )
     val result = mat.min(1)
+    assertIntMatrixEquals(result, Matrix(Array[Int](1, 2), (2, 1)))
+
+  test("min(dim=0) returns column-wise minima"):
+    val mat = Matrix.fromRows[Int](
+      Array[Int](1, 5),
+      Array[Int](3, 2)
+    )
+    val result = mat.min(0)
     assertIntMatrixEquals(result, Matrix(Array[Int](1, 2), (1, 2)))
 
   // ── product ──────────────────────────────────────────────────────────────
 
-  test("product(dim=1) returns column-wise products"):
-    val mat = Matrix.fromRows[Int](
-      Array[Int](2, 3),
-      Array[Int](4, 5)
-    )
-    val result = mat.product(1)
-    assertIntMatrixEquals(result, Matrix(Array[Int](8, 15), (1, 2)))
-
-  test("product(dim=0) returns row-wise products"):
+  test("product(dim=0) returns column-wise products"):
     val mat = Matrix.fromRows[Int](
       Array[Int](2, 3),
       Array[Int](4, 5)
     )
     val result = mat.product(0)
+    assertIntMatrixEquals(result, Matrix(Array[Int](8, 15), (1, 2)))
+
+  test("product(dim=1) returns row-wise products"):
+    val mat = Matrix.fromRows[Int](
+      Array[Int](2, 3),
+      Array[Int](4, 5)
+    )
+    val result = mat.product(1)
     assertIntMatrixEquals(result, Matrix(Array[Int](6, 20), (2, 1)))
 
   // ---------------------------------------------------------------------------------------------------------------

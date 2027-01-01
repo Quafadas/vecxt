@@ -101,7 +101,7 @@ object NDArrayFloatOps:
     out
   end flatBinaryOp
 
-  private def sigmoidFlat(data: Array[Float]): Array[Float] =
+  private[vecxt] def sigmoidFlat(data: Array[Float]): Array[Float] =
     if RunReductions.HasSimd then
       // exp(x) / (1 + exp(x)), as exp(-x) overflows a `Float` below about -88, where the sigmoid is small but not 0.
       // The clamp stops exp(x) overflowing instead: the sigmoid of 32 already rounds to 1.

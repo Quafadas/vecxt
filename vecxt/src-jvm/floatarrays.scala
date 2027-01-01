@@ -1075,6 +1075,11 @@ object floatarrays:
       out
     end /
 
+    def /=(d: Array[Float]): Unit =
+      dimCheck(vec, d)
+      ElementwiseRuns.divide(vec, 0, 1, d, 0, 1, vec, 0, vec.length)
+    end /=
+
     /** True division, as `/=` on `Array[Double]` and on JS. This was `sscal(1 / d)`: multiplying by a rounded
       * reciprocal rounds twice, and differed from `x / d` by an ulp on about a third of inputs for `d = 3`.
       */

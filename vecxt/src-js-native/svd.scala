@@ -51,4 +51,28 @@ object Svd:
       "Unimplemented on JS / Native at the moment"
     )
 
+  @scala.annotation.targetName("pinvFloat")
+  inline def pinv(matrix: Matrix[Float]): Matrix[Float] =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
+  @scala.annotation.targetName("rankFloat")
+  inline def rank(matrix: Matrix[Float]): Int =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
+  @scala.annotation.targetName("svdFloat")
+  inline def svd(matrix: Matrix[Float]): (U: Matrix[Float], s: Array[Float], Vt: Matrix[Float]) =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
+  @scala.annotation.targetName("pinvFloatTolerance")
+  inline def pinv(matrix: Matrix[Float], toleranceFactor: Float): Matrix[Float] =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
+  @scala.annotation.targetName("rankFloatTolerance")
+  inline def rank(matrix: Matrix[Float], toleranceFactor: Float): Int =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
+  @scala.annotation.targetName("svdFloatMode")
+  inline def svd(matrix: Matrix[Float], mode: SVDMode): (U: Matrix[Float], s: Array[Float], Vt: Matrix[Float]) =
+    scala.compiletime.error("Unimplemented on JS / Native at the moment")
+
 end Svd

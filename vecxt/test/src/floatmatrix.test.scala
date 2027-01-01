@@ -128,11 +128,13 @@ class FloatMatrixExtensionSuite extends FunSuite:
     assertEqualsFloat(mat.norm, 5.0f, 1e-5f)
   }
 
-  test("kronecker - Float is not yet implemented") {
-    val mat = Matrix[Float](Array(1.0f, 2.0f, 3.0f, 4.0f), (2, 2))
-    intercept[NotImplementedError] {
-      mat.kronecker(mat)
-    }
+  test("kronecker is a compile error until it is implemented") {
+    val onFloat =
+      compileErrors("Matrix[Float](Array(1.0f, 2.0f), (2, 1)).kronecker(Matrix[Float](Array(1.0f), (1, 1)))")
+    val onDouble =
+      compileErrors("Matrix[Double](Array(1.0, 2.0), (2, 1)).kronecker(Matrix[Double](Array(1.0), (1, 1)))")
+    assert(onFloat.contains("kronecker is not implemented yet"), onFloat)
+    assert(onDouble.contains("kronecker is not implemented yet"), onDouble)
   }
 
 end FloatMatrixExtensionSuite
