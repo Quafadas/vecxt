@@ -16,8 +16,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request that only changes comments in Scala files skips `build`, and with it `site`. Pushes to main and tags
+  # always run everything, so what gets released or deployed has been through the full build.
+  changes:
+    name: Look for code changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      # A pull request checks out its merge with the base branch, so the merge's first parent is that base.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            python3 .github/scripts/comments_only.py HEAD^1 HEAD >> "$GITHUB_OUTPUT" || echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build and Test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       matrix:
         os: [ubuntu-latest]
