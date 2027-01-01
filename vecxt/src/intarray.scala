@@ -46,6 +46,17 @@ object IntArraysX:
       end for
       newVec
     end mask
+
+    /** `vec(index)` is the same as `vec.mask(index)`: see [[mask]]. It is `inline` for the same reason.
+      *
+      * @param index
+      *   the selection mask; must be the same length as `vec`
+      * @return
+      *   the selected elements, in `vec`'s order
+      * @throws VectorDimensionMismatch
+      *   if `index` is not the same length as `vec`
+      */
+    inline def apply(index: Array[Boolean])(using ct: ClassTag[A]): Array[A] = vec.mask(index)
   end extension
   extension (arr: Array[Int])
     /** Gathers `arr` at the given positions: element `i` of the result is `arr(indicies(i))`.
