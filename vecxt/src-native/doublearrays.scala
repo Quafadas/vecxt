@@ -571,7 +571,9 @@ object doublearrays:
 
     def dot(v1: Array[Double]): Double =
       dimCheck(vec, v1)
-      blas.cblas_ddot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      // An empty array has no element 0 to point at.
+      if vec.length == 0 then 0.0 else blas.cblas_ddot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      end if
     end dot
 
     def -(vec2: Array[Double]): Array[Double] =
