@@ -126,7 +126,7 @@ Slices, transposes and permutations return zero-copy views sharing the backing a
 
 ## In-place Operations
 
-In-place ops mutate the array in-place. The array must be **contiguous**; shapes must match.
+In-place ops mutate the array in-place. The array must be **contiguous**, or they throw `InvalidNDArray`; shapes must match.
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|

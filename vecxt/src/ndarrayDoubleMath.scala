@@ -30,7 +30,7 @@ object NDArrayDoubleMath:
     zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(Math.min(_, _)))
 
   private def checkContiguous(a: NDArray[Double]): Unit =
-    if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+    if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
 
   private def checkSameShape(op: String, a: NDArray[Double], b: NDArray[Double]): Unit =
     if !sameShape(a.shape, b.shape) then

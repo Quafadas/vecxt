@@ -551,21 +551,21 @@ object NDArrayFloatOps:
       * val t = a.T
       * a += t
       * a // => [[2.0, 5.0], [5.0, 8.0]]
-      * a.slice(1, 0, 1) += 1.0f // throws UnsupportedOperationException
+      * a.slice(1, 0, 1) += 1.0f // throws InvalidNDArray
       * }}}
       *
-      * Selecting with a mask makes a copy, so `a(mask) += b` changes only the copy and leaves `a` as it was. Use
-      * `a += where(mask, b, 0.0f)` instead, where `b` has the shape of `a`.
+      * With a mask, `a(mask) += b` changes the selected elements of `a`. There `b` is a number, or has one element for
+      * each selected one.
       *
       * {{{
       * val a = NDArray(Array(1.0f, 2.0f, 3.0f), Array(3))
       * a(a > 1.0f) += 10.0f
-      * a // => [1.0, 2.0, 3.0]
-      * a += where(a > 1.0f, 10.0f, 0.0f)
       * a // => [1.0, 12.0, 13.0]
+      * a(a > 1.0f) += NDArray(Array(1.0f, 2.0f), Array(2))
+      * a // => [1.0, 13.0, 15.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
@@ -574,7 +574,7 @@ object NDArrayFloatOps:
     def +=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a += b.data(b.offset)
       else
-        if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+        if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
         end if
         if !sameShape(a.shape, b.shape) then
           throw ShapeMismatchException(
@@ -603,7 +603,7 @@ object NDArrayFloatOps:
       * a // => [0.0, 1.5, 2.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
@@ -612,7 +612,7 @@ object NDArrayFloatOps:
     def -=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a -= b.data(b.offset)
       else
-        if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+        if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
         end if
         if !sameShape(a.shape, b.shape) then
           throw ShapeMismatchException(
@@ -641,7 +641,7 @@ object NDArrayFloatOps:
       * a // => [1.0, 1.0, 3.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
@@ -650,7 +650,7 @@ object NDArrayFloatOps:
     def *=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a *= b.data(b.offset)
       else
-        if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+        if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
         end if
         if !sameShape(a.shape, b.shape) then
           throw ShapeMismatchException(
@@ -679,7 +679,7 @@ object NDArrayFloatOps:
       * a // => [1.0, 4.0, 3.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
@@ -688,7 +688,7 @@ object NDArrayFloatOps:
     def /=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a /= b.data(b.offset)
       else
-        if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+        if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
         end if
         if !sameShape(a.shape, b.shape) then
           throw ShapeMismatchException(
@@ -718,11 +718,11 @@ object NDArrayFloatOps:
       * a // => [1.5, 2.5, 3.5]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def +=(s: Float): Unit =
-      if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
       while i < a.data.length do
@@ -739,11 +739,11 @@ object NDArrayFloatOps:
       * a // => [0.5, 1.5, 2.5]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def -=(s: Float): Unit =
-      if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
       while i < a.data.length do
@@ -760,11 +760,11 @@ object NDArrayFloatOps:
       * a // => [0.5, 1.0, 1.5]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def *=(s: Float): Unit =
-      if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
       while i < a.data.length do
@@ -782,11 +782,11 @@ object NDArrayFloatOps:
       * a // => [2.0, 4.0, 6.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def /=(s: Float): Unit =
-      if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
       while i < a.data.length do
