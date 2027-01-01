@@ -39,6 +39,7 @@ object MatrixInstance:
       */
     @targetName("updateIdx")
     inline def update(idx: Matrix[Boolean], value: A): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(idx, m)
       val fastPath =
         m.layout.sameElementOrderAs(
@@ -63,6 +64,7 @@ object MatrixInstance:
 
     @targetName("updateFct")
     inline def update(inline fct: A => Boolean, value: A): Unit =
+      inPlaceMatCheck(m)
       m.layout.foreach2D { (i, j) =>
         if fct(m(i, j)) then m(i, j) = value
         end if
@@ -81,6 +83,7 @@ object MatrixInstance:
         col: RangeExtender,
         to: Array[A]
     ): Unit =
+      inPlaceMatCheck(m)
       selectionCheck(row, m.rows)
       selectionCheck(col, m.cols)
       val cols = range(col, m.cols)

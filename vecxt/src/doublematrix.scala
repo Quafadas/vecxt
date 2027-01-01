@@ -54,6 +54,7 @@ object DoubleMatrix:
     // they must apply true scalar-left semantics elementwise because subtraction/division are non-commutative.
     def *=(m: Matrix[Double]): Unit = m *= d
     def +=(m: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.+=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
@@ -65,6 +66,7 @@ object DoubleMatrix:
     // `d += m` is implemented directly above because the scalar-right `m += d` lives in platform files. In contrast,
     // `d -= m` / `d /= m` are non-commutative, so they must implement scalar-left semantics in place.
     def -=(m: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do
@@ -80,6 +82,7 @@ object DoubleMatrix:
     end -=
 
     def /=(m: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do
@@ -110,12 +113,15 @@ object DoubleMatrix:
     end matmul
 
     def *=(d: Double): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then m.raw.multInPlace(d)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = m.raw(idx) * d
         }
+      end if
+    end *=
 
     /** In-place elementwise scalar subtract/divide. Same shape as `*=` above: SIMD fast path over the whole backing
       * array when `m` is dense contiguous, element-by-element via `linearIndex` otherwise - no result layout to pick
@@ -123,20 +129,26 @@ object DoubleMatrix:
       * its own more specialised stride-aware implementation - see e.g. `src-jvm/doublematrix.scala`.)
       */
     def -=(d: Double): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.-=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = m.raw(idx) - d
         }
+      end if
+    end -=
 
     def /=(d: Double): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays./=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = m.raw(idx) / d
         }
+      end if
+    end /=
 
     /** Elementwise scalar multiply.
       *
@@ -352,20 +364,26 @@ object DoubleMatrix:
         Matrix[Double](newArr, m.rows, m.cols)
 
     def `exp!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`exp!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.exp(m.raw(idx))
         }
+      end if
+    end `exp!`
 
     def `log!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`log!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.log(m.raw(idx))
         }
+      end if
+    end `log!`
 
     def exp: Matrix[Double] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.exp(m.raw), m.layout)
@@ -389,6 +407,7 @@ object DoubleMatrix:
         Matrix[Double](newArr, m.rows, m.cols)
 
     def `sqrt!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`sqrt!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -419,6 +438,7 @@ object DoubleMatrix:
         Matrix[Double](newArr, m.rows, m.cols)
 
     def `sin!` =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`sin!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -439,6 +459,7 @@ object DoubleMatrix:
         Matrix[Double](newArr, m.rows, m.cols)
 
     def `cos!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`cos!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -459,6 +480,7 @@ object DoubleMatrix:
         Matrix[Double](newArr, m.rows, m.cols)
 
     def `tan!` =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`tan!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>

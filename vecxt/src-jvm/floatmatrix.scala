@@ -121,6 +121,7 @@ object JvmFloatMatrix:
 
     @targetName("matmulFloatElementWiseInPlace")
     def *:*=(bmat: Matrix[Boolean]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, bmat)
       if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
         val zero = FloatVector.zero(spf)
@@ -270,6 +271,7 @@ object JvmFloatMatrix:
       */
     @targetName("floatmatrixAddVectorInPlace")
     def +=(arr: Array[Float]): Unit =
+      inPlaceMatCheck(m)
 
       assert(arr.length == m.cols, s"Array length ${arr.length} != expected ${m.cols}")
 
@@ -370,6 +372,7 @@ object JvmFloatMatrix:
 
     @targetName("floatmatrixSubVectorInPlace")
     def -=(arr: Array[Float]): Unit =
+      inPlaceMatCheck(m)
 
       assert(arr.length == m.cols, s"Array length ${arr.length} != expected ${m.cols}")
 
@@ -447,6 +450,7 @@ object JvmFloatMatrix:
 
     @targetName("floatmatrixAddScalarInPlace")
     def +=(n: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.+=(m.raw)(n)
       else
         // println(s" .offset: ${m.offset}, m.rowStride: ${m.rowStride}, m.colStride: ${m.colStride}")
@@ -519,6 +523,7 @@ object JvmFloatMatrix:
 
     @targetName("floatmatrixSubScalarInPlace")
     def -=(n: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.-=(m.raw)(n)
       else
         if m.rowStride <= m.colStride then
@@ -575,6 +580,7 @@ object JvmFloatMatrix:
     end -=
 
     def *=(d: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then floatarrays.*=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
@@ -596,46 +602,6 @@ object JvmFloatMatrix:
       out.+=(d)
       out
     end +
-
-    /** Returns the sum of each column as a flat Array[Float].
-      *
-      * For dense column-major matrices the SIMD reduction runs directly on the backing array at each column's base
-      * offset — no intermediate array is allocated per column.
-      */
-    def colSums: Array[Float] =
-      val result = Array.ofDim[Float](m.cols)
-      var i = 0
-      if m.isDenseColMajor then
-        while i < m.cols do
-          val colBase = i * m.rows
-          var j = 0
-          var acc = FloatVector.zero(spf)
-          while j < spf.loopBound(m.rows) do
-            acc = acc.add(FloatVector.fromArray(spf, m.raw, colBase + j))
-            j += spfl
-          end while
-          var temp = acc.reduceLanes(VectorOperators.ADD)
-          while j < m.rows do
-            temp += m.raw(colBase + j)
-            j += 1
-          end while
-          result(i) = temp
-          i += 1
-        end while
-      else
-        while i < m.cols do
-          var acc = 0.0f
-          var j = 0
-          while j < m.rows do
-            acc += m((j, i))
-            j += 1
-          end while
-          result(i) = acc
-          i += 1
-        end while
-      end if
-      result
-    end colSums
 
     /** Reads every element through `m.layout.linearIndex`, which is just `offset + row * rowStride + col * colStride` —
       * valid for any layout, dense or strided, row-major or column-major. So unlike the element-wise SIMD ops in this
@@ -791,6 +757,7 @@ object JvmFloatMatrix:
       * `src/doublematrix.scala`.
       */
     def -=(m: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do
@@ -806,6 +773,7 @@ object JvmFloatMatrix:
     end -=
 
     def /=(m: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do

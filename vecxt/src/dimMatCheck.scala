@@ -156,6 +156,37 @@ object sameDenseElementWiseMemoryLayoutCheck:
     a.layout.sameElementOrderAs(b.layout)
 end sameDenseElementWiseMemoryLayoutCheck
 
+/** Checks that a matrix can be changed in place: that no two of its rows, and no two of its columns, are the same
+  * storage. They are if a stride is zero and there is more than one row or column along it, as in a broadcast.
+  *
+  * Such a change has no useful meaning. `m += 1.0` would add 1 to an element once for each time that it is repeated, or
+  * once for each SIMD vector that holds it. NumPy makes such arrays read-only for the same reason.
+  *
+  * {{{
+  * val m = Matrix(Array(1.0, 2.0), 8, 2, 0, 1, 0) // one row, 8 times
+  * vecxt.inPlaceMatCheck(m) // throws UnsupportedLayoutException
+  * vecxt.inPlaceMatCheck(m.deepCopy)
+  * vecxt.inPlaceMatCheck(Matrix(Array(1.0, 2.0), 1, 2, 0, 1, 0)) // one row, so nothing is repeated
+  * }}}
+  *
+  * The in-place methods which change a whole matrix, row or column call it. Setting one element, as in `m(0, 0) = 1.0`,
+  * does not.
+  *
+  * Caveat: it only looks for a zero stride. Other strides can also overlap, as in `Matrix(raw, 3, 3, 1, 1, 0)`, and
+  * those are not detected.
+  */
+object inPlaceMatCheck:
+  /** Throws [[UnsupportedLayoutException]] if `m` repeats a row or a column. An empty matrix is allowed. */
+  def apply(m: Matrix[?]): Unit =
+    if (m.rowStride == 0 && m.rows > 1 && m.cols > 0) || (m.colStride == 0 && m.cols > 1 && m.rows > 0) then fail(m)
+
+  // Apart from the check, so that the check stays small enough to inline.
+  private def fail(m: Matrix[?]): Nothing =
+    throw UnsupportedLayoutException(
+      s"Cannot change a broadcast matrix in place, as its elements share storage. Use deepCopy first. Got layout: ${m.layoutString}"
+    )
+end inPlaceMatCheck
+
 /** Checks that a position is inside a matrix. `m(row, col)` and `m(row, col) = x` both call it, so its message says
   * "Tried to update" for a read too.
   *
