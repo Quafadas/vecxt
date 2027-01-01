@@ -6,11 +6,31 @@ import vecxt.MatrixInstance.*
 import vecxt.matrix.*
 
 // import vecxt.arrayUtil.printArr
+/** Operations that treat a [[matrix.Matrix]] as rows, columns or diagonals, and that transpose or join matrices. They
+  * work for any element type and for any layout, views included.
+  *
+  * Most of them copy. [[transpose]] does not, and the `InPlace` methods write into the matrix they are called on. To
+  * select rows or columns without copying, index the matrix instead: `m(0, ::)`.
+  */
 object matrixUtil:
+  /** A vertical direction, or an edge to start from: an argument of the directed versions of [[diag]].
+    *
+    * {{{
+    * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+    * m.diag(0, Vertical.Bottom, Horizontal.Right) // => [4, 2]
+    * }}}
+    */
   enum Vertical:
     case Top, Bottom
   end Vertical
 
+  /** A horizontal direction, or an edge to start from: an argument of the directed versions of [[diag]].
+    *
+    * {{{
+    * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+    * m.diag(2, Vertical.Top, Horizontal.Left) // => [3, 5]
+    * }}}
+    */
   enum Horizontal:
     case Left, Right
   end Horizontal
@@ -98,6 +118,25 @@ object matrixUtil:
 
   extension [A](m: Matrix[A])
 
+    /** Replaces each row with `f` of that row, in place.
+      *
+      * `f` receives a copy of the row, so it may change or return its argument. It must return an array as long as the
+      * row. Calling this on a view changes the matrix it came from.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1.0, 3.0), Array(2.0, 6.0))
+      * m.mapRowsInPlace(row => row / row.sum)
+      * m // => [[0.25, 0.75], [0.25, 0.75]]
+      *
+      * // Only the last two columns.
+      * val w = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * w(::, 1 to 2).mapRowsInPlace(_.reverse)
+      * w // => [[1, 3, 2], [4, 6, 5]]
+      * }}}
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if `f` returns an array of another length. Rows before that one have already been replaced.
+      */
     inline def mapRowsInPlace(
         inline f: Array[A] => Array[A]
     )(using ClassTag[A]): Unit =
@@ -108,7 +147,19 @@ object matrixUtil:
       end while
     end mapRowsInPlace
 
-    /** The result is dense **row**-major, not column-major like the rest of the `Matrix(raw, rows, cols)` factories.
+    /** A new matrix of the same shape, in which each row is `f` of the same row of this one.
+      *
+      * `f` receives a copy of the row, and must return an array as long as the row. If it returns one number, use
+      * [[mapRowsToScalar]].
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m.mapRows(row => row.map(_ / 2.0)) // => [[0.5, 1.0, 1.5], [2.0, 2.5, 3.0]]
+      * m.mapRows(row => row.reverse).raw // => [3, 2, 1, 6, 5, 4]
+      * m.mapRows(row => row.take(2)) // throws MatrixDimensionMismatch
+      * }}}
+      *
+      * The result is dense **row**-major, not column-major like the rest of the `Matrix(raw, rows, cols)` factories.
       *
       * This is a row-wise operation: it reads a row at a time and writes a row at a time. A column-major destination
       * makes every one of those writes stride by `rows`, whereas a row-major one makes each row a contiguous run — so
@@ -120,8 +171,11 @@ object matrixUtil:
       * [[mapCols]] deliberately keeps the column-major default for the mirror-image reason.
       *
       * The zero-dimension guard is not cosmetic: the strided factory routes through `strideMatInstantiateCheck`, which
-      * rejects `rows <= 0 || cols <= 0`, while the `(raw, rows, cols)` factory permits them. Without it an empty matrix
-      * would start throwing `InvalidMatrix` where it previously mapped to an empty result.
+      * rejects a matrix without rows or columns, while the `(raw, rows, cols)` factory permits them. Without it an
+      * empty matrix would start throwing `InvalidMatrix` where it previously mapped to an empty result.
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if `f` returns an array of another length
       */
     inline def mapRows[B](
         inline f: Array[A] => Array[B]
@@ -138,7 +192,18 @@ object matrixUtil:
       m2
     end mapRows
 
-    /** The `isDenseRowMajor` special case this used to carry — allocate the row and `System.arraycopy` into it — is now
+    /** Reduces each row to one value with `f`. The result is a matrix with one column and a row for each row of this
+      * one.
+      *
+      * `f` receives a copy of the row. Use `.raw` on the result for a plain array.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m.mapRowsToScalar(_.sum) // => [[6], [15]]
+      * m.mapRowsToScalar(row => row.max / 2.0).raw // => [1.5, 3.0]
+      * }}}
+      *
+      * The `isDenseRowMajor` special case this used to carry — allocate the row and `System.arraycopy` into it — is now
       * exactly what [[row]] does on its own, under the strictly weaker condition `colStride == 1`. That covers dense
       * row-major plus every row-contiguous layout it excluded (non-zero offset, padded row stride), so the duplicated
       * branch bought nothing and applied less often than the general one it was guarding.
@@ -155,6 +220,20 @@ object matrixUtil:
       Matrix(newArr, (m.rows, 1))
     end mapRowsToScalar
 
+    /** Replaces each column with `f` of that column, in place.
+      *
+      * `f` receives a copy of the column, and must return an array as long as the column. Calling this on a view
+      * changes the matrix it came from.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1.0, 5.0), Array(3.0, 9.0))
+      * m.mapColsInPlace(col => col - col.mean)
+      * m // => [[-1.0, -2.0], [1.0, 2.0]]
+      * }}}
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if `f` returns an array of another length. Columns before that one have already been replaced.
+      */
     inline def mapColsInPlace(
         inline f: Array[A] => Array[A]
     )(using ClassTag[A]): Unit =
@@ -165,6 +244,21 @@ object matrixUtil:
       end while
     end mapColsInPlace
 
+    /** A new matrix of the same shape, in which each column is `f` of the same column of this one. It is dense
+      * column-major.
+      *
+      * `f` receives a copy of the column, and must return an array as long as the column. If it returns one number, use
+      * [[mapColsToScalar]].
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m.mapCols(col => col.reverse) // => [[4, 5, 6], [1, 2, 3]]
+      * m.mapCols(col => col.map(_ / 2.0)) // => [[0.5, 1.0, 1.5], [2.0, 2.5, 3.0]]
+      * }}}
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if `f` returns an array of another length
+      */
     inline def mapCols[B](
         inline f: Array[A] => Array[B]
     )(using ClassTag[B], ClassTag[A]): Matrix[B] =
@@ -178,7 +272,15 @@ object matrixUtil:
       m2
     end mapCols
 
-    /** Column-wise mirror of [[mapRowsToScalar]]; its `isDenseColMajor` branch is subsumed by [[col]]'s
+    /** Reduces each column to one value with `f`. The result is a matrix with one row and a column for each column of
+      * this one.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m.mapColsToScalar(_.sum) // => [[5, 7, 9]]
+      * }}}
+      *
+      * Column-wise mirror of [[mapRowsToScalar]]; its `isDenseColMajor` branch is subsumed by [[col]]'s
       * `rowStride == 1` fast path for the same reason.
       */
     inline def mapColsToScalar[B](
@@ -193,32 +295,45 @@ object matrixUtil:
       Matrix[B](newArr, (1, m.cols))
     end mapColsToScalar
 
-    /** Alias for transpose
+    /** Alias for [[transpose]]: a view, which shares its data with this matrix.
       *
-      * @return
+      * {{{
+      * Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6)).T // => [[1, 4], [2, 5], [3, 6]]
+      * }}}
       */
     def T: Matrix[A] = m.transpose
 
     /** Returns the transpose of this matrix by swapping rows and columns.
       *
       * This operation is performed efficiently by swapping the dimensions and strides without copying the underlying
-      * data. The transposed matrix shares the same underlying raw data as the original matrix.
+      * data. The transposed matrix shares the same underlying raw data as the original matrix, so writing to one
+      * changes the other. Use `m.transpose.deepCopy` for an independent matrix.
+      *
+      * {{{
+      * val m = Matrix(Array(1, 2, 3, 4, 5, 6), 2, 3)
+      * m // => [[1, 3, 5], [2, 4, 6]]
+      * val mt = m.transpose
+      * mt // => [[1, 2], [3, 4], [5, 6]]
+      *
+      * mt(2, 0) = 50
+      * m // => [[1, 3, 50], [2, 4, 6]]
+      * }}}
       *
       * @return
       *   a new Matrix with rows and columns swapped, sharing the same underlying data
-      *
-      * @example
-      *   {{{
-      * val m = Matrix(Array(1, 2, 3, 4), rows = 2, cols = 2)
-      * // m = [[1, 2],
-      * //      [3, 4]]
-      * val mt = m.transpose
-      * // mt = [[1, 3],
-      * //       [2, 4]]
-      *   }}}
       */
     def transpose: Matrix[A] = Matrix.mkMatrix(m.raw, m.layout.transpose)
 
+    /** The main diagonal, as a new array: the elements `(0, 0)`, `(1, 1)` and so on.
+      *
+      * The matrix need not be square. The length is the smaller of `rows` and `cols`.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m.diag // => [1, 5]
+      * m.T.diag // => [1, 5]
+      * }}}
+      */
     inline def diag(using ClassTag[A]): Array[A] =
       val minDim = Math.min(m.rows, m.cols)
       val newArr = Array.ofDim[A](minDim)
@@ -230,6 +345,31 @@ object matrixUtil:
       newArr
     end diag
 
+    /** A diagonal that starts in column `col` of the top or bottom row, as a new array.
+      *
+      * From there it moves one column in `direction` and one row away from the starting edge at each step, until it
+      * leaves the matrix.
+      *
+      * {{{
+      * val m = Matrix.fromRows(
+      *   Array(1, 2, 3, 4),
+      *   Array(5, 6, 7, 8),
+      *   Array(9, 10, 11, 12)
+      * )
+      * m.diag(1, Vertical.Top, Horizontal.Right) // => [2, 7, 12]
+      * m.diag(1, Vertical.Top, Horizontal.Left) // => [2, 5]
+      * m.diag(1, Vertical.Bottom, Horizontal.Right) // => [10, 7, 4]
+      * // The anti-diagonal, from the top right corner.
+      * m.diag(m.cols - 1, Vertical.Top, Horizontal.Left) // => [4, 7, 10]
+      * }}}
+      *
+      * @param col
+      *   the column to start in, from 0 to `cols - 1`. Other values are not supported: most of them throw.
+      * @param startFrom
+      *   the row to start in: `Vertical.Top` is the first row, `Vertical.Bottom` is the last
+      * @param direction
+      *   which way to move along the columns
+      */
     inline def diag(col: Col, startFrom: Vertical, direction: Horizontal)(using ClassTag[A]): Array[A] =
       val minDim = direction match
         case Horizontal.Right => Math.min(m.rows, m.cols - col)
@@ -247,6 +387,30 @@ object matrixUtil:
       newArr
     end diag
 
+    /** A diagonal that starts in row `row` of the first or last column, as a new array.
+      *
+      * From there it moves one row in `direction` and one column away from the starting edge at each step, until it
+      * leaves the matrix.
+      *
+      * {{{
+      * val m = Matrix.fromRows(
+      *   Array(1, 2, 3, 4),
+      *   Array(5, 6, 7, 8),
+      *   Array(9, 10, 11, 12)
+      * )
+      * m.diag(1, Horizontal.Left, Vertical.Top) // => [5, 2]
+      * m.diag(2, Horizontal.Right, Vertical.Top) // => [12, 7, 2]
+      * m.diag(0, Horizontal.Right, Vertical.Bottom) // => [4, 7, 10]
+      * m.diag(1, Horizontal.Left, Vertical.Bottom) // => [5, 10]
+      * }}}
+      *
+      * @param row
+      *   the row to start in, from 0 to `rows - 1`
+      * @param startFrom
+      *   the column to start in: `Horizontal.Left` is the first column, `Horizontal.Right` is the last
+      * @param direction
+      *   which way to move along the rows: `Vertical.Top` is up, `Vertical.Bottom` is down
+      */
     inline def diag(row: Row, startFrom: Horizontal, direction: Vertical)(using ClassTag[A]): Array[A] =
       val minDim = direction match
         case Vertical.Top    => Math.min(m.cols, row + 1)
@@ -255,7 +419,7 @@ object matrixUtil:
       var i = 0
       while i < minDim do
         val thisCol = if startFrom == Horizontal.Right then m.cols - i - 1 else i
-        val rowIdx = if direction == Vertical.Bottom then i else row - i
+        val rowIdx = if direction == Vertical.Bottom then row + i else row - i
         newArr(i) = m((rowIdx, thisCol))
         i += 1
       end while
@@ -264,7 +428,14 @@ object matrixUtil:
 
     /** Returns a row of the matrix as an Array.
       *
-      * Note that this copies the data. m.submatrix(i, ::) returns a zero copy view.
+      * Note that this copies the data, so changing the array does not change the matrix. `m(i, ::)` returns a zero-copy
+      * view, as a matrix with one row.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m.row(1) // => [4, 5, 6]
+      * m.row(2) // throws IndexOutOfBoundsException
+      * }}}
       *
       * Deliberately *not* written with `layout.foreach2D`: that traverses the whole matrix, so it would turn an
       * `O(cols)` read into an `O(rows * cols)` one. `foreach2D` is the right tool for whole-matrix passes, not for
@@ -276,7 +447,9 @@ object matrixUtil:
       * per element. When the row is contiguous (`colStride == 1`) it degenerates to a straight `arraycopy`.
       *
       * @param i
-      * @return
+      *   the row, from 0
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if `i` is negative or not less than `rows`
       */
     inline def row(i: Int)(using ClassTag[A]): Array[A] =
       // Validates `i` against `rows` only, rather than `indexCheckMat(m, (i, 0))`: the latter also demands
@@ -304,9 +477,17 @@ object matrixUtil:
 
     /** Renders the matrix as rows of space-separated elements, one row per line, via `toString` on each element.
       *
+      * It returns the text, and does not print it. There is no newline after the last row.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * println(m.printMat)
+      * m.printMat.linesIterator.toArray // => [1 2 3, 4 5 6]
+      * }}}
+      *
       * Debug output, not a serialisation format: no alignment, no truncation of large matrices, and no stable contract
       * on the result. Reads every element generically and boxes as it goes, which is fine here and would not be on a
-      * fast path.
+      * fast path. JS writes `1.0` as `1`.
       *
       * Appends into a `StringBuilder` rather than building nested collections and joining them, so it creates no
       * intermediate `Seq` per row and no closures.
@@ -329,16 +510,25 @@ object matrixUtil:
       sb.toString
     end printMat
 
-    /** Note that m.submatrix(::, i) will give back a zero-copy matrix with the correct strides.
+    /** Returns a column of the matrix as an Array.
       *
-      * It is probably more efficient
+      * This copies the data, so changing the array does not change the matrix. `m(::, i)` returns a zero-copy view, as
+      * a matrix with one column, which is probably more efficient.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m.col(1) // => [2, 5]
+      * m.col(3) // throws IndexOutOfBoundsException
+      * }}}
       *
       * Mirror of [[row]] — see there for why this is a strided walk rather than `layout.foreach2D`. Here only the
       * `i * rowStride` term varies, so the column's base is hoisted and each step adds `rowStride`; a contiguous column
       * (`rowStride == 1`, i.e. the column-major case) becomes an `arraycopy`.
       *
       * @param i
-      * @return
+      *   the column, from 0
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if `i` is negative or not less than `cols`
       */
     inline def col(i: Int)(using ClassTag[A]): Array[A] =
       // Validates `i` against `cols` only — see [[row]].
@@ -364,7 +554,17 @@ object matrixUtil:
 
     /** Concatenates `m2` to the right of `m`, producing a `(m.rows, m.cols + m2.cols)` dense column-major matrix.
       *
-      * Works for any layout on either side — strided views, row-major, offset submatrices — because [[blitInto]] falls
+      * Both matrices are copied. Joining many matrices one at a time copies the earlier ones again at each step.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(1, 2), Array(3, 4))
+      * val b = Matrix.fromRows(Array(5), Array(6))
+      * a.horzcat(b) // => [[1, 2, 5], [3, 4, 6]]
+      * b.T.horzcat(a(1, ::)) // => [[5, 6, 3, 4]]
+      * a.horzcat(b.T) // throws MatrixDimensionMismatch
+      * }}}
+      *
+      * Works for any layout on either side — strided views, row-major, offset submatrices — because `blitInto` falls
       * back to reading through each operand's own `linearIndex`; see there for the copy strategy.
       *
       * `inline` for the reason documented on C6a in `bytecodeAudit`: the general path has to read `Array[A]` element by
@@ -373,7 +573,7 @@ object matrixUtil:
       * is the mechanism that recovers a concrete `double[]`/`int[]` at each call site. That is also why every other
       * element-touching method in this file is `inline`.
       *
-      * @throws MatrixDimensionMismatch
+      * @throws vecxt.MatrixDimensionMismatch
       *   if the two matrices do not have the same number of rows.
       */
     inline def horzcat(m2: Matrix[A])(using ct: ClassTag[A]): Matrix[A] =
@@ -389,13 +589,21 @@ object matrixUtil:
       Matrix(newArr, (newRows, m.cols + m2.cols))
     end horzcat
 
-    /** Concatenates `m2` underneath `m`, producing a `(m.rows + m2.rows, m.cols)` dense column-major matrix.
+    /** Concatenates `m2` underneath `m`, producing a `(m.rows + m2.rows, m.cols)` dense column-major matrix. Both
+      * matrices are copied.
+      *
+      * {{{
+      * val a = Matrix.fromRows(Array(1, 2), Array(3, 4))
+      * val b = Matrix.fromRows(Array(5), Array(6))
+      * a.vertcat(b.T) // => [[1, 2], [3, 4], [5, 6]]
+      * a.vertcat(b) // throws MatrixDimensionMismatch
+      * }}}
       *
       * Layout-agnostic, and `inline`, for the same reasons as [[horzcat]]. Note that neither operand can take
-      * [[blitInto]]'s whole-matrix `arraycopy`: in column-major order the two interleave column by column, so
+      * `blitInto`'s whole-matrix `arraycopy`: in column-major order the two interleave column by column, so
       * `destRows > src.rows` on both sides and the best available is one `arraycopy` per column.
       *
-      * @throws MatrixDimensionMismatch
+      * @throws vecxt.MatrixDimensionMismatch
       *   if the two matrices do not have the same number of columns.
       */
     inline def vertcat(m2: Matrix[A])(using ct: ClassTag[A]): Matrix[A] =

@@ -8,23 +8,16 @@ import vecxt.annotations.Thin
 import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
-import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 import jdk.incubator.vector.VectorOperators
 
 object doublearrays:
 
-  final val spi = IntVector.SPECIES_PREFERRED
-  final val spd = DoubleVector.SPECIES_PREFERRED
-  final val spb = ByteVector.SPECIES_PREFERRED
+  private final val spd = DoubleVector.SPECIES_PREFERRED
+  private final val spdl = spd.length()
 
-  final val spdl = spd.length()
-  final val spbl = spb.length()
-  final val spil = spi.length()
-
-  final val iota: DoubleVector = DoubleVector.fromArray(spd, Array.tabulate(spdl)(_.toDouble), 0)
+  private final val iota: DoubleVector = DoubleVector.fromArray(spd, Array.tabulate(spdl)(_.toDouble), 0)
 
   /** Zero-allocation: fills a caller-owned buffer. */
   @HotPath
@@ -106,49 +99,6 @@ object doublearrays:
 
   extension (vec: Array[Double])
 
-    /** Apparently, left packing is hard problem in SIMD land.
-      * https://stackoverflow.com/questions/79025873/selecting-values-from-java-simd-doublevector
-      */
-
-    // inline def apply(index: Array[Boolean]): Array[Double] =
-    //   dimCheck(vec, index)
-    //   val newVec: Array[Double] = new Array[Double](index.length)
-    //   val out = new Array[Double](vec.length)
-    //   val sp = Matrix.doubleSpecies
-    //   val l = sp.length()
-
-    //   var i = 0
-    //   var j = 0
-    //   while i < sp.loopBound(vec.length) do
-    //     println(s"i: $i  || j: $j")
-    //     val mask = VectorMask.fromArray[java.lang.Double](sp, index, i)
-
-    //     val vals = DoubleVector
-    //       .fromArray(sp, vec, i)
-
-    //     // val selected = vals.selectFrom(vals, mask)
-
-    //     println(s"mask: ${mask.toArray().print}")
-    //     println(s"vals: ${vals.toArray().print}")
-    //     vals.intoArray(newVec, j, mask)
-    //     println(newVec.print)
-
-    //     i += l
-    //     j = j + mask.trueCount()
-
-    //   end while
-
-    //   while i < vec.length do
-    //     if index(i) then
-    //       newVec(j) = vec(i)
-    //       j += 1
-    //     end if
-    //     i += 1
-    //   end while
-
-    //   newVec
-
-    // end apply
     private inline def unaryOp(inline op: VectorOperators.Unary): Unit =
       var i = 0
       val bound = spd.loopBound(vec.length)
@@ -1646,6 +1596,7 @@ object doublearrays:
       * reason given on [[sumSqDev]].
       */
     def covariance(thatVector: Array[Double]): Double =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spd
@@ -1687,7 +1638,7 @@ object doublearrays:
         i += 1
       end while
 
-      cv / (n - 1)
+      cv / VarianceMode.denominator(n, VarianceMode.Sample)
     end covariance
 
     /** Returns the index of the maximum element in the array using SIMD operations for performance.
