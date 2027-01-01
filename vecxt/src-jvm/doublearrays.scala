@@ -1646,6 +1646,7 @@ object doublearrays:
       * reason given on [[sumSqDev]].
       */
     def covariance(thatVector: Array[Double]): Double =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spd

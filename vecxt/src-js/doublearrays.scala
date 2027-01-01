@@ -770,6 +770,7 @@ object doublearrays:
       )
 
     def covariance(thatVector: Array[Double]): Double =
+      dimCheck(vec, thatVector)
       val cv = JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean)
       cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)
     end covariance

@@ -1212,6 +1212,7 @@ object floatarrays:
 
     /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass. */
     def covariance(thatVector: Array[Float]): Float =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spf

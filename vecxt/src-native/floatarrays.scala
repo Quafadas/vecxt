@@ -735,6 +735,7 @@ object floatarrays:
     def elementRanks: Array[Float] = ElementRanks(vec)
 
     def covariance(thatVector: Array[Float]): Float =
+      dimCheck(vec, thatVector)
       val cv = JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean)
       (cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)).toFloat
     end covariance
