@@ -37,8 +37,7 @@ object ndarray:
     * Don't mutate the shape or strides arrays after creating an NDArray. Derived fields will be wrong. Make a new one.
     *
     * `==` compares references, not elements. The number of elements must fit in an `Int`. A larger shape throws
-    * `InvalidNDArray`, even for a broadcast view, which would need no memory. Every position in `data` must fit in an
-    * `Int` too, but that is not checked.
+    * `InvalidNDArray`, even for a broadcast view, which would need no memory.
     *
     * @param data
     *   the backing array, which may hold more elements than this array reaches
