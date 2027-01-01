@@ -44,12 +44,11 @@ object DoubleArraysX:
       * Elements are compared exactly, so values that differ by rounding stay separate. 0.0 and -0.0 count as equal. The
       * cost is that of a sort.
       *
-      * Caveat: NaN is not equal to itself, so every NaN is currently kept, at the end. If all the elements are NaN, the
-      * result even has one more element than the input.
+      * NaN is not equal to itself, so every NaN is kept, at the end.
       *
       * {{{
       * Array(1.0, Double.NaN, Double.NaN).unique.length // => 3
-      * Array(Double.NaN).unique.length // => 2
+      * Array(Double.NaN).unique.length // => 1
       * }}}
       */
     def unique: Array[Double] =
