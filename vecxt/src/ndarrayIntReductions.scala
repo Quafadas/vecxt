@@ -8,11 +8,28 @@ private object NDArrayIntReductionHelpers:
   // Placeholder — Int reductions use inline flat loops directly
 end NDArrayIntReductionHelpers
 
+/** Reductions of an `NDArray[Int]`: to one number, or along one axis.
+  *
+  * Without an argument each reduces every element, whatever the number of axes. With `axis` it reduces that axis away,
+  * so the result has one fewer. That is a new dense column-major array, and is 0-dimensional if the input was 1-D: read
+  * it with `.scalar`.
+  *
+  * {{{
+  * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+  * a // => [[1, 3, 5], [2, 4, 6]]
+  * a.sum // => 21
+  * a.sum(0) // => [3, 7, 11]
+  * a.sum(1) // => [9, 12]
+  * a.sum(1).sum(0).scalar // => 21
+  * }}}
+  *
+  * Any view can be reduced: a slice, transposed, reversed or broadcast. Nothing here changes its input.
+  */
 object NDArrayIntReductions:
 
   // ── Private helper functions ──────────────────────────────────────────────
 
-  /** Remove axis `k` from a shape array, producing a shape with one fewer dimension. */
+  /** Remove axis `axis` from a shape array, producing a shape with one fewer dimension. */
   private[NDArrayIntReductions] def removeAxis(shape: Array[Int], axis: Int): Array[Int] =
     val result = new Array[Int](shape.length - 1)
     var i = 0
@@ -137,12 +154,28 @@ object NDArrayIntReductions:
 
     // ── Full reductions ────────────────────────────────────────────────────
 
-    /** Sum of all elements. */
+    /** Sum of all elements. 0 if there are none.
+      *
+      * Caveat: it wraps around if it does not fit in an `Int`. `a.mean * a.numel` gives a larger total as a `Double`.
+      *
+      * {{{
+      * NDArray(Array(1, 2, 3, 4), Array(2, 2)).sum // => 10
+      * NDArray.fromArray(Array(Int.MaxValue, 1)).sum // => -2147483648
+      * }}}
+      */
     @targetName("ndIntSum")
     def sum: Int =
       reduceRuns(a, 0, RunReductions.sum, _ + _)
 
-    /** Arithmetic mean of all elements. Returns Double since integer mean is fractional. */
+    /** Arithmetic mean of all elements. Returns Double since integer mean is fractional. NaN if there are none.
+      *
+      * The sum is added up in `Double`, so unlike `sum` it does not wrap around.
+      *
+      * {{{
+      * NDArray(Array(1, 2, 3, 4), Array(2, 2)).mean // => 2.5
+      * NDArray.fromArray(Array(Int.MaxValue, Int.MaxValue)).mean == Int.MaxValue // => true
+      * }}}
+      */
     @targetName("ndIntMean")
     def mean: Double =
       // Added up in `Double`, because the sum of a few large elements does not fit in an `Int`.
@@ -151,22 +184,56 @@ object NDArrayIntReductions:
       total / a.numel
     end mean
 
-    /** Minimum element. */
+    /** Minimum element.
+      *
+      * Caveat: if there are no elements this is `Int.MaxValue`, and does not throw.
+      *
+      * {{{
+      * NDArray(Array(4, 1, 7, 3), Array(2, 2)).min // => 1
+      * NDArray.empty[Int]().min == Int.MaxValue // => true
+      * }}}
+      */
     @targetName("ndIntMin")
     def min: Int =
       reduceRuns(a, Int.MaxValue, RunReductions.min, Math.min(_, _))
 
-    /** Maximum element. */
+    /** Maximum element.
+      *
+      * Caveat: if there are no elements this is `Int.MinValue`, and does not throw.
+      *
+      * {{{
+      * NDArray(Array(4, 1, 7, 3), Array(2, 2)).max // => 7
+      * NDArray.empty[Int]().max == Int.MinValue // => true
+      * }}}
+      */
     @targetName("ndIntMax")
     def max: Int =
       reduceRuns(a, Int.MinValue, RunReductions.max, Math.max(_, _))
 
-    /** Product of all elements. */
+    /** Product of all elements. 1 if there are none. Wraps around if it does not fit in an `Int`.
+      *
+      * {{{
+      * NDArray(Array(1, 2, 3, 4), Array(2, 2)).product // => 24
+      * }}}
+      */
     @targetName("ndIntProduct")
     def product: Int =
       reduceRuns(a, 1, RunReductions.product, _ * _)
 
-    /** Index of the maximum element (flat, col-major order). */
+    /** Index of the maximum element (flat, col-major order).
+      *
+      * That is the position in `a.flatten`. In a 2-D array it is row `i % rows`, column `i / rows`. The first one wins
+      * a tie.
+      *
+      * {{{
+      * val a = NDArray(Array(4, 9, 1, 9, 1, 2), Array(2, 3))
+      * a // => [[4, 1, 1], [9, 9, 2]]
+      * a.argmax // => 1
+      * a.T.argmax // => 3
+      * }}}
+      *
+      * If there are no elements this is 0, which is not a valid index.
+      */
     @targetName("ndIntArgmax")
     def argmax: Int =
       if a.isColMajor then
@@ -187,7 +254,20 @@ object NDArrayIntReductions:
       end if
     end argmax
 
-    /** Index of the minimum element (flat, col-major order). */
+    /** Index of the minimum element (flat, col-major order).
+      *
+      * That is the position in `a.flatten`. In a 2-D array it is row `i % rows`, column `i / rows`. The first one wins
+      * a tie.
+      *
+      * {{{
+      * val a = NDArray(Array(4, 9, 1, 9, 1, 2), Array(2, 3))
+      * a // => [[4, 1, 1], [9, 9, 2]]
+      * a.argmin // => 2
+      * a.T.argmin // => 1
+      * }}}
+      *
+      * If there are no elements this is 0, which is not a valid index.
+      */
     @targetName("ndIntArgmin")
     def argmin: Int =
       if a.isColMajor then
@@ -210,7 +290,26 @@ object NDArrayIntReductions:
 
     // ── Axis reductions ────────────────────────────────────────────────────
 
-    /** Sum along axis `axis`. Result has one fewer dimension. */
+    /** Sum along axis `axis`. Result has one fewer dimension.
+      *
+      * In a 2-D array axis 0 runs down the rows, so `sum(0)` gives one total for each column, and `sum(1)` one for each
+      * row.
+      *
+      * Wraps around if a sum does not fit in an `Int`.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a // => [[1, 3, 5], [2, 4, 6]]
+      * a.sum(0) // => [3, 7, 11]
+      * a.sum(1) // => [9, 12]
+      * a.sum(2) // throws InvalidNDArray
+      * }}}
+      *
+      * @param axis
+      *   the axis to reduce, in `[0, ndim)`. Negative axes are not supported.
+      * @throws vecxt.InvalidNDArray
+      *   if there is no such axis
+      */
     @targetName("ndIntSumAxis")
     def sum(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -218,7 +317,19 @@ object NDArrayIntReductions:
       reduceAxis(a, axis, 0, _ + _, false, RunReductions.sum)
     end sum
 
-    /** Mean along axis `axis`. Returns NDArray[Double] since integer mean is fractional. */
+    /** Mean along axis `axis`. Returns NDArray[Double] since integer mean is fractional.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a.mean(0) // => [1.5, 3.5, 5.5]
+      * a.mean(1) // => [3.0, 4.0]
+      * }}}
+      *
+      * @param axis
+      *   the axis to reduce, in `[0, ndim)`. Negative axes are not supported.
+      * @throws vecxt.InvalidNDArray
+      *   if there is no such axis
+      */
     @targetName("ndIntMeanAxis")
     def mean(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -234,7 +345,20 @@ object NDArrayIntReductions:
       mkNDArray(out, outShape, colMajorStrides(outShape), 0)
     end mean
 
-    /** Min along axis `axis`. */
+    /** Min along axis `axis`.
+      *
+      * {{{
+      * val a = NDArray(Array(4, 9, 1, 7, 8, 2), Array(2, 3))
+      * a // => [[4, 1, 8], [9, 7, 2]]
+      * a.min(0) // => [4, 1, 2]
+      * a.min(1) // => [1, 2]
+      * }}}
+      *
+      * @param axis
+      *   the axis to reduce, in `[0, ndim)`. Negative axes are not supported.
+      * @throws vecxt.InvalidNDArray
+      *   if there is no such axis
+      */
     @targetName("ndIntMinAxis")
     def min(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -242,7 +366,20 @@ object NDArrayIntReductions:
       reduceAxis(a, axis, Int.MaxValue, Math.min(_, _), false, RunReductions.min)
     end min
 
-    /** Max along axis `axis`. */
+    /** Max along axis `axis`.
+      *
+      * {{{
+      * val a = NDArray(Array(4, 9, 1, 7, 8, 2), Array(2, 3))
+      * a // => [[4, 1, 8], [9, 7, 2]]
+      * a.max(0) // => [9, 7, 8]
+      * a.max(1) // => [8, 9]
+      * }}}
+      *
+      * @param axis
+      *   the axis to reduce, in `[0, ndim)`. Negative axes are not supported.
+      * @throws vecxt.InvalidNDArray
+      *   if there is no such axis
+      */
     @targetName("ndIntMaxAxis")
     def max(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -250,7 +387,19 @@ object NDArrayIntReductions:
       reduceAxis(a, axis, Int.MinValue, Math.max(_, _), false, RunReductions.max)
     end max
 
-    /** Product along axis `axis`. */
+    /** Product along axis `axis`. Wraps around if one does not fit in an `Int`.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a.product(0) // => [2, 12, 30]
+      * a.product(1) // => [15, 48]
+      * }}}
+      *
+      * @param axis
+      *   the axis to reduce, in `[0, ndim)`. Negative axes are not supported.
+      * @throws vecxt.InvalidNDArray
+      *   if there is no such axis
+      */
     @targetName("ndIntProductAxis")
     def product(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -258,7 +407,23 @@ object NDArrayIntReductions:
       reduceAxis(a, axis, 1, _ * _, false, RunReductions.product)
     end product
 
-    /** Argmax along axis `axis`. Returns NDArray[Int] of indices. */
+    /** Argmax along axis `axis`. Returns NDArray[Int] of indices.
+      *
+      * Each is a position along `axis`, and not a flat index as from `argmax` without an argument. The first wins a
+      * tie.
+      *
+      * {{{
+      * val a = NDArray(Array(4, 9, 1, 7, 8, 2), Array(2, 3))
+      * a // => [[4, 1, 8], [9, 7, 2]]
+      * a.argmax(0) // => [1, 1, 0]
+      * a.argmax(1) // => [2, 0]
+      * }}}
+      *
+      * @param axis
+      *   the axis to reduce, in `[0, ndim)`. Negative axes are not supported.
+      * @throws vecxt.InvalidNDArray
+      *   if there is no such axis
+      */
     @targetName("ndIntArgmaxAxis")
     def argmax(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -266,7 +431,23 @@ object NDArrayIntReductions:
       argReduceAxis(a, axis, Int.MinValue, _ > _)
     end argmax
 
-    /** Argmin along axis `axis`. Returns NDArray[Int] of indices. */
+    /** Argmin along axis `axis`. Returns NDArray[Int] of indices.
+      *
+      * Each is a position along `axis`, and not a flat index as from `argmin` without an argument. The first wins a
+      * tie.
+      *
+      * {{{
+      * val a = NDArray(Array(4, 9, 1, 7, 8, 2), Array(2, 3))
+      * a // => [[4, 1, 8], [9, 7, 2]]
+      * a.argmin(0) // => [0, 0, 1]
+      * a.argmin(1) // => [1, 2]
+      * }}}
+      *
+      * @param axis
+      *   the axis to reduce, in `[0, ndim)`. Negative axes are not supported.
+      * @throws vecxt.InvalidNDArray
+      *   if there is no such axis
+      */
     @targetName("ndIntArgminAxis")
     def argmin(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")

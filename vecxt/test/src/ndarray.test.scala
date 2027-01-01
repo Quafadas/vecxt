@@ -195,11 +195,81 @@ class NDArraySuite extends FunSuite:
     }
   }
 
+  test("rejects an even number of negative dimensions, whose product matches the data") {
+    intercept[InvalidNDArray](NDArray(Array(1.0, 2.0), Array(-1, -2)))
+    intercept[InvalidNDArray](NDArray(Array.empty[Double], Array(-1, 0)))
+  }
+
+  test("rejects a shape whose product overflows an Int") {
+    // The products wrap to 0, 605032704, -2147479015, 131072 and 1.
+    val shapes =
+      List(
+        Array(65536, 65536),
+        Array(70000, 70000),
+        Array(46341, 46341),
+        Array(65537, 65537, 65536, 2),
+        Array(641, 6700417)
+      )
+    for shape <- shapes do
+      intercept[InvalidNDArray](NDArray.zeros[Double](shape))
+      intercept[InvalidNDArray](NDArray.ones[Double](shape))
+      intercept[InvalidNDArray](NDArray.fill(shape, 1.0))
+      intercept[InvalidNDArray](NDArray.scalar(1.0).broadcastTo(shape))
+      intercept[InvalidNDArray](NDArray(Array(1.0), shape, new Array[Int](shape.length)))
+    end for
+    intercept[InvalidNDArray](NDArray(Array.empty[Double], Array(65536, 65536)))
+    intercept[InvalidNDArray](NDArray(Array(1.0), Array(641, 6700417)))
+    intercept[InvalidNDArray](NDArray(Array(1.0), Array(1)).reshape(Array(641, 6700417)))
+  }
+
+  test("broadcastTo rejects negative dimensions") {
+    intercept[InvalidNDArray](NDArray.scalar(1.0).broadcastTo(Array(-1, -2)))
+  }
+
+  test("accepts a broadcast view of exactly Int.MaxValue elements") {
+    assertEquals(NDArray.scalar(1.0).broadcastTo(Array(1, Int.MaxValue)).numel, Int.MaxValue)
+  }
+
+  test("a dimension of 0 gives no elements, wherever it is in the shape") {
+    for shape <- List(Array(0, 65536, 65536), Array(65536, 0, 65536), Array(65536, 65536, 0)) do
+      assertEquals(NDArray(Array.empty[Double], shape).numel, 0)
+    end for
+  }
+
   test("NDArray.zeros(Array()) creates 0-d zero") {
     val arr = NDArray.zeros[Double](Array())
     assertEquals(arr.ndim, 0)
     assertEquals(arr.numel, 1)
     assertClose(arr.data(0), 0.0)
+  }
+
+  test("rejects strides whose positions overflow an Int") {
+    def rejects(shape: Array[Int], strides: Array[Int], offset: Int = 0)(using munit.Location): Unit =
+      intercept[IndexOutOfBoundsException](NDArray(Array(1.0, 2.0), shape, strides, offset))
+
+    // One step times the size of the axis wraps to 0, in either direction.
+    rejects(Array(65537), Array(65536))
+    rejects(Array(65537), Array(-65536))
+    rejects(Array(65537, 2), Array(65536, 1))
+    rejects(Array(2, 65537), Array(1, 65536))
+    // Each axis fits in an Int, but their sum wraps to 0.
+    rejects(Array(2, 2, 2), Array(1 << 30, 1 << 30, Int.MaxValue))
+    rejects(Array(2, 2, 2, 2), Array.fill(4)(1 << 30))
+    // The offset makes it wrap.
+    rejects(Array(2), Array(Int.MaxValue), 1)
+    // The sum over four axes wraps even in a Long.
+    rejects(Array.fill(4)(Int.MaxValue), Array.fill(4)(Int.MinValue))
+  }
+
+  test("accepts large shapes and strides that stay inside the data") {
+    val broadcast = NDArray(Array(1.0), Array(Int.MaxValue), Array(0))
+    assertEquals(broadcast(Array(Int.MaxValue - 1)), 1.0)
+    // The stride of an axis of size 1 is never used.
+    assertEquals(NDArray(Array(1.0), Array(1, 1), Array(Int.MaxValue, Int.MinValue))(Array(0, 0)), 1.0)
+    // Axes in opposite directions, reaching exactly the first and the last element.
+    val both = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3), Array(3, -1), 2)
+    assertEquals(both(Array(0, 2)), 1)
+    assertEquals(both(Array(1, 0)), 6)
   }
 
   test("rejects stride/shape rank mismatch") {

@@ -86,7 +86,7 @@ val everySecond = m(0 until 3 by 2, ::)
 everySecond.shape.mkString("[", ",", "]") // [2,4]
 everySecond.data eq m.data               // true
 
-// Gather non-contiguous rows via Array[Int]: this copies
+// Gather rows via Array[Int]: this always copies
 val gathered = m(Array(0, 2), ::)
 gathered.shape.mkString("[", ",", "]") // [2,4]
 gathered(0, 0) == m(0, 0)
