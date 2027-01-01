@@ -72,7 +72,8 @@ object broadcast:
     /** Return a zero-copy view of this NDArray broadcast to `targetShape`.
       *
       * Dimensions of size 1 are expanded via stride 0; prepended dimensions (when `targetShape` has more dims) also get
-      * stride 0. Throws `BroadcastException` if shapes are incompatible.
+      * stride 0. Throws `BroadcastException` if shapes are incompatible, and `InvalidNDArray` if `targetShape` has a
+      * negative dimension or more than `Int.MaxValue` elements.
       */
     def broadcastTo(targetShape: Array[Int]): NDArray[A] =
       if sameShape(arr.shape, targetShape) then arr

@@ -206,16 +206,16 @@ class NDArraySlicingSuite extends FunSuite:
     assert(viaVarargs.data eq viaSlice.data)
   }
 
-  // ── Contiguous Array[Int] — zero-copy ─────────────────────────────────────
+  // ── Contiguous Array[Int] — still a copy ──────────────────────────────────
 
-  test("contiguous Array[Int] selector gives zero-copy view") {
+  test("contiguous Array[Int] selector gives a copy") {
     val data = Array.tabulate(12)(_.toDouble)
     val arr = NDArray(data, Array(4, 3))
-    // Array(1, 2) is contiguous: same as Range 1 until 3
+    // The same elements as Range 1 until 3, which gives a view
     val result = arr(Array(1, 2), ::)
     assertEquals(result.shape.toSeq, Seq(2, 3))
-    assert(result.data eq arr.data)
-    assertEquals(result.offset, 1) // start = 1, stride(0) = 1
+    assert(!(result.data eq arr.data))
+    assertEquals(result.toArray.toSeq, arr(1 until 3, ::).toArray.toSeq)
   }
 
   // ── Error cases ───────────────────────────────────────────────────────────
