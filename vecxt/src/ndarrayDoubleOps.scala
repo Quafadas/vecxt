@@ -1,5 +1,7 @@
 package vecxt
 
+import scala.annotation.targetName
+
 import vecxt.NDArrayElementwise.*
 import vecxt.broadcast.*
 import vecxt.ndarray.*
@@ -483,15 +485,15 @@ object NDArrayDoubleOps:
       * a.slice(1, 0, 1) += 1.0 // throws UnsupportedOperationException
       * }}}
       *
-      * Selecting with a mask makes a copy, so `a(mask) += b` changes only the copy and leaves `a` as it was. Use
-      * `a += where(mask, b, 0.0)` instead, where `b` has the shape of `a`.
+      * With a mask, `a(mask) += b` changes the selected elements of `a`. There `b` is a number, or has one element for
+      * each selected one.
       *
       * {{{
       * val a = NDArray(Array(1.0, 2.0, 3.0), Array(3))
       * a(a > 1.0) += 10.0
-      * a // => [1.0, 2.0, 3.0]
-      * a += where(a > 1.0, 10.0, 0.0)
       * a // => [1.0, 12.0, 13.0]
+      * a(a > 1.0) += NDArray(Array(1.0, 2.0), Array(2))
+      * a // => [1.0, 13.0, 15.0]
       * }}}
       *
       * @throws java.lang.UnsupportedOperationException
@@ -991,6 +993,31 @@ object NDArrayDoubleOps:
       if a.isContiguous then mkNDArray(vecxt.doublearrays./(s)(a.data), a.shape, a.strides, 0)
       else divideFromNumber(s, a)
 
+  end extension
+
+  // ── In-place ops on `a(mask)` ───────────────────────────────────────────
+  //
+  // Never called. They are exactly as specific as the in-place operators of `NDArray[Double]`, so `a(mask) += x` is
+  // ambiguous, and the compiler rewrites it to `a(mask) = a(mask) + x` (see `Masked`). Without them it would change a
+  // copy and leave `a` alone, silently. Every in-place operator needs one.
+
+  extension (a: Masked[Double])
+    @targetName("maskedDoubleAddArray")
+    inline def +=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    @targetName("maskedDoubleAddNumber")
+    inline def +=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    @targetName("maskedDoubleSubtractArray")
+    inline def -=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    @targetName("maskedDoubleSubtractNumber")
+    inline def -=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    @targetName("maskedDoubleMultiplyArray")
+    inline def *=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    @targetName("maskedDoubleMultiplyNumber")
+    inline def *=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    @targetName("maskedDoubleDivideArray")
+    inline def /=(b: NDArray[Double]): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
+    @targetName("maskedDoubleDivideNumber")
+    inline def /=(b: Double): Unit = scala.compiletime.error(NDArrayBooleanIndexing.InPlaceOnCopy)
   end extension
 
 end NDArrayDoubleOps

@@ -93,7 +93,66 @@ object ndarray:
     def layout: String =
       s"ndim: $ndim, shape: [${shape.mkString(",")}], strides: [${strides.mkString(",")}], offset: $offset, data length: $dataLength"
 
+    // `apply(mask)` and `update(mask, values)` are members, with no `using` clause, because the compiler rewrites
+    // `a(mask) += x` to `a(mask) = a(mask) + x` only for members. As extension methods they would not take part.
+
+    /** The elements where `mask` is true, as a new 1-d array, in column-major order. `mask` must have the same shape as
+      * this array.
+      *
+      * The result is a copy, but `a(mask) += x` changes `a`, as do `-=`, `*=` and `/=`: see [[Masked]].
+      *
+      * {{{
+      * val a = NDArray(Array(1.0, 2.0, 3.0), Array(3))
+      * a(a > 1.0) // => [2.0, 3.0]
+      * a(a > 1.0) += 10.0
+      * a // => [1.0, 12.0, 13.0]
+      * }}}
+      *
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if the shapes differ
+      */
+    def apply(mask: NDArray[Boolean]): Masked[A] = NDArrayBooleanIndexing.select(this, mask)
+
+    /** Sets the elements where `mask` is true to `values`, in column-major order: the order in which `a(mask)` returns
+      * them. Changes this array in place, which must be contiguous and have the same shape as `mask`.
+      *
+      * `values` is 1-d with one element for each true in `mask`, or 0-d, which sets them all to the same value. If it
+      * does not fit, nothing is changed.
+      *
+      * {{{
+      * val a = NDArray(Array(1.0, 2.0, 3.0), Array(3))
+      * a(a > 1.0) = NDArray(Array(20.0, 30.0), Array(2))
+      * a // => [1.0, 20.0, 30.0]
+      * }}}
+      *
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if the shapes of this array and `mask` differ, or `values` does not fit
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not contiguous, as most slices are not
+      */
+    def update(mask: NDArray[Boolean], values: NDArray[A]): Unit =
+      NDArrayBooleanIndexing.assignSelected(this, mask, values)
+
   end NDArray
+
+  /** What `a(mask)` returns: an ordinary `NDArray`, holding a copy of the selected elements.
+    *
+    * It has a type of its own only so that `a(mask) += x` can change `a`. The in-place operators do not compile on a
+    * `Masked`, and the compiler then rewrites `a(mask) += x` to `a(mask) = a(mask) + x`, evaluating `a` and `mask`
+    * once.
+    *
+    * After `val s = a(mask)` there is nothing to rewrite, so `s += x` is a compile error, reported as an ambiguous
+    * overload. To change only the copy, give it the type `NDArray`:
+    *
+    * {{{
+    * val a = NDArray(Array(1.0, 2.0, 3.0), Array(3))
+    * val s: NDArray[Double] = a(a > 1.0)
+    * s += 10.0
+    * s // => [12.0, 13.0]
+    * a // => [1.0, 2.0, 3.0]
+    * }}}
+    */
+  opaque type Masked[A] <: NDArray[A] = NDArray[A]
 
   object NDArray:
 

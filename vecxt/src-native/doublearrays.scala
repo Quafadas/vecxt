@@ -642,7 +642,8 @@ object doublearrays:
 
     def -=(vec2: Array[Double]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_daxpy(vec.length, -1.0, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_daxpy(vec.length, -1.0, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end -=
 
     def +(vec2: Array[Double]): Array[Double] =
@@ -653,7 +654,8 @@ object doublearrays:
 
     def +=(vec2: Array[Double]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_daxpy(vec.length, 1.0, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_daxpy(vec.length, 1.0, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end +=
 
     def +:+(d: Double): Array[Double] =
@@ -717,7 +719,7 @@ object doublearrays:
     end +=
 
     def *=(d: Double): Unit =
-      blas.cblas_dscal(vec.length, d, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_dscal(vec.length, d, vec.at(0), 1)
     end *=
 
     inline def *=(d: Double, from: Int, len: Int): Unit =
