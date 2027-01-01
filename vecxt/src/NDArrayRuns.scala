@@ -74,7 +74,7 @@ private[vecxt] object NDArrayRuns:
     end while
   end foreachRun
 
-  /** Index, in column-major order, of the first element whose position in `a.data` satisfies `p`; 0 if none does. */
+  /** Index, in column-major order, of the first element whose position in `a.data` satisfies `p`; -1 if none does. */
   inline def firstIndex(a: NDArray[?])(inline p: Int => Boolean): Int =
     val n = a.numel
     val rows = if a.ndim == 0 then 1 else a.shape(0)
@@ -91,8 +91,7 @@ private[vecxt] object NDArrayRuns:
         j += 1
       end while
     end while
-    if found < 0 then 0 else found
-    end if
+    found
   end firstIndex
 
   /** Whether elements along `axis` are adjacent, and enough of them that starting a run for each output is worth it. */

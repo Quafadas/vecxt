@@ -232,12 +232,12 @@ object NDArrayIntReductions:
       * a.T.argmax // => 3
       * }}}
       *
-      * If there are no elements this is 0, which is not a valid index.
+      * If there are no elements this is -1.
       */
     @targetName("ndIntArgmax")
     def argmax: Int =
       if a.isColMajor then
-        var bestIdx = 0
+        var bestIdx = if a.data.length == 0 then -1 else 0
         var bestVal = Int.MinValue
         var i = 0
         while i < a.data.length do
@@ -266,12 +266,12 @@ object NDArrayIntReductions:
       * a.T.argmin // => 1
       * }}}
       *
-      * If there are no elements this is 0, which is not a valid index.
+      * If there are no elements this is -1.
       */
     @targetName("ndIntArgmin")
     def argmin: Int =
       if a.isColMajor then
-        var bestIdx = 0
+        var bestIdx = if a.data.length == 0 then -1 else 0
         var bestVal = Int.MaxValue
         var i = 0
         while i < a.data.length do
