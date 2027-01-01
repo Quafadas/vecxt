@@ -11,7 +11,8 @@ object FloatDeterminant:
   extension (m: Matrix[Float])
 
     private def widened: Matrix[Double] =
-      val raw = m.deepCopy.raw
+      // `deepCopy` refuses an empty matrix
+      val raw = if m.numel == 0 then Array.empty[Float] else m.deepCopy.raw
       val out = new Array[Double](raw.length)
       var i = 0
       while i < out.length do
