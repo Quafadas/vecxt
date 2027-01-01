@@ -30,6 +30,7 @@ object doublearrays:
     // end trues
 
     def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
       val result = Array.ofDim[Boolean](vec.length)
       for i <- 0 until vec.length do result(i) = vec(i) && thatIdx(i)
       end for
@@ -37,6 +38,7 @@ object doublearrays:
     end &&
 
     def ||(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
       val result = Array.ofDim[Boolean](vec.length)
       for i <- 0 until vec.length do result(i) = vec(i) || thatIdx(i)
       end for

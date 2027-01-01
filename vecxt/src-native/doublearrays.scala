@@ -477,9 +477,15 @@ object doublearrays:
     //   sum
     // end trues
 
-    def &&(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.and(vec, thatIdx)
+    def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
+      BooleanWords.and(vec, thatIdx)
+    end &&
 
-    def ||(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.or(vec, thatIdx)
+    def ||(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
+      BooleanWords.or(vec, thatIdx)
+    end ||
 
     // def copy: Array[Boolean] =
     //   val copyOfThisVector: Array[Boolean] = new Array[Boolean](vec.length)
