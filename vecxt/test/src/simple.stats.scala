@@ -178,6 +178,41 @@ class StatsSuite extends munit.FunSuite:
     assertEqualsDouble(cosineSimilarity(v1, v2), 0.44721, 0.0001)
   }
 
+  test("dot of empty arrays is zero") {
+    assertEquals(Array.empty[Double].dot(Array.empty[Double]), 0.0)
+  }
+
+  test("cosine similarity is NaN for empty, all-zero, NaN and infinite vectors") {
+    val ok = Array(1.0, 2.0)
+    assert(cosineSimilarity(Array.empty[Double], Array.empty[Double]).isNaN)
+    for bad <- Seq(Array(0.0, 0.0), Array(Double.NaN, 1.0), Array(0.0, Double.NaN), Array(Double.PositiveInfinity, 1.0))
+    do
+      assert(cosineSimilarity(bad, ok).isNaN, bad.mkString(","))
+      assert(cosineSimilarity(ok, bad).isNaN, bad.mkString(","))
+    end for
+  }
+
+  test("cosine similarity does not depend on the scale of either vector") {
+    // Spans both sides of the switch to rescaling, at 1e-140 and 1e140.
+    val scales = Seq(1e-300, 1e-200, 1e-162, 1e-155, 1e-141, 1e-139, 1.0, 1e139, 1e141, 1e155, 1e200, 1e307)
+    for s1 <- scales; s2 <- scales do
+      val a = Array(3.0 * s1, 4.0 * s1)
+      def check(x: Double, y: Double, expected: Double) =
+        assertEqualsDouble(cosineSimilarity(a, Array(x * s2, y * s2)), expected, 1e-14, s"scales $s1, $s2")
+      check(3.0, 4.0, 1.0)
+      check(4.0, 3.0, 0.96)
+      check(-4.0, 3.0, 0.0)
+      check(-3.0, -4.0, -1.0)
+    end for
+  }
+
+  test("cosine similarity of the smallest and largest doubles") {
+    for x <- Seq(Double.MinPositiveValue, Double.MaxValue) do
+      assertEqualsDouble(cosineSimilarity(Array(x, 0.0), Array(x, 0.0)), 1.0, 1e-14)
+      assertEqualsDouble(cosineSimilarity(Array(x, x), Array(x, 0.0)), Math.sqrt(0.5), 1e-14)
+    end for
+  }
+
   // Lengths 1..40 span every vector-body / scalar-tail split for 2-, 4- and 8-lane species with 4 accumulators.
   test("max and min find the extremum at every position, Double and Float") {
     for
