@@ -4,19 +4,7 @@ import jdk.incubator.vector.LongVector
 
 /** Selection and sum for `Array[Long]`, as extension methods. Import `vecxt.all.*` to use them. */
 object LongArrays:
-  /** The SIMD vector type these methods use: the widest the machine prefers for `Long`. On the JVM only. */
-  final val spl = LongVector.SPECIES_PREFERRED
-
-  /** How many `Long` values fit in one SIMD vector, which depends on the machine. On the JVM only.
-    *
-    * Caveat: `vecxt.all` exports this, so after `import vecxt.all.*` the name `length` on its own compiles, and means
-    * this.
-    *
-    * {{{
-    * length == spl.length() // => true
-    * }}}
-    */
-  final val length = spl.length()
+  private final val spl = LongVector.SPECIES_PREFERRED
 
   extension (arr: Array[Long])
     /** Gathers the elements at the given positions: element `i` of the result is `arr(indicies(i))`.
