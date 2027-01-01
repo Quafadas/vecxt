@@ -15,8 +15,9 @@ private[vecxt] object LuFactors:
     * error of that sum, it may as well be 0. Comparing with the sum, not with a fixed number, means that scaling the
     * matrix, or one of its rows or columns, makes no difference.
     *
-    * A pivot of NaN does not count as singular, so NaN normally carries through to the result. An infinite pivot after
-    * the first does count as singular, because it is compared with an infinite sum.
+    * An infinite pivot does not count as singular, though its sum is infinite too. Nor does a pivot of NaN. But a 0
+    * elsewhere on the diagonal still makes the matrix singular, and so can hide a NaN or an infinite element. The
+    * caller must look for those in the original matrix, with [[hasNaN]] or [[allFinite]].
     *
     * @param lu
     *   the factors in one row-major array, as described on [[LuFactors]]
@@ -34,11 +35,27 @@ private[vecxt] object LuFactors:
         size += Math.abs(lu(k * n + j) * lu(j * n + k))
         j += 1
       end while
-      singular = pivot == 0.0 || (k > 0 && pivot <= n * Epsilon * size)
+      singular = pivot == 0.0 || (k > 0 && !pivot.isInfinite && pivot <= n * Epsilon * size)
       k += 1
     end while
     singular
   end isSingular
+
+  /** Whether any element is NaN. */
+  def hasNaN(elements: Array[Double]): Boolean =
+    var i = 0
+    while i < elements.length && !elements(i).isNaN do i += 1
+    end while
+    i < elements.length
+  end hasNaN
+
+  /** Whether no element is NaN or infinite. */
+  def allFinite(elements: Array[Double]): Boolean =
+    var i = 0
+    while i < elements.length && Math.abs(elements(i)) <= Double.MaxValue do i += 1
+    end while
+    i == elements.length
+  end allFinite
 
   /** The inverse, row-major, in a new array. Row `k` was swapped with row `pivots(k)`, for each `k` in turn.
     *

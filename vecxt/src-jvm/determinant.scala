@@ -39,7 +39,8 @@ object Determinant:
       while i < n do
         val iRowOffset = i * n
         val absVal = math.abs(raw(iRowOffset + k))
-        if absVal > maxVal then
+        // `>` is false for NaN, which would make a column of 0s and a NaN count as a column of 0s.
+        if absVal > maxVal || absVal.isNaN then
           maxVal = absVal
           pivotRow = i
         end if
@@ -147,7 +148,8 @@ object Determinant:
       val n = m.rows
 
       // Handle small cases directly
-      if n == 1 then m(0, 0)
+      if n == 0 then 1.0 // The empty product
+      else if n == 1 then m(0, 0)
       else if n == 2 then
         val a = m(0, 0)
         val b = m(0, 1)
@@ -158,7 +160,9 @@ object Determinant:
         // Column-major, so read as row-major this is the transpose, which has the same determinant.
         val lu = m.deepCopy.raw
         val swapCount = factorise(lu, n, new Array[Int](n))
-        if LuFactors.isSingular(lu, n) then 0.0
+        if LuFactors.isSingular(lu, n) then
+          // 0 times something that is not finite is NaN
+          if LuFactors.allFinite(m.deepCopy.raw) then 0.0 else Double.NaN
         else
           var determinant = if swapCount % 2 == 0 then 1.0 else -1.0
           var idx = 0
@@ -275,13 +279,17 @@ object Determinant:
       if m.rows != m.cols then throw new IllegalArgumentException(s"Matrix must be square, got ${m.rows}x${m.cols}")
       end if
       val n = m.rows
-      // Reading column-major data as row-major transposes both the input and the result, so they cancel.
-      val lu = m.deepCopy.raw
-      val pivots = new Array[Int](n)
-      factorise(lu, n, pivots)
-      if LuFactors.isSingular(lu, n) then throw new ArithmeticException("Matrix is singular")
+      if n == 0 then Matrix.zeros[Double](0, 0)
+      else
+        // Reading column-major data as row-major transposes both the input and the result, so they cancel.
+        val lu = m.deepCopy.raw
+        val pivots = new Array[Int](n)
+        factorise(lu, n, pivots)
+        if !LuFactors.isSingular(lu, n) then Matrix[Double](LuFactors.inverse(lu, n, pivots), n, n)
+        else if LuFactors.hasNaN(m.deepCopy.raw) then Matrix.fill(Double.NaN, (n, n))
+        else throw new ArithmeticException("Matrix is singular")
+        end if
       end if
-      Matrix[Double](LuFactors.inverse(lu, n, pivots), n, n)
     end inv
 
   end extension
