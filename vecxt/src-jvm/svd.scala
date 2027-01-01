@@ -59,11 +59,6 @@ object Svd:
     * fit.map(v => math.round(v)) // => [1, 2]
     * }}}
     *
-    * Caveat: NaN in the matrix is not reported, and does not always give NaN. The result can be a matrix of zeros.
-    *
-    * Caveat: if the matrix holds an infinite element, this currently never returns. Check the input first if it may not
-    * be finite.
-    *
     * @param matrix
     *   The input matrix to pseudo-invert, of any shape and layout. It is not changed.
     * @param toleranceFactor
@@ -73,6 +68,8 @@ object Svd:
     *   The pseudo-inverse matrix with dimensions n×m (transposed from input)
     * @throws vecxt.MatrixEmptyException
     *   if the matrix has no rows or no columns
+    * @throws java.lang.IllegalArgumentException
+    *   if the matrix contains NaN or an infinite element
     */
   def pinv(matrix: Matrix[Double], toleranceFactor: Double = 1.0): Matrix[Double] =
     val (u, singularValues, vt) = svd(matrix, SVDMode.ReducedSVD)
@@ -126,12 +123,6 @@ object Svd:
     * rank(nearly, toleranceFactor = 1e13) // => 1
     * }}}
     *
-    * Caveat: NaN in the matrix is not reported. The result is then usually 0, because no singular value compares as
-    * larger than the tolerance.
-    *
-    * Caveat: if the matrix holds an infinite element, this currently never returns. Check the input first if it may not
-    * be finite.
-    *
     * @param matrix
     *   the input matrix for which to compute the rank, of any shape and layout. It is not changed.
     * @param toleranceFactor
@@ -141,6 +132,8 @@ object Svd:
     *   the numerical rank of the matrix, i.e., the number of singular values above the tolerance threshold
     * @throws vecxt.MatrixEmptyException
     *   if the matrix has no rows or no columns
+    * @throws java.lang.IllegalArgumentException
+    *   if the matrix contains NaN or an infinite element
     */
   def rank(matrix: Matrix[Double], toleranceFactor: Double = 1.0): Int =
     val (_, singularValues, _) = svd(matrix)
@@ -185,11 +178,6 @@ object Svd:
     * The singular vectors are not unique: a column of U and the same row of Vt can both change sign. Do not rely on the
     * signs, or on the vectors that belong to equal singular values.
     *
-    * Caveat: NaN in the matrix is not reported. Some or all of the results are then NaN.
-    *
-    * Caveat: if the matrix holds an infinite element, this currently never returns. Check the input first if it may not
-    * be finite.
-    *
     * @param matrix
     *   The input matrix to decompose, of any layout. Must have positive dimensions. It is not changed.
     * @param mode
@@ -203,6 +191,8 @@ object Svd:
     *   - Vt: The right singular vectors matrix (transposed)
     * @throws vecxt.MatrixEmptyException
     *   if the matrix has no rows or no columns
+    * @throws java.lang.IllegalArgumentException
+    *   if the matrix contains NaN or an infinite element
     * @throws java.lang.IllegalStateException
     *   if the SVD computation fails to converge
     */
@@ -213,6 +203,8 @@ object Svd:
     val (m, n) = matrix.shape
 
     nonEmptyMatCheck(matrix)
+    // LAPACK loops for ever on an infinite element, and NaN would give a rank of 0.
+    finiteMatCheck(matrix)
 
     val minmn = math.min(m, n)
     val jobz = mode match
@@ -311,8 +303,7 @@ object Svd:
 
   /** The Moore-Penrose pseudo-inverse of a `Matrix[Float]`, in single precision.
     *
-    * The conventions and the caveats are those of the version for `Double`: in particular, an infinite element
-    * currently makes this run for ever, and NaN is not reported.
+    * The conventions are those of the version for `Double`.
     *
     * {{{
     * val a = Matrix.fromRows(Array(2.0f, 0.0f), Array(0.0f, 0.5f), Array(0.0f, 0.0f))
@@ -325,6 +316,8 @@ object Svd:
     *   zero, where `eps` is that of `Float`, about `1.2e-7`.
     * @throws vecxt.MatrixEmptyException
     *   if the matrix has no rows or no columns
+    * @throws java.lang.IllegalArgumentException
+    *   if the matrix contains NaN or an infinite element
     */
   @targetName("pinvFloat")
   def pinv(matrix: Matrix[Float], toleranceFactor: Float): Matrix[Float] =
@@ -367,8 +360,7 @@ object Svd:
     *
     * Single precision has a much larger `eps`, so this can give a lower rank than the version for `Double`.
     *
-    * The conventions and the caveats are those of the version for `Double`: in particular, an infinite element
-    * currently makes this run for ever, and NaN is not reported. The result is then usually 0.
+    * The conventions are those of the version for `Double`.
     *
     * {{{
     * val a = Matrix.fromRows(Array(1.0f, 0.0f), Array(0.0f, 1e-7f))
@@ -382,6 +374,8 @@ object Svd:
     *   counted, where `eps` is that of `Float`, about `1.2e-7`.
     * @throws vecxt.MatrixEmptyException
     *   if the matrix has no rows or no columns
+    * @throws java.lang.IllegalArgumentException
+    *   if the matrix contains NaN or an infinite element
     */
   @targetName("rankFloat")
   def rank(matrix: Matrix[Float], toleranceFactor: Float): Int =
@@ -402,8 +396,7 @@ object Svd:
 
   /** Computes the Singular Value Decomposition (SVD) of a `Matrix[Float]`, in single precision (`sgesdd`).
     *
-    * The conventions and the caveats are those of the version for `Double`: in particular, an infinite element
-    * currently makes this run for ever, and NaN is not reported.
+    * The conventions are those of the version for `Double`.
     *
     * {{{
     * val a = Matrix.fromRows(Array(0.0f, 3.0f), Array(2.0f, 0.0f), Array(0.0f, 0.0f))
@@ -422,6 +415,8 @@ object Svd:
     *   U, the singular values in descending order, and V already transposed
     * @throws vecxt.MatrixEmptyException
     *   if the matrix has no rows or no columns
+    * @throws java.lang.IllegalArgumentException
+    *   if the matrix contains NaN or an infinite element
     * @throws java.lang.IllegalStateException
     *   if the SVD computation fails to converge
     */
@@ -433,6 +428,8 @@ object Svd:
     val (m, n) = matrix.shape
 
     nonEmptyMatCheck(matrix)
+    // LAPACK loops for ever on an infinite element, and NaN would give a rank of 0.
+    finiteMatCheck(matrix)
 
     val minmn = math.min(m, n)
     val jobz = mode match
