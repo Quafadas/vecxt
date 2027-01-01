@@ -224,8 +224,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(-1.0, 0.5, Double.NaN, 3.0), Array(4)).clamp(0.0, 1.0) // => [0.0, 0.5, NaN, 1.0]
       * }}}
       *
-      * NaN stays NaN. `floor` must not be above `ceil`: this is not checked, and the result then differs between
-      * platforms. On the JVM it even depends on the position of the element.
+      * NaN stays NaN. If `floor` is above `ceil`, every other element becomes `ceil`, as in NumPy.
       */
     def clamp(floor: Double, ceil: Double): NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.clamp(a.data)(floor, ceil), a.shape, a.strides, 0)
@@ -568,7 +567,8 @@ object NDArrayDoubleMath:
       vecxt.doublearrays.`log1p!`(a.data)
     end `log1p!`
 
-    /** Limits every element to the range `floor` to `ceil`, in place. `floor` must not be above `ceil`, as for `clamp`.
+    /** Limits every element to the range `floor` to `ceil`, in place. If `floor` is above `ceil`, `ceil` wins, as for
+      * `clamp`.
       *
       * {{{
       * val a = NDArray(Array(-1.0, 0.5, 3.0), Array(3))
