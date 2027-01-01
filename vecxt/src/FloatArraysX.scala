@@ -37,8 +37,7 @@ object FloatArraysX:
       * Values are compared exactly, so results that differ only by rounding are all kept. -0.0 and 0.0 count as one
       * value.
       *
-      * NaN is not handled well. No NaN equals another, so each one is kept, at the end. Currently an array that holds
-      * only NaNs also gains one: the result has one NaN more than the array. Remove NaNs first.
+      * No NaN equals another, so each one is kept, at the end. Remove NaNs first if you do not want them.
       *
       * {{{
       * val v = Array[Float](3, 1, 3, 2, 1)
@@ -56,7 +55,7 @@ object FloatArraysX:
         var elementCount = 1
         var lastElement = data(0)
 
-        var i = 0
+        var i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
@@ -70,7 +69,7 @@ object FloatArraysX:
         result(0) = data(0)
         lastElement = data(0)
         var idx = 1
-        i = 0
+        i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
