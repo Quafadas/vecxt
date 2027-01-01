@@ -115,17 +115,15 @@ object BooleanArrays:
 
     /** Whether both elements are true, for each pair of matching elements, as a new array.
       *
-      * Caveat: the lengths are not checked. Extra elements of a longer `thatIdx` are ignored. A shorter one usually
-      * throws an `IndexOutOfBoundsException`, but not if the elements it lacks are not needed, because this array is
-      * false there. `Array(1, 2) + Array(1)`, in contrast, always throws.
+      * Throws [[VectorDimensionMismatch]] if the lengths differ.
       *
       * {{{
       * Array(true, true, false, false) && Array(true, false, true, false) // => [true, false, false, false]
-      * Array(false, false) && Array(true) // => [false, false]
-      * Array(true, true) && Array(true) // throws ArrayIndexOutOfBoundsException
+      * Array(false, false) && Array(true) // throws VectorDimensionMismatch
       * }}}
       */
     def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheckLen(vec, thatIdx.length)
       val result: Array[Boolean] = new Array[Boolean](vec.length)
       var i = 0
 
@@ -185,18 +183,15 @@ object BooleanArrays:
 
     /** Whether at least one element is true, for each pair of matching elements, as a new array.
       *
-      * Caveat: the lengths are not checked. Extra elements of a longer `thatIdx` are ignored. A shorter one usually
-      * throws an `IndexOutOfBoundsException`, but not if the elements it lacks are not needed, because this array is
-      * true there. `Array(1, 2) + Array(1)`, in contrast, always throws.
+      * Throws [[VectorDimensionMismatch]] if the lengths differ.
       *
       * {{{
       * Array(true, true, false, false) || Array(true, false, true, false) // => [true, true, true, false]
-      * Array(true, true) || Array(true) // => [true, true]
-      * Array(false, false) || Array(false) // throws ArrayIndexOutOfBoundsException
+      * Array(true, true) || Array(true) // throws VectorDimensionMismatch
       * }}}
       */
     def ||(thatIdx: Array[Boolean]): Array[Boolean] =
-
+      dimCheckLen(vec, thatIdx.length)
       val result: Array[Boolean] = new Array[Boolean](vec.length)
       var i = 0
 
