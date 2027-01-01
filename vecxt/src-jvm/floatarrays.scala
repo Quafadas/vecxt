@@ -1075,6 +1075,11 @@ object floatarrays:
       out
     end /
 
+    def /=(d: Array[Float]): Unit =
+      dimCheck(vec, d)
+      ElementwiseRuns.divide(vec, 0, 1, d, 0, 1, vec, 0, vec.length)
+    end /=
+
     /** True division, as `/=` on `Array[Double]` and on JS. This was `sscal(1 / d)`: multiplying by a rounded
       * reciprocal rounds twice, and differed from `x / d` by an ulp on about a third of inputs for `d = 3`.
       */
@@ -1207,6 +1212,7 @@ object floatarrays:
 
     /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass. */
     def covariance(thatVector: Array[Float]): Float =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spf
@@ -1245,7 +1251,7 @@ object floatarrays:
         i += 1
       end while
 
-      (cv / (n - 1)).toFloat
+      (cv / VarianceMode.denominator(n, VarianceMode.Sample)).toFloat
     end covariance
 
     /** Pearson's r, two-pass, in `Double`; see the `doublearrays` twin for why two-pass.

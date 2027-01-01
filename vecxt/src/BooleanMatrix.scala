@@ -21,6 +21,7 @@ import vecxt.matrix.*
   * }}}
   */
 object BooleanMatrix:
+  export vecxt.BooleanMatrixGuards.*
 
   extension (m: Matrix[Boolean])
 
@@ -128,17 +129,14 @@ object BooleanMatrix:
       * }}}
       */
     def `not!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.`not!`(m.raw)
       else
-        if (m.rowStride == 0 && m.rows > 1) || (m.colStride == 0 && m.cols > 1) then
-          throw UnsupportedLayoutException(
-            s"not! cannot be applied in place to a view that aliases elements, got layout: ${m.layoutString}"
-          )
-        end if
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = !m.raw(idx)
         }
+      end if
     end `not!`
 
     /** Element-wise logical and, as a new matrix. Both matrices must have the same shape.

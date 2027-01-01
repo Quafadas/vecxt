@@ -119,8 +119,11 @@ second row or a broadcast, so those are copied first; that allocates even in `ma
 ### Slices are views
 
 Selecting with `::` or a `Range`, with any step and also backwards, gives a view: writing to it changes the original
-matrix. Selecting with an index array copies, unless the indices are consecutive. Use `deepCopy` for an independent
-matrix.
+matrix. Selecting with an index array always copies, as in NumPy, so use a `Range` for consecutive rows or columns. Use
+`deepCopy` for an independent matrix.
+
+`m(Array(0, 2), ::) += 1.0` still changes `m`. After `val s = m(Array(0, 2), ::)`, `s += 1.0` does not compile, as it
+could only change the copy. If that is what you want, write `val s: Matrix[Double] = m(Array(0, 2), ::)`.
 
 ```scala mdoc:reset:to-string
 import vecxt.all.*
