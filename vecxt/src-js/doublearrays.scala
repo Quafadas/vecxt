@@ -504,20 +504,6 @@ object doublearrays:
 
     def toFloat64 = Float64Array.from(js.Array(vec*))
 
-    def apply(index: Array[Boolean]): Array[Double] =
-      dimCheck(vec, index)
-      val trues = index.trues
-      val newVec = Array.ofDim[Double](trues)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j = 1 + j
-      end for
-      newVec
-    end apply
-
     def minSIMD: Double = JsNativeReductions.min(vec)
 
     def maxSIMD: Double = JsNativeReductions.max(vec)
