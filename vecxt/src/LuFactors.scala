@@ -5,6 +5,8 @@ package vecxt
   */
 private[vecxt] object LuFactors:
 
+  /** The distance from 1 to the next larger `Double`, which is `2^-52`.
+    */
   private final val Epsilon = 2.220446049250313e-16
 
   /** Whether the matrix is singular, as far as `Double` arithmetic can tell.
@@ -12,6 +14,14 @@ private[vecxt] object LuFactors:
     * Each pivot is an element of the matrix less a sum of products of L and U. If it is no larger than the rounding
     * error of that sum, it may as well be 0. Comparing with the sum, not with a fixed number, means that scaling the
     * matrix, or one of its rows or columns, makes no difference.
+    *
+    * A pivot of NaN does not count as singular, so NaN normally carries through to the result. An infinite pivot after
+    * the first does count as singular, because it is compared with an infinite sum.
+    *
+    * @param lu
+    *   the factors in one row-major array, as described on [[LuFactors]]
+    * @param n
+    *   the number of rows and of columns
     */
   def isSingular(lu: Array[Double], n: Int): Boolean =
     var singular = false
@@ -30,9 +40,11 @@ private[vecxt] object LuFactors:
     singular
   end isSingular
 
-  /** The inverse, row-major. Row `k` was swapped with row `pivots(k)`, for each `k` in turn.
+  /** The inverse, row-major, in a new array. Row `k` was swapped with row `pivots(k)`, for each `k` in turn.
     *
     * Solves L U X = P by substitution, O(n³). It works on whole rows, which are adjacent in memory.
+    *
+    * It divides by the pivots without checking them, so call [[isSingular]] first.
     */
   def inverse(lu: Array[Double], n: Int, pivots: Array[Int]): Array[Double] =
     val x = permutation(n, pivots)
@@ -58,7 +70,8 @@ private[vecxt] object LuFactors:
     x
   end inverse
 
-  /** The identity, with its rows swapped as `pivots` says. */
+  /** The identity, row-major, with its rows swapped as `pivots` says.
+    */
   private def permutation(n: Int, pivots: Array[Int]): Array[Double] =
     val source = Array.range(0, n)
     val p = new Array[Double](n * n)
@@ -77,7 +90,8 @@ private[vecxt] object LuFactors:
     p
   end permutation
 
-  /** Row `to` -= `factor` * row `from`. */
+  /** Row `to` -= `factor` * row `from`, in the row-major `x` with `n` columns.
+    */
   private def subtractRow(x: Array[Double], n: Int, to: Int, from: Int, factor: Double): Unit =
     val t = to * n
     val f = from * n
@@ -88,6 +102,8 @@ private[vecxt] object LuFactors:
     end while
   end subtractRow
 
+  /** Row `row` /= `d`, in the row-major `x` with `n` columns.
+    */
   private def divideRow(x: Array[Double], n: Int, row: Int, d: Double): Unit =
     val r = row * n
     var c = 0
