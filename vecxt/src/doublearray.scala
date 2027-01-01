@@ -23,7 +23,7 @@ object DoubleArraysX:
         var elementCount = 1
         var lastElement = data(0)
 
-        var i = 0
+        var i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
@@ -37,7 +37,7 @@ object DoubleArraysX:
         result(0) = data(0)
         lastElement = data(0)
         var idx = 1
-        i = 0
+        i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
