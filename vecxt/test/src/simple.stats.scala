@@ -25,6 +25,15 @@ class StatsSuite extends munit.FunSuite:
     assert(Array(3.0f).covariance(Array(4.0f)).isNaN, "Float, one pair")
   }
 
+  test("covariance of arrays with different lengths throws") {
+    val short = Array(1.0, 2.0, 3.0)
+    val long = Array(1.0, 2.0, 3.0, 4.0)
+    for (a, b) <- Seq((short, long), (long, short), (Array.empty[Double], short), (short, Array.empty[Double])) do
+      intercept[VectorDimensionMismatch](a.covariance(b))
+      intercept[VectorDimensionMismatch](a.map(_.toFloat).covariance(b.map(_.toFloat)))
+    end for
+  }
+
   test("sum") {
     val v = Array[Double](1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0)
     assertEqualsDouble(v.sum, 55.0, 0.001)
