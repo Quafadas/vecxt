@@ -30,5 +30,5 @@ end dimCheck
 
 case class VectorDimensionMismatch(givenDimension: Int, requiredDimension: Int)
     extends Exception(
-      s"Expected Vector dimensions to match. First dimension was : $requiredDimension, second was : $givenDimension ."
+      s"Expected Vector dimensions to match. First dimension was : $givenDimension, second was : $requiredDimension ."
     )

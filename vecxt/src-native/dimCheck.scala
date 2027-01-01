@@ -30,11 +30,8 @@ end dimCheck
   * a + b // throws VectorDimensionMismatch
   *
   * val message = try { a + b; "" } catch { case e: vecxt.VectorDimensionMismatch => e.getMessage }
-  * message // => Expected Vector dimensions to match. First dimension was : 3, second was : 2 .
+  * message // => Expected Vector dimensions to match. First dimension was : 2, second was : 3 .
   * }}}
-  *
-  * Caveat: as the example shows, the message currently gives the two lengths the wrong way round. It calls the second
-  * length the first, and the first the second.
   *
   * @param givenDimension
   *   the length of the first array
@@ -43,5 +40,5 @@ end dimCheck
   */
 case class VectorDimensionMismatch(givenDimension: Int, requiredDimension: Int)
     extends Exception(
-      s"Expected Vector dimensions to match. First dimension was : $requiredDimension, second was : $givenDimension ."
+      s"Expected Vector dimensions to match. First dimension was : $givenDimension, second was : $requiredDimension ."
     )
