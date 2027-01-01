@@ -8,12 +8,49 @@ import vecxt.ndarray.*
 import vecxt.ndarrayOps.readableWhileWriting
 import vecxt.ndarrayOps.toArray
 
+/** Selecting and setting the elements of an `NDArray` with a mask: `a(mask)` and `a(mask) = value`.
+  *
+  * A mask has the shape of the array, and usually comes from a comparison.
+  *
+  * {{{
+  * val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+  * a(a > 3) // => [4, 5, 6]
+  * a(a > 3) = 0
+  * a // => [[1, 2, 3], [0, 0, 0]]
+  * }}}
+  */
 object NDArrayBooleanIndexing:
 
   extension [A: ClassTag](arr: NDArray[A])
 
-    /** Select elements where mask is true. Returns a 1-D col-major NDArray. Mask must have the same shape as arr.
-      * Result length = mask.countTrue.
+    /** The elements where `mask` is true, as a new 1-d array.
+      *
+      * They come in column-major order, whatever the layout of the array: down the first column, then the second. NumPy
+      * would give them row by row. Transpose both the array and the mask for that order.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+      * a // => [[1, 2, 3], [4, 5, 6]]
+      * val even = (a % 2) =:= 0
+      * a(even) // => [4, 2, 6]
+      * a.T(even.T) // => [2, 4, 6]
+      * a(a > 6).shape // => [0]
+      * a(even.T) // throws ShapeMismatchException
+      * }}}
+      *
+      * The result is a copy, so writing to it does not change this array. In particular `a(mask) += 1` compiles and
+      * does nothing to `a`. Use `a(mask) = value` to set elements, or `a += where(mask, 1, 0)` to add to them.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 2, 3), Array(3))
+      * a(a > 1) += 10
+      * a // => [1, 2, 3]
+      * }}}
+      *
+      * @param mask
+      *   must have the shape of this array. It is not broadcast
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if the shapes differ
       */
     inline def apply(mask: NDArray[Boolean]): NDArray[A] =
 
@@ -39,8 +76,26 @@ object NDArrayBooleanIndexing:
       mkNDArray(out, Array(count), Array(1), 0)
     end apply
 
-    /** Set elements where mask is true to `value`. Mutates arr.data in-place. Mask must have the same shape as arr, and
-      * arr must be contiguous.
+    /** Sets the elements where `mask` is true to `value`, in place. This is what `a(mask) = value` calls.
+      *
+      * It writes to `data`, so every array that shares it changes too. The mask may have any layout, and may even share
+      * memory with this array.
+      *
+      * {{{
+      * val a = NDArray(Array(1.0, -4.0, -2.0, 5.0, 3.0, -6.0), Array(2, 3))
+      * a(a < 0.0) = 0.0
+      * a // => [[1.0, 0.0, 3.0], [0.0, 5.0, 0.0]]
+      * a.slice(1, 0, 2)(a.slice(1, 0, 2) > 0.0) = 9.0 // throws InvalidNDArray
+      * }}}
+      *
+      * @param mask
+      *   must have the shape of this array. It is not broadcast
+      * @param value
+      *   a single value. To take values from another array, use `where`
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if the shapes differ
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not contiguous, as most slices are not
       */
     inline def update(mask: NDArray[Boolean], value: A): Unit =
 
