@@ -1240,6 +1240,51 @@ class MatrixExtensionSuite extends FunSuite:
     assertEqualsDouble(ex.valueJI, mat(0, 1), 0.0, "valueJI should match mat(0,1)")
   }
 
+  // Scaling by a power of two is exact, so the verdict must be the same at every scale.
+  for scale <- Seq(math.pow(2, -60), math.pow(2, -20), 1.0, math.pow(2, 20), math.pow(2, 60)) do
+    def scaled(a: Double, b: Double, c: Double, d: Double) =
+      Matrix.fromRows[Double](Array(a * scale, b * scale), Array(c * scale, d * scale))
+    def scaledF(a: Double, b: Double, c: Double, d: Double) =
+      Matrix.fromRows[Float](
+        Array((a * scale).toFloat, (b * scale).toFloat),
+        Array((c * scale).toFloat, (d * scale).toFloat)
+      )
+
+    test(s"symmetricMatCheck allows rounding at scale $scale") {
+      symmetricMatCheck(scaled(1.0, 0.5, 0.5 + 1e-9, 1.0))
+      symmetricMatCheck(scaledF(1.0, 0.5, 0.5 + 1e-6, 1.0))
+      // noise around zero, as in the covariance of uncorrelated variables
+      symmetricMatCheck(scaled(1.0, 1e-17, -1e-17, 1.0))
+      symmetricMatCheck(scaledF(1.0, 1e-8, -1e-8, 1.0))
+    }
+
+    test(s"symmetricMatCheck reports a real asymmetry at scale $scale") {
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaled(1.0, 0.1, -0.1, 1.0)))
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaled(1.0, 0.5, 0.5 + 1e-6, 1.0)))
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaledF(1.0, 0.1, -0.1, 1.0)))
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaledF(1.0, 0.5, 0.5 + 1e-4, 1.0)))
+    }
+  end for
+
+  test("symmetricMatCheck does not depend on the units of each variable") {
+    // variances of 1e12 and 1e-12: the covariance is on the scale of 1
+    symmetricMatCheck(Matrix.fromRows[Double](Array(1e12, 0.5), Array(0.5 + 1e-9, 1e-12)))
+    intercept[MatrixNotSymmetricException](
+      symmetricMatCheck(Matrix.fromRows[Double](Array(1e12, 0.5), Array(0.4, 1e-12)))
+    )
+  }
+
+  test("symmetricMatCheck reports an off-diagonal NaN, or infinity on one side") {
+    val nan = Double.NaN
+    val inf = Double.PositiveInfinity
+    for (b, c) <- Seq((nan, nan), (nan, 1.0), (1.0, nan), (inf, 1.0), (1.0, inf), (inf, -inf)) do
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(Matrix.fromRows[Double](Array(1.0, b), Array(c, 1.0))))
+      intercept[MatrixNotSymmetricException](
+        symmetricMatCheck(Matrix.fromRows[Float](Array(1.0f, b.toFloat), Array(c.toFloat, 1.0f)))
+      )
+    end for
+  }
+
   test("map rows") {
     val mapped = mat1to9.mapRows[Double](row => row * 2)
     // Compared logically, not as `mapped.raw` vs `mat1to9.raw * 2`: mapRows now returns a row-major matrix, so the

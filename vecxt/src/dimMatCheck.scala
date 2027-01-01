@@ -135,15 +135,16 @@ object squareMatCheck:
     if mat.rows != mat.cols then throw MatrixNotSquareException(mat.rows, mat.cols)
 end squareMatCheck
 
-object symmetricMatCheck:
-  def apply(mat: Matrix[Double], tol: Double = 1e-7): Unit =
-    squareMatCheck(mat)
+/** Throws `IllegalArgumentException` if an element is NaN or infinite. Only elements of `mat` itself are looked at, not
+  * the others that `raw` holds if `mat` is a view.
+  */
+private[vecxt] object finiteMatCheck:
+  def apply(mat: Matrix[Double]): Unit =
     var i = 0
     while i < mat.rows do
       var j = 0
-      while j < i do
-        if math.abs(mat(i, j) - mat(j, i)) > tol then
-          throw MatrixNotSymmetricException(mat.rows, mat.cols, i, j, mat(i, j), mat(j, i))
+      while j < mat.cols do
+        if !java.lang.Double.isFinite(mat(i, j)) then fail(i, j, mat(i, j))
         end if
         j += 1
       end while
@@ -151,8 +152,55 @@ object symmetricMatCheck:
     end while
   end apply
 
-  /** The tolerance is relative to the elements compared, as a `Float` has only about 7 digits. */
-  @scala.annotation.targetName("floatSymmetricMatCheck")
+  @targetName("floatFiniteMatCheck")
+  def apply(mat: Matrix[Float]): Unit =
+    var i = 0
+    while i < mat.rows do
+      var j = 0
+      while j < mat.cols do
+        if !java.lang.Float.isFinite(mat(i, j)) then fail(i, j, mat(i, j))
+        end if
+        j += 1
+      end while
+      i += 1
+    end while
+  end apply
+
+  private def fail(i: Int, j: Int, value: Double): Nothing =
+    throw new IllegalArgumentException(s"Matrix must be finite, but has mat($i, $j) = $value")
+end finiteMatCheck
+
+/** Throws `MatrixNotSymmetricException` if two mirrored elements differ by more than rounding explains, and
+  * `MatrixNotSquareException` if the matrix is not square.
+  *
+  * The tolerance is relative: `mat(i, j)` and `mat(j, i)` may differ by less than `tol` times the largest of
+  * `|mat(i, j)|`, `|mat(j, i)|` and `sqrt(|mat(i, i) * mat(j, j)|)`. So the result does not depend on the scale of the
+  * matrix, nor on the units of its separate variables. The diagonal takes part because the rounding error in a computed
+  * covariance is proportional to it: two variables that are uncorrelated have a covariance that is only noise, and its
+  * mirrored elements need not even have the same sign.
+  *
+  * NaN is not equal to anything, so an off-diagonal NaN is reported as not symmetric.
+  */
+object symmetricMatCheck:
+  def apply(mat: Matrix[Double], tol: Double = 1e-7): Unit =
+    squareMatCheck(mat)
+    var i = 0
+    while i < mat.rows do
+      var j = 0
+      while j < i do
+        val lower = mat(i, j)
+        val upper = mat(j, i)
+        if lower != upper && !isRounding(lower, upper, mat(i, i), mat(j, j), tol) then
+          throw MatrixNotSymmetricException(mat.rows, mat.cols, i, j, lower, upper)
+        end if
+        j += 1
+      end while
+      i += 1
+    end while
+  end apply
+
+  /** As for `Double`, with a tolerance of `1e-5`, as a `Float` has only about 7 digits. */
+  @targetName("floatSymmetricMatCheck")
   def apply(mat: Matrix[Float]): Unit =
     squareMatCheck(mat)
     var i = 0
@@ -161,7 +209,7 @@ object symmetricMatCheck:
       while j < i do
         val lower = mat(i, j)
         val upper = mat(j, i)
-        if math.abs(lower - upper) > 1e-5f * math.max(1.0f, math.max(math.abs(lower), math.abs(upper))) then
+        if lower != upper && !isRounding(lower, upper, mat(i, i), mat(j, j), 1e-5) then
           throw MatrixNotSymmetricException(mat.rows, mat.cols, i, j, lower, upper)
         end if
         j += 1
@@ -169,6 +217,14 @@ object symmetricMatCheck:
       i += 1
     end while
   end apply
+
+  private def isRounding(lower: Double, upper: Double, diagI: Double, diagJ: Double, tol: Double): Boolean =
+    // Two roots, as the product of the diagonal elements can overflow or underflow.
+    val diagonal = math.sqrt(math.abs(diagI)) * math.sqrt(math.abs(diagJ))
+    val scale = math.max(diagonal, math.max(math.abs(lower), math.abs(upper)))
+    // Strictly less: false if anything is NaN, and if only one of the two is infinite.
+    math.abs(lower - upper) < tol * scale
+  end isRounding
 end symmetricMatCheck
 
 case class MatrixEmptyException() extends Exception("Matrix must be non-empty")

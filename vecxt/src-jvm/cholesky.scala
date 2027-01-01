@@ -60,10 +60,9 @@ object Cholesky:
     * Caveats:
     *   - The matrix must be positive definite. One that is only positive semidefinite, such as the covariance of
     *     columns that depend on each other, has a pivot of zero and throws.
-    *   - Two mirrored elements may differ by at most `1e-7`, whatever the scale of the matrix. Rounding can push a
-    *     matrix with large elements over this limit: average it with its transpose first. In a matrix with very small
-    *     elements, a real asymmetry is not noticed. Only the lower triangle is then used.
-    *   - NaN is not reported, and can give NaN in the result.
+    *   - Mirrored elements may differ by rounding: by less than `1e-7` times the largest of `|m(i, j)|`, `|m(j, i)|`
+    *     and `sqrt(|m(i, i) * m(j, j)|)`. This does not depend on the scale of the matrix. Only the lower triangle is
+    *     then used.
     *
     * @param m
     *   the matrix to factor, of any layout. It is not changed.
@@ -74,13 +73,17 @@ object Cholesky:
     * @throws vecxt.MatrixNotSquareException
     *   if `m` is not square
     * @throws vecxt.MatrixNotSymmetricException
-    *   if two mirrored elements differ by more than `1e-7`
+    *   if two mirrored elements differ by more than rounding
+    * @throws java.lang.IllegalArgumentException
+    *   if `m` contains NaN or an infinite element
     * @throws java.lang.ArithmeticException
     *   if `m` is not positive definite
     */
   def cholesky(m: Matrix[Double]): Matrix[Double] =
     nonEmptyMatCheck(m)
-
+    squareMatCheck(m)
+    // LAPACK does not report these: it can return a factor that contains NaN.
+    finiteMatCheck(m)
     symmetricMatCheck(m)
 
     // Copy the lower triangular part of m. LAPACK will store the result in result
@@ -132,9 +135,8 @@ object Cholesky:
   /** The Cholesky factor of a symmetric positive definite `Matrix[Float]`, in single precision (`spotrf`): the lower
     * triangular matrix `L` for which `m = L * L^T`.
     *
-    * The caveats are those of the version for `Double`, except for the test of symmetry. Here two mirrored elements may
-    * differ by `1e-5` times the larger of them, or by `1e-5` if both are smaller than 1. So a matrix with large
-    * elements passes in spite of rounding, but in one with very small elements a real asymmetry is not noticed.
+    * The caveats are those of the version for `Double`, except that the tolerance in the test of symmetry is `1e-5`
+    * rather than `1e-7`.
     *
     * {{{
     * val m = Matrix.fromRows(Array(4.0f, 2.0f), Array(2.0f, 10.0f))
@@ -149,14 +151,18 @@ object Cholesky:
     * @throws vecxt.MatrixNotSquareException
     *   if `m` is not square
     * @throws vecxt.MatrixNotSymmetricException
-    *   if two mirrored elements differ by too much
+    *   if two mirrored elements differ by more than rounding
+    * @throws java.lang.IllegalArgumentException
+    *   if `m` contains NaN or an infinite element
     * @throws java.lang.ArithmeticException
     *   if `m` is not positive definite
     */
   @targetName("choleskyFloat")
   def cholesky(m: Matrix[Float]): Matrix[Float] =
     nonEmptyMatCheck(m)
-
+    squareMatCheck(m)
+    // LAPACK does not report these: it can return a factor that contains NaN.
+    finiteMatCheck(m)
     symmetricMatCheck(m)
 
     // Copy the lower triangular part of m. LAPACK will store the result in result
