@@ -433,6 +433,21 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
     assertEquals(empty.unique.length, 0)
   }
 
+  test("float unique does not add a NaN") {
+    for n <- 1 to 4 do
+      val result = Array.tabulate[Float](n)(_ => Float.NaN).unique
+      assertEquals(result.length, n)
+      assert(result.forall(_.isNaN))
+    end for
+
+    val mixed = Array[Float](2.0f, Float.NaN, Float.NaN, 1.0f).unique
+    assertEquals(mixed.length, 4)
+    assertEquals(mixed(0), 1.0f)
+    assertEquals(mixed(1), 2.0f)
+    assert(mixed(2).isNaN)
+    assert(mixed(3).isNaN)
+  }
+
   test("float argsort") {
     val v1 = Array[Float](3.0f, 1.0f, 4.0f, 1.0f, 5.0f)
     val idx = v1.argsort

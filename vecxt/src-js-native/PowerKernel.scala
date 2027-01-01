@@ -6,7 +6,10 @@ package vecxt
   */
 private[vecxt] object PowerKernel:
 
-  /** Writes `src(i) ** power` to `out(i)`. `out` may be `src`. */
+  /** Writes `src(i) ** power` to `out(i)`. `out` may be `src`, and must not be shorter.
+    *
+    * A power of 0 gives 1 for every element, NaN included, and fills all of `out`, even beyond the length of `src`.
+    */
   def apply(src: Array[Double], power: Double, out: Array[Double]): Unit =
     if power == 2.0 then map(src, out)(x => x * x)
     else if power == 3.0 then map(src, out)(x => x * x * x)
@@ -15,6 +18,7 @@ private[vecxt] object PowerKernel:
     else map(src, out)(x => Math.pow(x, power))
   end apply
 
+  /** The same for `Float`. Powers other than 0 to 3 are computed in `Double` and rounded once. */
   def apply(src: Array[Float], power: Float, out: Array[Float]): Unit =
     if power == 2.0f then mapF(src, out)(x => x * x)
     else if power == 3.0f then mapF(src, out)(x => x * x * x)
@@ -23,6 +27,7 @@ private[vecxt] object PowerKernel:
     else mapF(src, out)(x => Math.pow(x.toDouble, power.toDouble).toFloat)
   end apply
 
+  /** Writes `f(src(i))` to `out(i)`. `inline`, so that each power gets a loop without a function call. */
   private inline def map(src: Array[Double], out: Array[Double])(inline f: Double => Double): Unit =
     var i = 0
     while i < src.length do
@@ -32,6 +37,7 @@ private[vecxt] object PowerKernel:
     end while
   end map
 
+  /** [[map]] for `Float`. */
   private inline def mapF(src: Array[Float], out: Array[Float])(inline f: Float => Float): Unit =
     var i = 0
     while i < src.length do
