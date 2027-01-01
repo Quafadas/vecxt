@@ -141,6 +141,60 @@ class StatsSuite extends munit.FunSuite:
     end for
   }
 
+  test("pearson correlation coefficient does not depend on the scale of either array") {
+    // Spans both sides of the switch to rescaling. Seven elements, so that the unrolled loops and their tails both run.
+    val x = Array[Double](43.0, 21.0, 25.0, 42.0, 57.0, 59.0, 30.0)
+    val y = Array[Double](99.0, 65.0, 79.0, 75.0, 87.0, 81.0, 70.0)
+    val expected = x.pearsonCorrelationCoefficient(y)
+    val scales = Seq(1e-300, 1e-200, 1e-162, 1e-90, 1e-71, 1e-69, 1.0, 1e67, 1e70, 1e80, 1e155, 1e200, 1e306)
+    for s1 <- scales; s2 <- scales do
+      val a = x * s1
+      val b = y * s2
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(b), expected, 1e-13, s"scales $s1, $s2")
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(b * -1.0), -expected, 1e-13, s"scales $s1, -$s2")
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(a), 1.0, 1e-13, s"scale $s1")
+    end for
+  }
+
+  test("pearson correlation coefficient of the smallest and largest doubles") {
+    for x <- Seq(Double.MinPositiveValue, Double.MaxValue) do
+      val a = Array(x, -x, x, -x)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(a), 1.0, 1e-14)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(Array(1.0, 2.0, 1.0, 2.0)), -1.0, 1e-14)
+      // The sum overflows, or the spread is a single subnormal.
+      assertEqualsDouble(Array(x, x, 0.0).pearsonCorrelationCoefficient(Array(1.0, 1.0, 0.0)), 1.0, 1e-14)
+    end for
+  }
+
+  test("pearson correlation coefficient is shift invariant at extreme scales") {
+    // Rescaling must be exact: a rounded factor would disturb the low bits that hold the spread.
+    val x = Array[Double](43.0, 21.0, 25.0, 42.0, 57.0, 59.0) + 1e10
+    val y = Array[Double](99.0, 65.0, 79.0, 75.0, 87.0, 81.0) + 1e10
+    val expected = x.pearsonCorrelationCoefficient(y)
+    for s <- Seq(Math.pow(2, -600), Math.pow(2, 600)) do
+      assertEqualsDouble((x * s).pearsonCorrelationCoefficient(y * s), expected, 1e-13, s"scale $s")
+    end for
+  }
+
+  test("pearson correlation coefficient is NaN without spread, and for NaN and infinite elements") {
+    val ok = Array(1.0, 2.0, 4.0)
+    assert(Array.empty[Double].pearsonCorrelationCoefficient(Array.empty[Double]).isNaN)
+    assert(Array(1.0).pearsonCorrelationCoefficient(Array(2.0)).isNaN)
+    for bad <- Seq(
+        Array(0.0, 0.0, 0.0),
+        Array(3.0, 3.0, 3.0),
+        Array(1e200, 1e200, 1e200),
+        Array(1e-200, 1e-200, 1e-200),
+        Array(1.0, Double.NaN, 2.0),
+        Array(1.0, Double.PositiveInfinity, 2.0),
+        Array(Double.NegativeInfinity, 1e200, 2.0)
+      )
+    do
+      assert(bad.pearsonCorrelationCoefficient(ok).isNaN, bad.mkString(","))
+      assert(ok.pearsonCorrelationCoefficient(bad).isNaN, bad.mkString(","))
+    end for
+  }
+
   test("element rank") {
     val v = Array[Double](1.0, 5.0, 3.0, 6.0, 1.0, 5.0)
     /*

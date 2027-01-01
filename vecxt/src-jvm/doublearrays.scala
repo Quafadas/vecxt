@@ -412,6 +412,9 @@ object doublearrays:
       * mean is large relative to the spread: at an offset of 1e6 it was wrong in the third digit, and at 1e8 the
       * variance term cancelled below zero and the result was NaN. The second pass keeps the three sums in two
       * independent sets (six dependency chains), so it is also faster than the scalar one-pass loop.
+      *
+      * Very large and very small values are rescaled, so they do not overflow or underflow. NaN if there are fewer than
+      * two elements, if either array is constant, or if any element is NaN or infinite.
       */
     def pearsonCorrelationCoefficient(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
@@ -458,7 +461,9 @@ object doublearrays:
         i += 1
       end while
 
-      sxy / Math.sqrt(sxx * syy)
+      if PearsonExtremes.inSafeRange(sxx) && PearsonExtremes.inSafeRange(syy) then sxy / Math.sqrt(sxx * syy)
+      else PearsonExtremes.rescaled(vec, thatVector)
+      end if
     end pearsonCorrelationCoefficient
 
     def spearmansRankCorrelation(thatVector: Array[Double]): Double =
