@@ -22,10 +22,22 @@ import vecxt.ndarrayOps.deepCopy
   *
   * a.`sqrt!`
   * a // => [[1.0, 3.0], [2.0, 4.0]]
-  * a.slice(1, 0, 1).`sqrt!` // throws UnsupportedOperationException
+  * a.slice(1, 0, 1).`sqrt!` // throws InvalidNDArray
   * }}}
   *
-  * A mask makes a copy, so `a(mask)` followed by an in-place method changes only the copy and leaves `a` as it was.
+  * Selecting with a mask or an index array makes a copy, so an in-place method directly on `a(mask)` does not compile:
+  * it would leave `a` as it was. To change the selected elements of `a`, assign to them. To change only the copy, give
+  * it the type `NDArray`.
+  *
+  * {{{
+  * val a = NDArray(Array(1.0, 4.0, 9.0), Array(3))
+  * a(a > 2.0) = a(a > 2.0).sqrt
+  * a // => [1.0, 2.0, 3.0]
+  *
+  * val s: NDArray[Double] = a(a > 1.0)
+  * s.`exp!` // changes s, not a
+  * a // => [1.0, 2.0, 3.0]
+  * }}}
   */
 object NDArrayDoubleMath:
   export vecxt.NDArrayDoubleMathGuards.*
@@ -283,7 +295,7 @@ object NDArrayDoubleMath:
       * a // => [1.5, 2.5]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `abs!`: Unit =
@@ -299,7 +311,7 @@ object NDArrayDoubleMath:
       * a // => [1.0, 0.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `exp!`: Unit =
@@ -315,7 +327,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, -Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `log!`: Unit =
@@ -331,7 +343,7 @@ object NDArrayDoubleMath:
       * a // => [2.0, 1.5]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `sqrt!`: Unit =
@@ -347,7 +359,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `tanh!`: Unit =
@@ -368,7 +380,7 @@ object NDArrayDoubleMath:
       * a // => [0.5, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `sigmoid!`: Unit =
@@ -384,7 +396,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `sin!`: Unit =
@@ -400,7 +412,7 @@ object NDArrayDoubleMath:
       * a // => [1.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `cos!`: Unit =
@@ -416,7 +428,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `tan!`: Unit =
@@ -432,7 +444,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `asin!`: Unit =
@@ -448,7 +460,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `acos!`: Unit =
@@ -464,7 +476,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `atan!`: Unit =
@@ -480,7 +492,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `sinh!`: Unit =
@@ -496,7 +508,7 @@ object NDArrayDoubleMath:
       * a // => [1.0, Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `cosh!`: Unit =
@@ -512,7 +524,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `cbrt!`: Unit =
@@ -528,7 +540,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, -1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `expm1!`: Unit =
@@ -544,7 +556,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, -Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `log10!`: Unit =
@@ -560,7 +572,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, -Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `log1p!`: Unit =
@@ -577,7 +589,7 @@ object NDArrayDoubleMath:
       * a // => [0.0, 0.5, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     def `clamp!`(floor: Double, ceil: Double): Unit =
