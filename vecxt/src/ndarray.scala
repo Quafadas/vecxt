@@ -225,6 +225,25 @@ object ndarray:
     // The same for selections by position, for as many axes as `a(i, j, k, l)` allows. With only `Range` and `::` the
     // result is a view, on which the in-place operators already do the right thing.
 
+    /** Selects from a 1-d array, as a view: writing to it changes this array. An empty selection is a copy. */
+    @targetName("slice1")
+    def apply(s0: SliceExtender): NDArray[A] = ndarrayOps.select(this, Seq(s0))
+
+    /** Selects from a 1-d array, where an `Array[Int]` picks any positions in any order, as a copy. The same as
+      * `gather`, except that `v(Array(0, 2)) += x` changes `v`.
+      *
+      * {{{
+      * val v = NDArray(Array(5.0, 6.0, 7.0), Array(3))
+      * v(Array(2, 0)) // => [7.0, 5.0]
+      * v(Array(0, 2)) += 10.0
+      * v // => [15.0, 6.0, 17.0]
+      * }}}
+      *
+      * To read one element by its coordinates, use `at`.
+      */
+    @targetName("select1")
+    def apply(s0: RangeExtender): SelectedNDArray[A] = ndarrayOps.select(this, Seq(s0))
+
     /** Selects along each axis, as a view: writing to it changes this array. An empty selection is a copy. */
     @targetName("slice2")
     def apply(s0: SliceExtender, s1: SliceExtender): NDArray[A] = ndarrayOps.select(this, Seq(s0, s1))

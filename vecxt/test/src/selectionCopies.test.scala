@@ -63,7 +63,7 @@ class SelectionCopiesSuite extends FunSuite:
       val a = array
       val s = a(rows, ::)
       s(0, 0) = -1.0
-      s(Array(0, 1)) = -1.0
+      s.setAt(Array(0, 1), -1.0)
       assertEquals(s(0, 0), -1.0)
       assertEquals(s(0, 1), -1.0)
       val mixed = a(0 to 1, rows)

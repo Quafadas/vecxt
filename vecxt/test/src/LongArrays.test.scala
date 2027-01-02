@@ -26,7 +26,7 @@ class LongArraysSharedSuite extends munit.FunSuite:
 
   test("select - basic indices"):
     val arr = Array(10L, 20L, 30L, 40L)
-    val result = arr.select(Array(0, 2, 3))
+    val result = arr.gather(Array(0, 2, 3))
     assertEquals(result.toSeq, Seq(10L, 30L, 40L))
 
   // Exported from `vecxt.all`, a bare `length` turned a mistyped `a.length` into the SIMD lane count.

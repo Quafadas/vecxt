@@ -421,7 +421,7 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
   test("float select") {
     val v1 = Array[Float](10.0f, 20.0f, 30.0f, 40.0f, 50.0f)
     val indices = Array[Int](0, 2, 4)
-    val result = v1.select(indices)
+    val result = v1.gather(indices)
     assertEquals(result.length, 3)
     assertEqualsDouble(result(0).toDouble, 10.0, tolerance.toDouble)
     assertEqualsDouble(result(1).toDouble, 30.0, tolerance.toDouble)

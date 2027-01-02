@@ -20,12 +20,17 @@ object ndarrayOps:
     if b.data eq target.data then mkNDArray(b.toArray, b.shape, colMajorStrides(b.shape), 0)
     else b
 
+  private def wrongSelectorCount(ndim: Int, selectors: Seq[RangeExtender]): InvalidNDArray =
+    val hint = selectors match
+      case Seq(_: Array[Int]) =>
+        ". An Array[Int] selects positions along one axis: to read or write one element by its coordinates, use `at` or `setAt`"
+      case _ => ""
+    InvalidNDArray(s"Expected $ndim selectors for ndim=$ndim, got ${selectors.length}$hint")
+  end wrongSelectorCount
+
   /** `arr(selectors)`: a view if every selector allows it, else a dense column-major copy. */
   private[vecxt] def select[A](arr: NDArray[A], selectors: Seq[RangeExtender]): NDArray[A] =
-    if selectors.length != arr.ndim then
-      throw InvalidNDArray(
-        s"Expected ${arr.ndim} selectors for ndim=${arr.ndim}, got ${selectors.length}"
-      )
+    if selectors.length != arr.ndim then throw wrongSelectorCount(arr.ndim, selectors)
     end if
 
     // Validate bounds and determine if the result can be a view
@@ -87,8 +92,7 @@ object ndarrayOps:
 
   /** `arr(selectors) = values`. Everything is checked before the first write. */
   private[vecxt] def assignSelected[A](arr: NDArray[A], selectors: Seq[RangeExtender], values: NDArray[A]): Unit =
-    if selectors.length != arr.ndim then
-      throw InvalidNDArray(s"Expected ${arr.ndim} selectors for ndim=${arr.ndim}, got ${selectors.length}")
+    if selectors.length != arr.ndim then throw wrongSelectorCount(arr.ndim, selectors)
     end if
     if !arr.isContiguous then throw InvalidNDArray("Assignment to a selection requires a contiguous NDArray")
     end if
@@ -202,8 +206,21 @@ object ndarrayOps:
       )
     end apply
 
-    /** Read a single element using an Array of indices (N-D general case). */
-    inline def apply(indices: Array[Int]): A =
+    /** The element at the given coordinates, one for each axis. For an array of any number of axes.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a.at(Array(1, 2)) // => 6
+      * }}}
+      *
+      * `a(Array(...))` is something else: there an `Array[Int]` selects positions along an axis. See [[gather]].
+      *
+      * @throws vecxt.InvalidNDArray
+      *   if there is not exactly one index for each axis
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if an index is negative or too large
+      */
+    inline def at(indices: Array[Int]): A =
       indexNDArrayCheck(arr, indices)
       var pos = arr.offset
       var k = 0
@@ -212,7 +229,7 @@ object ndarrayOps:
         k += 1
       end while
       arr.data(pos)
-    end apply
+    end at
 
     /** Read the single element of a 0-d NDArray. */
     inline def scalar: A =
@@ -315,6 +332,10 @@ object ndarrayOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
+    @targetName("updateSelected1")
+    def update(s0: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0), values)
+
     @targetName("updateSelected2")
     def update(s0: RangeExtender, s1: RangeExtender, values: NDArray[A]): Unit =
       assignSelected(arr, Seq(s0, s1), values)
@@ -327,8 +348,20 @@ object ndarrayOps:
     def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, s3: RangeExtender, values: NDArray[A]): Unit =
       assignSelected(arr, Seq(s0, s1, s2, s3), values)
 
-    /** Write a single element using an Array of indices (N-D general case). */
-    inline def update(indices: Array[Int], value: A): Unit =
+    /** Sets the element at the given coordinates, one for each axis. The counterpart of [[at]].
+      *
+      * {{{
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a.setAt(Array(1, 2), 60)
+      * a // => [[1, 3, 5], [2, 4, 60]]
+      * }}}
+      *
+      * @throws vecxt.InvalidNDArray
+      *   if there is not exactly one index for each axis
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if an index is negative or too large
+      */
+    inline def setAt(indices: Array[Int], value: A): Unit =
       indexNDArrayCheck(arr, indices)
       var pos = arr.offset
       var k = 0
@@ -337,7 +370,7 @@ object ndarrayOps:
         k += 1
       end while
       arr.data(pos) = value
-    end update
+    end setAt
 
     /** Write the single element of a 0-d NDArray. */
     inline def setScalar(value: A): Unit =
@@ -573,11 +606,34 @@ object ndarrayOps:
     /** Multi-dimensional slice/select, where a selector may also be an `Array[Int]` → gather. If any selector is one,
       * the result is a copy.
       *
-      * For two to four axes, `a(selectors) += x` changes `a` also when the selection is a copy. For any other number,
+      * For one to four axes, `a(selectors) += x` changes `a` also when the selection is a copy. For any other number,
       * it does not compile.
       */
     @targetName("selectAll")
     def apply(selectors: RangeExtender*): SelectedNDArray[A] = SelectedNDArray(select(arr, selectors))
+
+    /** The elements of a 1-d array at the given positions, in the order of the positions, as a new array. A position
+      * may be repeated.
+      *
+      * `v(indices)` selects the same elements.
+      *
+      * {{{
+      * val v = NDArray(Array(5.0, 6.0, 7.0), Array(3))
+      * v.gather(Array(2, 0, 0)) // => [7.0, 5.0, 5.0]
+      * v.gather(Array(2)) // => [7.0]
+      * }}}
+      *
+      * For more axes, give one selector for each: `a(Array(0, 2), ::)`. To read one element by its coordinates, use
+      * [[at]].
+      *
+      * @param indices
+      *   positions in this array, counted from 0
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not 1-d
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if a position is negative or too large
+      */
+    def gather(indices: Array[Int]): NDArray[A] = select(arr, Seq(indices))
 
     // ── toArray ────────────────────────────────────────────────────────────
 

@@ -12,8 +12,8 @@ object DoubleArraysX:
       *
       * {{{
       * val a = Array(10.0, 20.0, 30.0)
-      * a.select(Array(2, 0, 2)) // => [30.0, 10.0, 30.0]
-      * a.select(Array.empty[Int]) // => []
+      * a.gather(Array(2, 0, 2)) // => [30.0, 10.0, 30.0]
+      * a.gather(Array.empty[Int]) // => []
       * }}}
       *
       * A position may be repeated. Positions are not checked, beyond the check that the platform makes on any array:
@@ -23,7 +23,7 @@ object DoubleArraysX:
       * @param indicies
       *   the positions to read, counting from 0. To select with a mask, use `mask`.
       */
-    def select(indicies: Array[Int]): Array[Double] =
+    def gather(indicies: Array[Int]): Array[Double] =
       val len = indicies.length
       val out = Array.ofDim[Double](len)
       var i = 0
@@ -32,7 +32,7 @@ object DoubleArraysX:
         i += 1
       end while
       out
-    end select
+    end gather
 
     /** The distinct elements, in ascending order rather than in order of appearance. This array is not changed.
       *
@@ -92,7 +92,7 @@ object DoubleArraysX:
       * {{{
       * val a = Array(3.0, 1.0, 2.0)
       * val order = a.argsort // => [1, 2, 0]
-      * a.select(order) // => [1.0, 2.0, 3.0]
+      * a.gather(order) // => [1.0, 2.0, 3.0]
       * }}}
       *
       * The same positions can put a second array into the order of this one. Equal elements keep their original order.
@@ -100,7 +100,7 @@ object DoubleArraysX:
       * {{{
       * val price = Array(3.0, 1.0, 2.0)
       * val volume = Array(30.0, 10.0, 20.0)
-      * volume.select(price.argsort) // => [10.0, 20.0, 30.0]
+      * volume.gather(price.argsort) // => [10.0, 20.0, 30.0]
       *
       * Array(2.0, 1.0, 2.0, 1.0).argsort // => [1, 3, 0, 2]
       * }}}
