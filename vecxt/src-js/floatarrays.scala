@@ -77,6 +77,9 @@ object floatarrays:
       end while
     end `clampMin!`
 
+    /** The same as [[clampMin!]]: raises every element below `min` to it, in place. */
+    def `minClamp!`(min: Float): Unit = vec.`clampMin!`(min)
+
     def maxClamp(max: Float): Array[Float] = clampMax(max)
 
     def minClamp(min: Float): Array[Float] = clampMin(min)
@@ -100,6 +103,9 @@ object floatarrays:
         i += 1
       end while
     end `clampMax!`
+
+    /** The same as [[clampMax!]]: lowers every element above `max` to it, in place. */
+    def `maxClamp!`(max: Float): Unit = vec.`clampMax!`(max)
 
     def clamp(min: Float, max: Float): Array[Float] =
       val n = vec.length
@@ -179,7 +185,10 @@ object floatarrays:
 
     def productSIMD: Float = JsNativeReductions.productF(vec).toFloat
 
-    // inline def product: Float = productSIMD
+    /** The product of the elements, or 1 if the array is empty. The multiplications are in `Double`, and the result is
+      * rounded to `Float` once.
+      */
+    def product: Float = productSIMD
 
     def `**!`(power: Float): Unit = PowerKernel(vec, power, vec)
 

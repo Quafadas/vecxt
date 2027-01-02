@@ -128,7 +128,7 @@ object floatarrays:
       res
     end clampMin
 
-    /** Raises every element below `min` to `min`, in place. The JVM calls this `minClamp!`. See [[clampMin]] for NaN.
+    /** Raises every element below `min` to `min`, in place. See [[clampMin]] for NaN.
       *
       * {{{
       * val v = Array[Float](1, 5, 3)
@@ -143,6 +143,9 @@ object floatarrays:
         i += 1
       end while
     end `clampMin!`
+
+    /** The same as [[clampMin!]]: raises every element below `min` to it, in place. */
+    def `minClamp!`(min: Float): Unit = vec.`clampMin!`(min)
 
     /** The same as [[clampMax]]: the argument is the largest value allowed.
       *
@@ -180,7 +183,7 @@ object floatarrays:
       res
     end clampMax
 
-    /** Lowers every element above `max` to `max`, in place. The JVM calls this `maxClamp!`. See [[clampMax]] for NaN.
+    /** Lowers every element above `max` to `max`, in place. See [[clampMax]] for NaN.
       *
       * {{{
       * val v = Array[Float](1, 5, 3)
@@ -195,6 +198,9 @@ object floatarrays:
         i += 1
       end while
     end `clampMax!`
+
+    /** The same as [[clampMax!]]: lowers every element above `max` to it, in place. */
+    def `maxClamp!`(max: Float): Unit = vec.`clampMax!`(max)
 
     /** Limits every element to the range from `min` to `max`, both included.
       *
@@ -349,21 +355,27 @@ object floatarrays:
       */
     def sum: Float = sumSIMD
 
-    /** The product of the elements, or 1 if the array is empty.
-      *
-      * The multiplications are in `Double`, and the result is rounded to `Float` once. vecxt does not define `product`
-      * for `Array[Float]` on this platform, so `vec.product` is the slower method of the Scala standard library. That
-      * one multiplies in `Float`, and can overflow part way.
+    /** The product of the elements. The kernel behind [[product]], with the same results. On this platform it is a
+      * scalar loop, despite the name.
       *
       * {{{
       * Array[Float](2, 3, 4).productSIMD // => 24.0
-      * Array[Float](1e30f, 1e30f, 1e-30f, 1e-30f).productSIMD // => 1.0
-      * Array[Float](1e30f, 1e30f, 1e-30f, 1e-30f).product // => Infinity
       * }}}
       */
     def productSIMD: Float = JsNativeReductions.productF(vec).toFloat
 
-    // inline def product: Float = productSIMD
+    /** The product of the elements, or 1 if the array is empty.
+      *
+      * The multiplications are in `Double`, and the result is rounded to `Float` once. The JVM multiplies in `Float`,
+      * so it can overflow or underflow part way.
+      *
+      * {{{
+      * Array[Float](2, 3, 4).product // => 24.0
+      * Array[Float](1e30f, 1e30f, 1e-30f, 1e-30f).product // => 1.0
+      * Array.empty[Float].product // => 1.0
+      * }}}
+      */
+    def product: Float = productSIMD
 
     /** Raises each element to `power`, in place. See `**` for the special cases.
       *
@@ -1362,10 +1374,9 @@ object floatarrays:
       *
       * It is computed in single precision by BLAS on every platform.
       *
-      * On Native, empty arrays currently throw an `ArrayIndexOutOfBoundsException`.
-      *
       * {{{
       * Array[Float](1, 2, 3).dot(Array[Float](4, 5, 6)) // => 32.0
+      * Array.empty[Float].dot(Array.empty[Float]) // => 0.0
       * Array[Float](1, 2, 3).dot(Array[Float](4, 5)) // throws VectorDimensionMismatch
       * }}}
       *
@@ -1374,7 +1385,9 @@ object floatarrays:
       */
     def dot(v1: Array[Float]): Float =
       dimCheck(vec, v1)
-      blas.cblas_sdot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      // An empty array has no element 0 to point at.
+      if vec.length == 0 then 0.0f else blas.cblas_sdot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      end if
     end dot
 
     /** Subtracts the other array, element by element.

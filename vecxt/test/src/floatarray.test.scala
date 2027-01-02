@@ -31,6 +31,14 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
 
     val v2 = Array[Float](1.0f, 2.0f, 3.0f, 1.0f, 2.0f, 3.0f, 1.0f, 2.0f, 3.0f)
     assertEqualsDouble(v2.product.toDouble, 216.0, tolerance.toDouble)
+    assertEquals(Array.empty[Float].product, 1.0f)
+  }
+
+  // On JS and Native `product` was once the standard library's, which multiplies in Float from left to right and gives
+  // infinity here. The JVM's kernel overflows too, so the two are compared with each other.
+  test("float product is vecxt's, not the standard library's") {
+    val v = Array[Float](1e30f, 1e30f, 1e-30f, 1e-30f)
+    assertEquals(v.product, v.productSIMD)
   }
 
   test("float mean") {
@@ -332,6 +340,7 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
     val v1 = Array[Float](1.0f, 2.0f, 3.0f)
     val v2 = Array[Float](4.0f, 5.0f, 6.0f)
     assertEqualsDouble(v1.dot(v2).toDouble, 32.0, tolerance.toDouble)
+    assertEquals(Array.empty[Float].dot(Array.empty[Float]), 0.0f)
   }
 
   test("float norm") {

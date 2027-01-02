@@ -420,6 +420,10 @@ object floatarrays:
     def `minClamp!`(floor: Float): Unit =
       vec.`clampFloatOp!`(VectorOperators.LT, floor)
 
+    /** The same as [[minClamp!]]: raises every element below `floor` to it, in place. */
+    @Thin
+    def `clampMin!`(floor: Float): Unit = vec.`minClamp!`(floor)
+
     @Thin
     def clampMax(ceil: Float): Array[Float] =
       val out = vec.clone
@@ -440,6 +444,10 @@ object floatarrays:
     @HotPath
     def `maxClamp!`(ceil: Float): Unit =
       vec.`clampFloatOp!`(VectorOperators.GT, ceil)
+
+    /** The same as [[maxClamp!]]: lowers every element above `ceil` to it, in place. */
+    @Thin
+    def `clampMax!`(ceil: Float): Unit = vec.`maxClamp!`(ceil)
 
     private inline def `clampFloatOp!`(inline op: VectorOperators.Comparison, inline initial: Float): Unit =
       // A NaN bound gives NaN, as in NumPy. The vector comparison is false for it, so it would ignore the bound.
