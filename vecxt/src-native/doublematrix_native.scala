@@ -64,6 +64,8 @@ object NativeDoubleMatrix:
       *
       * @throws MatrixDimensionMismatch
       *   if the shapes differ
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def *:*=(bmat: Matrix[Boolean]): Unit =
       inPlaceMatCheck(m)
@@ -102,6 +104,8 @@ object NativeDoubleMatrix:
       *   one number per column; must have length `m.cols`
       * @throws java.lang.AssertionError
       *   if the length is wrong
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(arr: Array[Double]): Unit =
       inPlaceMatCheck(m)
@@ -115,8 +119,8 @@ object NativeDoubleMatrix:
 
     /** Adds `n` to every element, in place. On a view it changes the matrix that the view came from.
       *
-      * Caveat: on a view that repeats elements (a stride of 0), `n` is added to an element once for each repeat. The
-      * JVM currently adds it fewer times. Copy such a view first with `deepCopy`.
+      * A broadcast matrix, which repeats a row or a column through a stride of 0, is rejected. Copy it first with
+      * `deepCopy`.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))
@@ -125,6 +129,9 @@ object NativeDoubleMatrix:
       * m(0 to 0, ::) += 10.0
       * m // => [[12.0, 13.0, 14.0], [5.0, 6.0, 7.0]]
       * }}}
+      *
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(n: Double): Unit =
       inPlaceMatCheck(m)
@@ -253,8 +260,11 @@ object NativeDoubleMatrix:
       * m.`matmulInPlace!`(m.T, c.T) // throws UnsupportedLayoutException
       * }}}
       *
-      * Caveat: `c` must not share storage with `m` or `b`. That is not checked, and gives a wrong answer. An operand or
-      * result with no elements can currently throw `ArrayIndexOutOfBoundsException`.
+      * If `m` or `b` has no elements, or `alpha` is zero, only `beta * c` is left: a 2 x 0 matrix times a 0 x 3 one is
+      * a 2 x 3 matrix of zeros. The elements of `m` and `b` are then not read, so a NaN or an infinity in them does not
+      * reach `c`.
+      *
+      * Caveat: `c` must not share storage with `m` or `b`. That is not checked, and gives a wrong answer.
       *
       * ==Why this uses `trans` where `*=` uses `order`==
       *
@@ -372,9 +382,10 @@ object NativeDoubleMatrix:
       * Offsets need no fallback here: `raw.at(offset)` is a pointer into the middle of the array, which is exactly what
       * CBLAS wants.
       *
-      * Caveats: `y` must not share storage with `m` or `vec`, which is not checked. When `alpha` is zero, BLAS skips
-      * `m` and `vec`, but the elementwise loop that a stepped view uses still multiplies, so a `NaN` or an infinity
-      * there currently gives `NaN`.
+      * If `m` has no elements, or `alpha` is zero, only `beta * y` is left. `m` and `vec` are then not read, whatever
+      * the layout, so a NaN or an infinity in them does not reach `y`.
+      *
+      * Caveat: `y` must not share storage with `m` or `vec`, which is not checked.
       *
       * @param vec
       *   the vector to multiply by; must have length `m.cols`
