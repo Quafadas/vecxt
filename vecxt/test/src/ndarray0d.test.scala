@@ -1,5 +1,7 @@
 package vecxt
 
+import scala.reflect.ClassTag
+
 import munit.FunSuite
 
 import all.*
@@ -373,6 +375,91 @@ class NDArray0DSuite extends FunSuite:
     val b = NDArray(Array(1.0, 2.0, 3.0), Array(3))
     val r = a < b
     assertEquals(r.toArray.toSeq, Seq(false, false, true))
+  }
+
+  // ── Int ──────────────────────────────────────────────────────────────────
+
+  /** [[7, -8, 9], [-10, 11, 12]] in each layout that has its own path. */
+  private def intLayouts: Seq[(String, NDArray[Int])] =
+    val rowMajor = NDArray(Array(7, -8, 9, -10, 11, 12), Array(3, 2)).T
+    val padded = NDArray(Array(0, 0, 7, -10, -8, 11, 9, 12), Array(2, 4))
+    Seq(
+      "column-major" -> NDArray(Array(7, -10, -8, 11, 9, 12), Array(2, 3)),
+      "row-major" -> rowMajor,
+      "slice" -> padded.slice(1, 1, 4),
+      "broadcast" -> NDArray(Array(7, -8, 9), Array(1, 3)).broadcastTo(Array(2, 3)),
+      "1-d" -> NDArray(Array(7, -8, 9), Array(3)),
+      "empty" -> NDArray(Array.empty[Int], Array(0)),
+      "0-d" -> NDArray.scalar(7)
+    )
+  end intLayouts
+
+  /** The number 3 as a 0-d array, and as a 0-d view into the middle of a longer one. */
+  private def intThrees: Seq[NDArray[Int]] =
+    Seq(NDArray.scalar(3), NDArray(Array(100, 3, 200), Array.emptyIntArray, Array.emptyIntArray, 1))
+
+  private def checkInt[B: ClassTag](name: String, op: (NDArray[Int], NDArray[Int]) => NDArray[B])(
+      f: (Int, Int) => B
+  ): Unit =
+    for
+      (layout, a) <- intLayouts
+      three <- intThrees
+    do
+      val right = op(a, three)
+      assertEquals(right.shape.toSeq, a.shape.toSeq, s"$layout $name 0-d")
+      assertEquals(right.toArray.toSeq, a.toArray.toSeq.map(f(_, 3)), s"$layout $name 0-d")
+      val left = op(three, a)
+      assertEquals(left.shape.toSeq, a.shape.toSeq, s"0-d $name $layout")
+      assertEquals(left.toArray.toSeq, a.toArray.toSeq.map(f(3, _)), s"0-d $name $layout")
+
+  test("Int: arithmetic takes a 0-d array on either side as a number") {
+    checkInt("+", _ + _)(_ + _)
+    checkInt("-", _ - _)(_ - _)
+    checkInt("*", _ * _)(_ * _)
+    checkInt("/", _ / _)(_ / _)
+    checkInt("%", _ % _)(_ % _)
+  }
+
+  test("Int: comparisons take a 0-d array on either side as a number") {
+    checkInt(">", _ > _)(_ > _)
+    checkInt("<", _ < _)(_ < _)
+    checkInt(">=", _ >= _)(_ >= _)
+    checkInt("<=", _ <= _)(_ <= _)
+    checkInt("=:=", _ =:= _)(_ == _)
+    checkInt("!:=", _ !:= _)(_ != _)
+  }
+
+  test("Int: in-place operations take a 0-d array on the right as a number") {
+    for three <- intThrees do
+      val a = NDArray(Array(1, 2, 3, 4), Array(2, 2))
+      a += three
+      assertEquals(a.data.toSeq, Seq(4, 5, 6, 7))
+      a *= three
+      assertEquals(a.data.toSeq, Seq(12, 15, 18, 21))
+      a -= three
+      assertEquals(a.data.toSeq, Seq(9, 12, 15, 18))
+      a(a > 12) += three
+      assertEquals(a.data.toSeq, Seq(9, 12, 18, 21))
+  }
+
+  test("Int: a 0-d view of the array being changed is read before anything is written") {
+    val a = NDArray(Array(2, 3, 4), Array(3))
+    a *= NDArray(a.data, Array.emptyIntArray, Array.emptyIntArray, 0)
+    assertEquals(a.data.toSeq, Seq(4, 6, 8))
+  }
+
+  test("Int: dividing by a 0-d zero throws") {
+    val a = NDArray(Array(1, 2), Array(2))
+    intercept[ArithmeticException](a / NDArray.scalar(0)): Unit
+    intercept[ArithmeticException](a % NDArray.scalar(0)): Unit
+  }
+
+  test("Int: a 0-d array does not grow in place, and one element in 1-d is not 0-d") {
+    val a = NDArray(Array(1, 2), Array(2))
+    val zero = NDArray.scalar(1)
+    intercept[vecxt.broadcast.ShapeMismatchException](zero += a): Unit
+    assertEquals(zero.scalar, 1)
+    intercept[vecxt.broadcast.ShapeMismatchException](a + NDArray(Array(1), Array(1))): Unit
   }
 
   // ── Reduction tests ──────────────────────────────────────────────────────
