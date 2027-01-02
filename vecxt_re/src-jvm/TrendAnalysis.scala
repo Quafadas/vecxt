@@ -1,7 +1,6 @@
 package vecxt_re
 
 import org.apache.commons.numbers.gamma.LogGamma
-import org.apache.commons.numbers.gamma.RegularizedBeta
 import org.apache.commons.statistics.distribution.ChiSquaredDistribution
 import org.apache.commons.statistics.distribution.FDistribution
 import org.apache.commons.statistics.distribution.NormalDistribution
@@ -254,10 +253,6 @@ object TrendAnalysis:
   private def chiSq1PValue(x: Double): Double =
     if x <= 0 then 1.0 else chiSq1.survivalProbability(x)
 
-  /** Regularized incomplete beta function using Apache Commons Math */
-  private def incompleteBeta(a: Double, b: Double, x: Double): Double =
-    RegularizedBeta.value(x, a, b)
-
   extension (p: Poisson)
     /** Fit a Poisson GLM trend model: log(μ) = β₀ + β₁·year
       *
@@ -314,8 +309,7 @@ object TrendAnalysis:
         end if
       end for
 
-      // Fit null model: log(μ) = β₀ only
-      val nullBeta0 = math.log(meanY)
+      // Null model: log(μ) = β₀ only, whose fitted mean is the sample mean
       val muNull = new Array[Double](n)
       java.util.Arrays.fill(muNull, meanY)
 
@@ -480,9 +474,7 @@ object TrendAnalysis:
         end if
       end for
 
-      // Null model
-      val nullBeta0 = math.log(meanY)
-
+      // Null model, whose fitted mean is the sample mean
       // Negative binomial deviance: 2 * Σ[yᵢ·log(yᵢ/μᵢ) - (yᵢ + θ)·log((yᵢ + θ)/(μᵢ + θ))]
       def nbDeviance(observed: IndexedSeq[Double], fitted: IndexedSeq[Double]): Double =
         var dev = 0.0

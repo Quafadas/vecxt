@@ -268,7 +268,7 @@ class QRSuite extends FunSuite:
 
     val copy = original.deepCopy
 
-    val (q, r) = qr(original)
+    val _ = qr(original)
 
     // Verify original is unchanged
     for i <- 0 until 3; j <- 0 until 3 do assertEqualsDouble(original(i, j), copy(i, j), epsilon, "")
@@ -337,7 +337,7 @@ class QRSuite extends FunSuite:
     m(2, 1) = 1.0
     m(2, 2) = 2.0
 
-    val (q, r) = qr(m)
+    val (_, r) = qr(m)
 
     // For square matrices: det(A) = det(Q) * det(R)
     // det(Q) = ±1 (orthogonal matrix)

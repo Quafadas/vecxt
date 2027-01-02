@@ -2,19 +2,33 @@ package vecxt
 
 import scala.annotation.targetName
 
+import vecxt.JvmIntMatrix.*
+import vecxt.MatrixInstance.*
+import vecxt.MatrixNDArrayBridge.*
 import vecxt.matrix.*
 
-/** Matrix products of `Matrix[Int]`, on every platform. The product runs on `IntGemm`, which each platform supplies.
+/** Operations on `Matrix[Int]` which are the same on every platform: the matrix product, division by a number,
+  * comparisons with a number, masking, and reductions to one number. They are available after `import vecxt.all.*`.
   *
-  * The reductions along a dimension, such as `sum`, are in `JvmIntMatrix`. So are the comparisons, division and
-  * masking, which only the JVM has. There is no `+`, `-` or `*` for `Matrix[Int]`.
+  * The matrix product runs on `IntGemm`, which each platform supplies. Reductions along a dimension, and the in-place
+  * mask `*:*=`, are in [[JvmIntMatrix]]. Despite its name, that exists on every platform too.
+  *
+  * There is no element-wise `+`, `-` or `*` for `Matrix[Int]`. `NDArray[Int]` has them, so go through `toNDArray`.
+  *
+  * Every operation here accepts a view.
   *
   * {{{
   * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
   * m @@ m.T // => [[14, 32], [32, 77]]
+  * m.sum // => 21
+  * m >= 3 // => [[false, false, true], [true, true, true]]
+  * m *:* (m >= 3) // => [[0, 0, 3], [4, 5, 6]]
+  * m / 2.0 // => [[0.5, 1.0, 1.5], [2.0, 2.5, 3.0]]
+  * (m.toNDArray + m.toNDArray).toMatrix // => [[2, 4, 6], [8, 10, 12]]
   * }}}
   */
 object IntMatrix:
+  export vecxt.IntMatmulGuards.*
 
   extension (m: Matrix[Int])
 
@@ -115,6 +129,139 @@ object IntMatrix:
         c.offset
       )
     end `matmulInPlace!`
+
+    /** Divides every element by `d`, as a new `Matrix[Double]`. The elements are converted first, so nothing is
+      * truncated.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)) / 2.0 // => [[0.5, 1.0], [1.5, 2.0]]
+      * }}}
+      */
+    @targetName("intMatrixDivDouble")
+    def /(d: Double): Matrix[Double] =
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.intarrays./(m.raw)(d), m.layout)
+      else
+        val newArr = new Array[Double](m.numel)
+        m.layout.foreach2D { (i, j) =>
+          newArr(i + j * m.rows) = m.raw(m.layout.linearIndex(i, j)) / d
+        }
+        Matrix[Double](newArr, m.rows, m.cols)
+    end /
+
+    /** Divides every element by `d`, as a new `Matrix[Float]`. The elements are converted first, so nothing is
+      * truncated.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)) / 2.0f // => [[0.5, 1.0], [1.5, 2.0]]
+      * }}}
+      */
+    @targetName("intMatrixDivFloat")
+    def /(d: Float): Matrix[Float] =
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.intarrays./(m.raw)(d), m.layout)
+      else
+        val newArr = new Array[Float](m.numel)
+        m.layout.foreach2D { (i, j) =>
+          newArr(i + j * m.rows) = m.raw(m.layout.linearIndex(i, j)) / d
+        }
+        Matrix[Float](newArr, m.rows, m.cols)
+    end /
+
+    /** A Boolean matrix that is true where an element is greater than or equal to `d`.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)) >= 3 // => [[false, false], [true, true]]
+      * }}}
+      */
+    def >=(d: Int): Matrix[Boolean] =
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Boolean](vecxt.intarrays.>=(m.raw)(d), m.layout)
+      else NDArrayIntOps.>=(m.toNDArray)(d).toMatrix
+
+    /** A Boolean matrix that is true where an element is greater than `d`.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)) > 3 // => [[false, false], [false, true]]
+      * }}}
+      */
+    def >(d: Int): Matrix[Boolean] =
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Boolean](vecxt.intarrays.>(m.raw)(d), m.layout)
+      else NDArrayIntOps.>(m.toNDArray)(d).toMatrix
+
+    /** A Boolean matrix that is true where an element is less than or equal to `d`.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)) <= 3 // => [[true, true], [true, false]]
+      * }}}
+      */
+    def <=(d: Int): Matrix[Boolean] =
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Boolean](vecxt.intarrays.<=(m.raw)(d), m.layout)
+      else NDArrayIntOps.<=(m.toNDArray)(d).toMatrix
+
+    /** A Boolean matrix that is true where an element is less than `d`.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)) < 3 // => [[true, true], [false, false]]
+      * }}}
+      */
+    def <(d: Int): Matrix[Boolean] =
+      if m.hasSimpleContiguousMemoryLayout then Matrix[Boolean](vecxt.intarrays.<(m.raw)(d), m.layout)
+      else NDArrayIntOps.<(m.toNDArray)(d).toMatrix
+
+    /** A new matrix that keeps `m(i, j)` where `bmat(i, j)` is true, and is zero elsewhere.
+      *
+      * A comparison needs parentheses here, because `*:*` binds tighter than `>`.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2), Array(3, 4))
+      * m *:* (m > 1) // => [[0, 2], [3, 4]]
+      * }}}
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if the shapes differ
+      */
+    @targetName("intMatrixMask")
+    def *:*(bmat: Matrix[Boolean]): Matrix[Int] =
+      sameDimMatCheck(m, bmat)
+      // Keep the orientation of `m`: if `bmat` has the same one, `*:*=` can then take its fast path.
+      val copy = m.deepCopy(asRowMajor = m.isDenseRowMajor)
+      copy *:*= bmat
+      copy
+    end *:*
+
+    /** The sum of all elements. 0 if there are none. A sum that leaves the `Int` range wraps silently.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)).sum // => 10
+      * }}}
+      */
+    @targetName("intMatrixSumAll")
+    def sum: Int = NDArrayIntReductions.sum(m.toNDArray)
+
+    /** The largest element. `Int.MinValue` if there are none.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)).max // => 4
+      * }}}
+      */
+    @targetName("intMatrixMaxAll")
+    def max: Int = NDArrayIntReductions.max(m.toNDArray)
+
+    /** The smallest element. `Int.MaxValue` if there are none.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)).min // => 1
+      * }}}
+      */
+    @targetName("intMatrixMinAll")
+    def min: Int = NDArrayIntReductions.min(m.toNDArray)
+
+    /** The product of all elements. 1 if there are none. A product that leaves the `Int` range wraps silently.
+      *
+      * {{{
+      * Matrix.fromRows(Array(1, 2), Array(3, 4)).product // => 24
+      * }}}
+      */
+    @targetName("intMatrixProductAll")
+    def product: Int = NDArrayIntReductions.product(m.toNDArray)
 
   end extension
 end IntMatrix

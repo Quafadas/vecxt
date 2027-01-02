@@ -9,7 +9,7 @@ import scala.reflect.ClassTag
 import vecxt_io.MatrixIO
 import vecxt_io.MatrixIO.*
 import vecxt_io.ArrayIO.*
-import vecxt.JvmIntMatrix./
+import vecxt.IntMatrix./
 import scala.annotation.targetName
 
 // File can be dowloaded from Kaggle at:

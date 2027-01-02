@@ -58,7 +58,7 @@ class SubmatrixTest extends FunSuite:
 
       val resultT = submat.transpose @@ submat2
       val expectedT = submat.transpose.deepCopy @@ submat2.deepCopy
-      assertMatrixEquals(result, expected)
+      assertMatrixEquals(resultT, expectedT)
 
       // val resultN_T = submat.transpose @@ submat1.transpose
       // val expectedN_T = submat.transpose.deepCopy @@ submat1.transpose.deepCopy
