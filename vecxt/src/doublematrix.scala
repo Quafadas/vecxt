@@ -17,8 +17,9 @@ import vecxt.matrixUtil.*
   *   - Every operation accepts a view: transposed, offset or stepped. One without `!` or `=` in its name returns a new
   *     matrix and never shares memory with its arguments.
   *   - One that ends in `!` or `=` changes the matrix in place. On a view it writes to the matrix that the view came
-  *     from, and to nothing outside the view. If the view repeats an element (a stride of 0), that element is changed
-  *     once for each repeat.
+  *     from, and to nothing outside the view.
+  *   - A view that repeats elements (a stride of 0 along an axis longer than 1) cannot be changed in place: that throws
+  *     an `UnsupportedLayoutException`. Take a `deepCopy` first.
   *   - Only the order of `raw` depends on the layout of the input. A dense row-major matrix usually gives a row-major
   *     result.
   *   - A number on the left may be an `Int` for `*`, `+` and `-`, so `2 * m` is `2.0 * m`. For `/` it must be a

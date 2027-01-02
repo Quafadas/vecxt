@@ -139,6 +139,8 @@ object JsDoubleMatrix:
       *
       * @throws MatrixDimensionMismatch
       *   if the shapes differ
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def *:*=(bmat: Matrix[Boolean]): Unit =
       inPlaceMatCheck(m)
@@ -177,6 +179,8 @@ object JsDoubleMatrix:
       *   one number per column; must have length `m.cols`
       * @throws java.lang.AssertionError
       *   if the length is wrong
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(arr: Array[Double]): Unit =
       inPlaceMatCheck(m)
@@ -191,8 +195,8 @@ object JsDoubleMatrix:
 
     /** Adds `n` to every element, in place. On a view it changes the matrix that the view came from.
       *
-      * Caveat: on a view that repeats elements (a stride of 0), `n` is added to an element once for each repeat. The
-      * JVM currently adds it fewer times. Copy such a view first with `deepCopy`.
+      * A broadcast matrix, which repeats a row or a column through a stride of 0, is rejected. Copy it first with
+      * `deepCopy`.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))
@@ -201,6 +205,9 @@ object JsDoubleMatrix:
       * m(0 to 0, ::) += 10.0
       * m // => [[12.0, 13.0, 14.0], [5.0, 6.0, 7.0]]
       * }}}
+      *
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(n: Double): Unit =
       inPlaceMatCheck(m)
@@ -251,6 +258,10 @@ object JsDoubleMatrix:
       * m.`matmulInPlace!`(m.T, c.T) // throws UnsupportedLayoutException
       * }}}
       *
+      * If `m` or `b` has no elements, or `alpha` is zero, only `beta * c` is left: a 2 x 0 matrix times a 0 x 3 one is
+      * a 2 x 3 matrix of zeros. The elements of `m` and `b` are then not read, so a NaN or an infinity in them does not
+      * reach `c`.
+      *
       * Caveat: `c` must not share storage with `m` or `b`. That is not checked, and gives a wrong answer.
       *
       * @param beta
@@ -298,6 +309,9 @@ object JsDoubleMatrix:
       * m.*=(Array(1.0, 0.0, 1.0), y, alpha = 2.0, beta = 0.0)
       * y // => [8.0, 20.0]
       * }}}
+      *
+      * If `m` has no elements, or `alpha` is zero, only `beta * y` is left. `m` and `vec` are then not read, whatever
+      * the layout, so a NaN or an infinity in them does not reach `y`.
       *
       * Caveat: `y` must not share storage with `m` or `vec`. That is not checked.
       *
