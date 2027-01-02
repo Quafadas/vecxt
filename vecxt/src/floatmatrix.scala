@@ -21,6 +21,8 @@ import vecxt.matrixUtil.*
   *     column-major or row-major, depending on the operands, so read it as `m(i, j)` and not through `raw`.
   *   - A name that ends in `!`, and an operator that ends in `=`, changes `m` in place. If `m` is a view, such as `m.T`
   *     or `m(0, ::)`, that changes the matrix it came from, and nothing outside the view.
+  *   - A view that repeats elements (a stride of 0 along an axis longer than 1) cannot be changed in place: that throws
+  *     [[UnsupportedLayoutException]]. Take a `deepCopy` first.
   *   - Two matrices must have the same shape, or the method throws `MatrixDimensionMismatch`. Nothing is broadcast.
   *   - Elements are `Float`, so a result has about 7 significant digits.
   *
@@ -28,7 +30,6 @@ import vecxt.matrixUtil.*
   *   - `*` is elementwise. The matrix product is `@@`.
   *   - Operators follow Scala's precedence, which is set by their first character. `**` is no stronger than `*`, so
   *     `a * b ** 2.0f` is `(a * b) ** 2.0f`, and `-a ** 2.0f` is `(-a) ** 2.0f`.
-  *   - The methods that return a matrix currently throw if `m` has no rows or no columns.
   */
 object FloatMatrix:
   export vecxt.FloatMatrixGuards.*
