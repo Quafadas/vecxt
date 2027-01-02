@@ -1,5 +1,5 @@
 package vecxt
-import scala.math.Ordering
+
 import scala.reflect.ClassTag
 
 import vecxt.matrix.Matrix
