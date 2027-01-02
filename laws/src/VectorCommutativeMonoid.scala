@@ -1,7 +1,6 @@
 package vecxt.laws
 
 import cats.kernel.CommutativeMonoid
-import cats.kernel.Semigroup
 
 /** A CommutativeMonoid for Array[A] scoped to a specific dimension.
   *
@@ -28,7 +27,7 @@ object VectorCommutativeMonoid:
     * @param bc
     *   BoundsCheck control for dimension validation
     */
-  def forDimension[A: Semigroup](dim: Dimension)(
+  def forDimension[A](dim: Dimension)(
       emptyFn: => Array[A],
       combineFn: (Array[A], Array[A]) => Array[A]
   ): VectorCommutativeMonoid[A] =

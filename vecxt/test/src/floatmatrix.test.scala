@@ -128,11 +128,62 @@ class FloatMatrixExtensionSuite extends FunSuite:
     assertEqualsFloat(mat.norm, 5.0f, 1e-5f)
   }
 
-  test("kronecker - Float is not yet implemented") {
-    val mat = Matrix[Float](Array(1.0f, 2.0f, 3.0f, 4.0f), (2, 2))
-    intercept[NotImplementedError] {
-      mat.kronecker(mat)
-    }
+  // 2^24 and then a million ones: a `Float` accumulator that has reached 2^24 does not change when 1 is added to it.
+  private val manyRows = 1024
+  private val manyCols = 1025
+  private def firstThenOnes(first: Float): Array[Float] =
+    val arr = Array.fill(manyRows * manyCols)(1.0f)
+    arr(0) = first
+    arr
+  end firstThenOnes
+
+  // The same elements with padding around them, so that no dense fast path applies.
+  private def padded(arr: Array[Float], rows: Int, cols: Int): Matrix[Float] =
+    val raw = Array.fill((rows + 1) * cols + 1)(Float.NaN)
+    var j = 0
+    while j < cols do
+      System.arraycopy(arr, j * rows, raw, 1 + j * (rows + 1), rows)
+      j += 1
+    end while
+    Matrix[Float](raw, rows, cols, 1, rows + 1, 1)
+  end padded
+
+  private def assertRelative(actual: Float, expected: Double)(using munit.Location): Unit =
+    assertEqualsDouble(actual / expected, 1.0, 1e-6)
+
+  test("sum, mean and norm of a large view do not lose the small elements - Float") {
+    val n = manyRows * manyCols
+    val sum = 16777216.0 + (n - 1)
+    val view = padded(firstThenOnes(16777216.0f), manyRows, manyCols)
+    assertRelative(view.sum, sum)
+    assertRelative(view.sumSIMD, sum)
+    assertRelative(view.mean, sum / n)
+    // 4096 * 4096 == 2^24
+    assertRelative(padded(firstThenOnes(4096.0f), manyRows, manyCols).norm, Math.sqrt(sum))
+  }
+
+  test("norm of a view does not overflow or underflow part way - Float") {
+    assertRelative(padded(Array(3e20f, 0.0f, 0.0f, 4e20f), 2, 2).norm, 5e20)
+    assertRelative(padded(Array(3e-25f, 0.0f, 0.0f, 4e-25f), 2, 2).norm, 5e-25)
+  }
+
+  test("sum, mean and norm of a view with no elements, NaN or infinity - Float") {
+    val empty = Matrix[Float](Array.empty[Float], 0, 3)
+    assertEquals((empty.sum, empty.norm), (0.0f, 0.0f))
+    assert(empty.mean.isNaN)
+    val nan = padded(Array(1.0f, Float.NaN), 2, 1)
+    assert(nan.sum.isNaN && nan.mean.isNaN && nan.norm.isNaN)
+    val inf = padded(Array(1.0f, Float.NegativeInfinity), 2, 1)
+    assertEquals((inf.sum, inf.norm), (Float.NegativeInfinity, Float.PositiveInfinity))
+  }
+
+  test("kronecker is a compile error until it is implemented") {
+    val onFloat =
+      compileErrors("Matrix[Float](Array(1.0f, 2.0f), (2, 1)).kronecker(Matrix[Float](Array(1.0f), (1, 1)))")
+    val onDouble =
+      compileErrors("Matrix[Double](Array(1.0, 2.0), (2, 1)).kronecker(Matrix[Double](Array(1.0), (1, 1)))")
+    assert(onFloat.contains("kronecker is not implemented yet"), onFloat)
+    assert(onDouble.contains("kronecker is not implemented yet"), onDouble)
   }
 
 end FloatMatrixExtensionSuite
