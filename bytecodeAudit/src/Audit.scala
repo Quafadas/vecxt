@@ -325,6 +325,7 @@ object Audit:
         Checks.c3(audited, thresholds) ++
         Checks.c6a(audited) ++
         Checks.c6b(audited ++ cross) ++
+        Checks.c6c(audited) ++
         Checks.c9(ratchet, baseline, thresholds) ++
         Checks.a1(sourceAnnotations, audited)
 

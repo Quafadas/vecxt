@@ -233,7 +233,7 @@ object TrendAnalysis:
 
   /** Two-tailed p-value from z-statistic using normal approximation */
   private def pValueFromZ(z: Double): Double =
-    if z.isNaN || z.isInfinite then Double.NaN
+    if !z.isFinite then Double.NaN
     else 2.0 * (1.0 - normalCdf(math.abs(z)))
 
   /** Standard normal CDF using Apache Commons Math */
@@ -599,7 +599,7 @@ object TrendAnalysis:
     var i = 0
     while i < n do
       val l = losses(i)
-      require(l > 0 && !l.isInfinite, s"losses must be finite and strictly positive, got $l at index $i")
+      require(l > 0 && l.isFinite, s"losses must be finite and strictly positive, got $l at index $i")
       sumX += years(i)
       sumY += math.log(l)
       i += 1
@@ -632,8 +632,8 @@ object TrendAnalysis:
 
     val tDist = TDistribution.of(df.toDouble)
     def pValueT(t: Double): Double =
-      if t.isNaN then Double.NaN
-      else if t.isInfinite then 0.0
+      if java.lang.Double.isNaN(t) then Double.NaN
+      else if java.lang.Double.isInfinite(t) then 0.0
       else 2.0 * tDist.survivalProbability(math.abs(t))
 
     val tBeta0 = beta0 / seBeta0

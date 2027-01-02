@@ -363,6 +363,9 @@ object Checks:
     *     than `sumSIMD`. The usual cause is shadowing: inside an object which defines its own `sum` extension, the one
     *     on arrays is not found, and `arr.sum` silently becomes the stdlib's. Call the kernel by its full name
     *     (`vecxt.doublearrays.sum(arr)`) or write the loop.
+    *   - `Predef.double2Double`, `float2Float`, `int2Integer`, ... — implicit conversions to the `java.lang` wrapper,
+    *     one object per call. `x.isNaN` and `x.isInfinite` go through them, because Scala's own `Double` has neither.
+    *     Call the static method: `java.lang.Double.isNaN(x)`. `x.isFinite` does not box, as `RichDouble` has it.
     *
     * This check also runs over the JS and Native classes (`Config.crossRoots`), whose sources the JVM never compiles.
     *
@@ -403,7 +406,44 @@ object Checks:
       reduction <- Seq("sum", "product", "min", "max")
     yield (s"scala.collection.mutable.ArraySeq$$of$element", reduction) ->
       "boxes every element: call vecxt's reduction by its full name, e.g. vecxt.doublearrays.sum(arr), or write a loop"
+  ) ++ (
+    for conversion <- Seq(
+        "double2Double",
+        "float2Float",
+        "int2Integer",
+        "long2Long",
+        "short2Short",
+        "byte2Byte",
+        "char2Character",
+        "boolean2Boolean"
+      )
+    yield ("scala.Predef$", conversion) ->
+      "makes a java.lang object: call the static method, e.g. java.lang.Double.isNaN(x) for x.isNaN"
   )
+
+  /** C6c — boxing by the compiler in an annotated method. `BoxesRunTime.boxToDouble` and its siblings appear wherever a
+    * primitive goes somewhere generic: a tuple, a collection, an `Any`. Most of the library's are harmless (`hashCode`,
+    * enums, messages), so this looks only at methods which say that they are hot, or that they do not allocate.
+    *
+    * It fails for `@AllocFree`, which the call contradicts. For the other annotations it warns: one box in a result may
+    * be what the API needs, and one in a loop is a bug, which bytecode alone does not tell apart.
+    */
+  def c6c(methods: Seq[MethodInfo]): Seq[Finding] =
+    for
+      m <- methods
+      if m.annotations.nonEmpty
+      (symbol, sites) <- m.callSites
+        .filter(cs => cs.owner == "scala.runtime.BoxesRunTime" && cs.name.startsWith("boxTo"))
+        .groupBy(_.symbol)
+        .toSeq
+        .sortBy(_._1)
+    yield flag(
+      m,
+      if m.has("AllocFree") then Severity.Fail else Severity.Warn,
+      "C6c",
+      s"${m.annotations.toSeq.sorted.map("@" + _).mkString(" ")} calls $symbol ${sites.size} time(s), first at line " +
+        s"${sites.map(_.line).min}"
+    )
 
   /** `array_length` is the sentinel: for a statically-known `Array[Double]` the compiler emits the one-byte
     * `arraylength` instruction, so a call to this can only mean the array arrived erased. It identifies the method to
