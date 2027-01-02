@@ -515,7 +515,8 @@ object doublearrays:
 
     def increments: Array[Double] =
       val out = new Array[Double](vec.length)
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       var i = 1
       while i < vec.length do
         out(i) = vec(i) - vec(i - 1)
