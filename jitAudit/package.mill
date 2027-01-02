@@ -69,8 +69,17 @@ object `package` extends ScalaModule:
 
   def scalaVersion = build.V.scalaVersion
 
-  object test extends ScalaTests, TestModule.Munit:
-    def moduleDeps = Seq(build.jitAudit, build.vecxt.jvm)
+  /** One JVM per suite. What C2 compiled for an earlier suite can change whether it keeps a later kernel's vectors off
+    * the heap, and Mill decides which suites share a JVM, so the result of a run would depend on its scheduling.
+    *
+    * A trait because Mill 1.4.2 fails on this override directly in an object ("Could not detect the parent class").
+    */
+  trait OneJvmPerSuite extends TestModule:
+    override def testForkGrouping = Task(discoveredTestClasses().grouped(1).toSeq)
+  end OneJvmPerSuite
+
+  object test extends ScalaTests, TestModule.Munit, OneJvmPerSuite:
+    def moduleDeps = Seq(build.jitAudit, build.vecxt.jvm, build.vecxt_re.jvm)
 
     def mvnDeps = super.mvnDeps() ++ Seq(
       mvn"org.scalameta::munit::${build.V.munitVersion}"
@@ -117,8 +126,8 @@ object `package` extends ScalaModule:
     *
     * Run with: {@code ./mill jitAudit.eaOffTest}
     */
-  object eaOffTest extends ScalaTests, TestModule.Munit:
-    // `test` for `RunKernelAllocSuite`, which both scopes run.
+  object eaOffTest extends ScalaTests, TestModule.Munit, OneJvmPerSuite:
+    // `test` for the abstract suites, such as `RunKernelAllocSuite`, which both scopes run.
     def moduleDeps = Seq(build.jitAudit, build.vecxt.jvm, test)
 
     def mvnDeps = super.mvnDeps() ++ Seq(

@@ -1,5 +1,6 @@
 package vecxt
 
+import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
 
 import jdk.incubator.vector.IntVector
@@ -113,8 +114,9 @@ private[vecxt] object IntGemm:
   private def roundUp(n: Int, multiple: Int): Int = (n + multiple - 1) / multiple * multiple
 
   /** Panels of `MR` rows, each stored column by column. */
+  @AllocFree
   @HotPath
-  private def packA(
+  private[vecxt] def packA(
       mc: Int,
       kc: Int,
       a: Array[Int],
@@ -153,8 +155,9 @@ private[vecxt] object IntGemm:
   end packA
 
   /** Panels of `NR` columns, each stored row by row and scaled by `alpha`. */
+  @AllocFree
   @HotPath
-  private def packB(
+  private[vecxt] def packB(
       kc: Int,
       nc: Int,
       alpha: Int,
@@ -235,6 +238,8 @@ private[vecxt] object IntGemm:
     *
     * The twelve stores are written out on purpose. Behind a helper method that C2 declines to inline, the accumulators
     * have to exist as objects, and the whole kernel runs about five times slower.
+    *
+    * Not `@AllocFree`: C2 sometimes leaves one vector per call on the heap, depending on what it compiled before.
     */
   private def tile(
       kc: Int,

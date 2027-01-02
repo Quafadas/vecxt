@@ -321,7 +321,7 @@ object NegativeBinomial:
 
             val aNext =
               if newtonOk then newton
-              else if hi.isInfinite then 2.0 * lo
+              else if java.lang.Double.isInfinite(hi) then 2.0 * lo
               else if lo == 0.0 then 0.5 * hi
               else math.sqrt(lo * hi)
 

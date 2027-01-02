@@ -1126,7 +1126,7 @@ object DoubleMatrix:
       */
     @HotPath
     def trace =
-      if m.shape(0) != m.shape(1) then throw new IllegalArgumentException("Matrix must be square")
+      if m.rows != m.cols then throw new IllegalArgumentException("Matrix must be square")
       end if
       vecxt.doublearrays.sum(m.diag) // not `m.diag.sum`: shadowed here, so it boxes via `Numeric`
     end trace

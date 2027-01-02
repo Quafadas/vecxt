@@ -343,7 +343,7 @@ object matrixUtil:
       val newArr = Array.ofDim[A](minDim)
       var i = 0
       while i < minDim do
-        newArr(i) = m((i, i))
+        newArr(i) = m(i, i)
         i += 1
       end while
       newArr
@@ -385,7 +385,7 @@ object matrixUtil:
         val thisRow = if startFrom == Vertical.Top then i else m.rows - i - 1
         val colIdx = if direction == Horizontal.Left then col - i else col + i
 
-        newArr(i) = m((thisRow, colIdx))
+        newArr(i) = m(thisRow, colIdx)
         i += 1
       end while
       newArr
@@ -424,7 +424,7 @@ object matrixUtil:
       while i < minDim do
         val thisCol = if startFrom == Horizontal.Right then m.cols - i - 1 else i
         val rowIdx = if direction == Vertical.Bottom then row + i else row - i
-        newArr(i) = m((rowIdx, thisCol))
+        newArr(i) = m(rowIdx, thisCol)
         i += 1
       end while
       newArr
@@ -506,7 +506,7 @@ object matrixUtil:
         while j < m.cols do
           if j > 0 then sb.append(' ')
           end if
-          sb.append(m((i, j)).toString())
+          sb.append(m(i, j).toString())
           j += 1
         end while
         i += 1

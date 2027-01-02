@@ -101,23 +101,32 @@ object doublearrays:
 
   extension (vec: Array[Double])
 
+    /** Applies `op` to every element, in place.
+      *
+      * The last vector overlaps the one before it if the length is not a multiple of the lanes. It is computed first,
+      * from elements that the loop has not changed yet, so nothing has the operation applied twice. A masked vector for
+      * the leftovers allocated on every call, as not every CPU has masked loads and stores.
+      */
     private inline def unaryOp(inline op: VectorOperators.Unary): Unit =
+      val n = vec.length
+      val last = n - spdl
       var i = 0
-      val bound = spd.loopBound(vec.length)
-      while i < bound do
-        DoubleVector
-          .fromArray(spd, vec, i)
-          .lanewise(op)
-          .intoArray(vec, i)
-        i += spdl
-      end while
-
-      if i < vec.length then
-        val mask = VectorMask.fromLong(spd, (1L << (vec.length - i)) - 1)
-        DoubleVector
-          .fromArray(spd, vec, i, mask)
-          .lanewise(op)
-          .intoArray(vec, i, mask)
+      if last >= 0 then
+        val end = DoubleVector.fromArray(spd, vec, last).lanewise(op)
+        while i < last do
+          DoubleVector
+            .fromArray(spd, vec, i)
+            .lanewise(op)
+            .intoArray(vec, i)
+          i += spdl
+        end while
+        end.intoArray(vec, last)
+      else
+        // `lanewise` here too, as its results can differ from those of `Math` in the last bit.
+        while i < n do
+          vec(i) = DoubleVector.broadcast(spd, vec(i)).lanewise(op).lane(0)
+          i += 1
+        end while
       end if
     end unaryOp
 
@@ -152,6 +161,7 @@ object doublearrays:
       out
     end acos
 
+    @AllocFree
     @HotPath
     def `acos!`: Unit =
       unaryOp(VectorOperators.ACOS)
@@ -163,6 +173,7 @@ object doublearrays:
       out
     end asin
 
+    @AllocFree
     @HotPath
     def `asin!`: Unit =
       unaryOp(VectorOperators.ASIN)
@@ -174,6 +185,7 @@ object doublearrays:
       out
     end atan
 
+    @AllocFree
     @HotPath
     def `atan!`: Unit =
       unaryOp(VectorOperators.ATAN)
@@ -185,6 +197,7 @@ object doublearrays:
       out
     end cbrt
 
+    @AllocFree
     @HotPath
     def `cbrt!`: Unit =
       unaryOp(VectorOperators.CBRT)
@@ -196,6 +209,7 @@ object doublearrays:
       out
     end cos
 
+    @AllocFree
     @HotPath
     def `cos!`: Unit =
       unaryOp(VectorOperators.COS)
@@ -207,6 +221,7 @@ object doublearrays:
       out
     end cosh
 
+    @AllocFree
     @HotPath
     def `cosh!`: Unit =
       unaryOp(VectorOperators.COSH)
@@ -218,6 +233,7 @@ object doublearrays:
       out
     end exp
 
+    @AllocFree
     @HotPath
     def `exp!`: Unit =
       unaryOp(VectorOperators.EXP)
@@ -229,6 +245,7 @@ object doublearrays:
       out
     end expm1
 
+    @AllocFree
     @HotPath
     def `expm1!`: Unit =
       unaryOp(VectorOperators.EXPM1)
@@ -240,6 +257,7 @@ object doublearrays:
       out
     end log
 
+    @AllocFree
     @HotPath
     def `log!`: Unit =
       unaryOp(VectorOperators.LOG)
@@ -251,6 +269,7 @@ object doublearrays:
       out
     end log10
 
+    @AllocFree
     @HotPath
     def `log10!`: Unit =
       unaryOp(VectorOperators.LOG10)
@@ -262,6 +281,7 @@ object doublearrays:
       out
     end log1p
 
+    @AllocFree
     @HotPath
     def `log1p!`: Unit =
       unaryOp(VectorOperators.LOG1P)
@@ -273,6 +293,7 @@ object doublearrays:
       out
     end sqrt
 
+    @AllocFree
     @HotPath
     def `sqrt!`: Unit =
       unaryOp(VectorOperators.SQRT)
@@ -284,6 +305,7 @@ object doublearrays:
       out
     end sin
 
+    @AllocFree
     @HotPath
     def `sin!`: Unit =
       unaryOp(VectorOperators.SIN)
@@ -295,10 +317,12 @@ object doublearrays:
       out
     end sinh
 
+    @AllocFree
     @HotPath
     def `sinh!`: Unit =
       unaryOp(VectorOperators.SINH)
 
+    @AllocFree
     @HotPath
     def `tan!`: Unit =
       unaryOp(VectorOperators.TAN)
@@ -334,6 +358,7 @@ object doublearrays:
       else if power != 1.0 then powInPlace(power)
     end `**!`
 
+    @AllocFree
     @HotPath
     private def squareInPlace: Unit =
       var i = 0
@@ -349,6 +374,7 @@ object doublearrays:
       end while
     end squareInPlace
 
+    @AllocFree
     @HotPath
     private def cubeInPlace: Unit =
       var i = 0
@@ -364,6 +390,7 @@ object doublearrays:
       end while
     end cubeInPlace
 
+    // Not `@AllocFree`: on x64, `POW` allocates. It does not on ARM.
     @HotPath
     private def powInPlace(power: Double): Unit =
       var i = 0
@@ -422,6 +449,7 @@ object doublearrays:
       * Very large and very small values are rescaled, so they do not overflow or underflow. NaN if there are fewer than
       * two elements, if either array is constant, or if any element is NaN or infinite.
       */
+    @AllocFree
     def pearsonCorrelationCoefficient(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
       val μx = vec.mean
@@ -480,6 +508,7 @@ object doublearrays:
     end spearmansRankCorrelation
 
     // An alias - pearson is the most commonly requested type of correlation
+    @AllocFree
     @Thin
     def corr(thatVector: Array[Double]): Double =
       pearsonCorrelationCoefficient(thatVector)
@@ -511,6 +540,7 @@ object doublearrays:
       Matrix(out, (n, m))
     end outer
 
+    @AllocFree
     @Thin
     def variance: Double = variance(VarianceMode.Population)
 
@@ -557,16 +587,20 @@ object doublearrays:
       vec.sumSqDev(vec.mean) / VarianceMode.denominator(vec.length, mode)
     end variance
 
+    @AllocFree
     @Thin
     def std: Double = std(VarianceMode.Population)
 
+    @AllocFree
     @Thin
     def std(mode: VarianceMode): Double =
       Math.sqrt(vec.variance(mode))
 
+    @AllocFree
     @Thin
     def stdDev: Double = stdDev(VarianceMode.Population)
 
+    @AllocFree
     @Thin
     def stdDev(mode: VarianceMode): Double = std(mode)
 
@@ -638,9 +672,11 @@ object doublearrays:
       t
     end sumSqDev
 
+    @AllocFree
     @Thin
     def mean: Double = vec.sumSIMD / vec.length
 
+    @AllocFree
     @Thin
     def sum: Double = sumSIMD
 
@@ -723,6 +759,7 @@ object doublearrays:
       temp
     end sumSIMD
 
+    @AllocFree
     @Thin
     def product: Double = productSIMD
 
@@ -855,9 +892,11 @@ object doublearrays:
       result
     end reduceOp
 
+    @AllocFree
     @Thin
     def max: Double = maxSIMD
 
+    @AllocFree
     @Thin
     def min: Double = minSIMD
 
@@ -924,6 +963,7 @@ object doublearrays:
       * still reduces and the Vector API still sees a constant; `clampMax` and `maxClamp` call this rather than each
       * carrying their own copy of the loop.
       */
+    @AllocFree
     @HotPath
     def `maxClamp!`(ceil: Double): Unit =
       vec.`clampOp!`(VectorOperators.GT, ceil)
@@ -950,6 +990,7 @@ object doublearrays:
     end minClamp
 
     /** The one place `clampOp!` expands for `LT`; see [[maxClamp!]]. */
+    @AllocFree
     @HotPath
     def `minClamp!`(floor: Double): Unit =
       vec.`clampOp!`(VectorOperators.LT, floor)
@@ -1018,11 +1059,12 @@ object doublearrays:
       * It is positive infinity if any element is, negative infinity if every element is or the array is empty, and NaN
       * if any element is NaN.
       */
+    @AllocFree
     @HotPath
     def logSumExp: Double =
       val maxVal = vec.max
       // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
-      if maxVal.isInfinite then maxVal
+      if java.lang.Double.isInfinite(maxVal) then maxVal
       else
         var sumExpVec = DoubleVector.zero(spd)
         var i = 0
@@ -1077,17 +1119,18 @@ object doublearrays:
       * definition. C3's no-backward-branch assertion is satisfied for the same reason, and would fail if someone ever
       * open-coded the loop back into it, which is the right outcome.
       *
-      * Not `@AllocFree`. `blas` is `JavaBLAS.getInstance`, so this is a call into a third-party pure-Java
-      * implementation. Whether it allocates is not visible from here and has never been measured, and the annotation
-      * exists to record measurements rather than expectations — the two that turned out to be false (`**!`, and
-      * `intarrays.dot`) were both applied by inspection. Same for `norm` and the array-argument `-=` below.
+      * `blas` is `JavaBLAS.getInstance`, a third-party pure-Java implementation, so whether it allocates is not visible
+      * from here. `@AllocFree` records that `jitAudit` measured zero, as it did for `norm`. The array-argument `-=`
+      * below has not been measured.
       */
+    @AllocFree
     @Thin
     def dot(v1: Array[Double]): Double =
       dimCheck(vec, v1)
       blas.ddot(vec.length, vec, 1, v1, 1)
     end dot
 
+    @AllocFree
     @Thin
     def norm: Double = blas.dnrm2(vec.length, vec, 1)
 
@@ -1095,6 +1138,7 @@ object doublearrays:
       * materialising the segment into its own array. Unlocks SIMD (via BLAS) for a strided view whose unit-stride axis
       * exposes contiguous column/row segments — see `Layout.contiguousSegments`.
       */
+    @AllocFree
     @Thin
     def norm(from: Int, len: Int): Double = blas.dnrm2(len, vec, from, 1)
 
@@ -1305,10 +1349,12 @@ object doublearrays:
     @Thin
     def +:+=(d: Double): Unit = vec += d
 
+    @AllocFree
     @Thin
     def multInPlace(d: Double): Unit = vec *= d
 
     /** Segment overload of [[multInPlace]]: scales `len` elements starting at `from` in place. */
+    @AllocFree
     @Thin
     def multInPlace(d: Double, from: Int, len: Int): Unit = vec.*=(d, from, len)
 
@@ -1557,6 +1603,7 @@ object doublearrays:
     /** Sample covariance, two-pass. The cross-product pass keeps four independent FMA accumulators, for the latency
       * reason given on [[sumSqDev]].
       */
+    @AllocFree
     def covariance(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
       val μThis = vec.mean
@@ -1620,6 +1667,7 @@ object doublearrays:
       *   The index of the maximum element (first occurrence), the index of the first NaN if there is one, or -1 if the
       *   array is empty.
       */
+    @AllocFree
     def argmax: Int =
       val n = vec.length
       if n == 0 then return -1
@@ -1708,6 +1756,7 @@ object doublearrays:
       *   The index of the minimum element (first occurrence), the index of the first NaN if there is one, or -1 if the
       *   array is empty.
       */
+    @AllocFree
     def argmin: Int =
       val n = vec.length
       if n == 0 then return -1

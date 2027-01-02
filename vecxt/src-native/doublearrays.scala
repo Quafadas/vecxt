@@ -389,7 +389,7 @@ object doublearrays:
     def logSumExp: Double =
       val maxVal = vec.max
       // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
-      if maxVal.isInfinite then maxVal
+      if java.lang.Double.isInfinite(maxVal) then maxVal
       else
         var sumExp = 0.0
         var i = 0

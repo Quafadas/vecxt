@@ -63,6 +63,18 @@ class TowerSuite extends munit.FunSuite:
     assert(ex.getMessage.contains(s"years(${n - 1})"), ex.getMessage)
   }
 
+  // At every position, so that the check is tested at each lane of a vector and after the last one.
+  test("splitAmntFast finds a year out of order wherever it is") {
+    val n = 37
+    for k <- 1 until n do
+      val years = Array.tabulate(n)(i => if i < k then 5 else 4)
+      val error = intercept[IllegalArgumentException] {
+        Tower(IndexedSeq(Layer(10.0, 5.0))).splitAmntFast(years, Array.fill(n)(10.0))
+      }
+      assert(error.getMessage.contains(s"years($k)"), error.getMessage)
+    end for
+  }
+
   test("splitAmntFast accepts negative and repeated years") {
     val tower = Tower(IndexedSeq(Layer(aggLimit = Some(15.0))))
     val years = Array(-2, -2, -1, 0, 0)
@@ -266,7 +278,21 @@ class TowerSuite extends munit.FunSuite:
         share = 0.8
       ),
       Layer(aggRetention = Some(60.0), aggType = DeductibleType.ReverseFranchise, share = 0.5),
-      Layer(aggLimit = Some(50.0), share = 0.1) // agg limit only
+      Layer(aggLimit = Some(50.0), share = 0.1), // agg limit only
+      Layer(share = 0.7), // no terms
+      Layer(occLimit = Some(18.0), share = 0.9), // occ limit only
+      Layer(occRetention = Some(12.0), occLimit = Some(9.0), occType = DeductibleType.Franchise),
+      Layer(occRetention = Some(25.0), occType = DeductibleType.ReverseFranchise, share = 0.4),
+      Layer(occRetention = Some(25.0), occLimit = Some(11.0), occType = DeductibleType.ReverseFranchise),
+      Layer(aggRetention = Some(30.0), share = 0.3), // agg retention only
+      Layer(aggRetention = Some(30.0), aggType = DeductibleType.Franchise, share = 0.2),
+      Layer(
+        occRetention = Some(3.0),
+        aggRetention = Some(45.0),
+        aggLimit = Some(35.0),
+        aggType = DeductibleType.ReverseFranchise,
+        share = 0.45
+      )
     )
     // 60001 losses exercises the JVM's parallel branch (>= 50000 losses and > 1 layer)
     for n <- Seq(1, 13, 1000, 60001) do

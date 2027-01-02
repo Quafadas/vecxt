@@ -1,5 +1,7 @@
 package vecxt_re
 import vecxt.all.*
+import vecxt.annotations.AllocFree
+import vecxt.annotations.HotPath
 import vecxt_re.Limits.*
 import vecxt_re.Retentions.*
 
@@ -8,7 +10,9 @@ object rpt:
   private val SPECIES = DoubleVector.SPECIES_PREFERRED
   private val SPECIES_LENGTH = SPECIES.length()
 
-  private def reinsuranceBoth(
+  @AllocFree
+  @HotPath
+  private[vecxt_re] def reinsuranceBoth(
       vec: Array[Double],
       limitVal: Double,
       retentionVal: Double,
@@ -40,7 +44,9 @@ object rpt:
     end while
   end reinsuranceBoth
 
-  private def reinsuranceRetentionOnly(vec: Array[Double], retentionVal: Double, share: Double): Unit =
+  @AllocFree
+  @HotPath
+  private[vecxt_re] def reinsuranceRetentionOnly(vec: Array[Double], retentionVal: Double, share: Double): Unit =
     val len = vec.length
     val upperBound = SPECIES.loopBound(len)
     val vRetention = DoubleVector.broadcast(SPECIES, retentionVal)
@@ -63,7 +69,9 @@ object rpt:
     end while
   end reinsuranceRetentionOnly
 
-  private def reinsuranceLimitOnly(vec: Array[Double], limitVal: Double, share: Double): Unit =
+  @AllocFree
+  @HotPath
+  private[vecxt_re] def reinsuranceLimitOnly(vec: Array[Double], limitVal: Double, share: Double): Unit =
     val len = vec.length
     val upperBound = SPECIES.loopBound(len)
     val vLimit = DoubleVector.broadcast(SPECIES, limitVal)
@@ -85,7 +93,9 @@ object rpt:
     end while
   end reinsuranceLimitOnly
 
-  private def scaleInPlace(vec: Array[Double], share: Double): Unit =
+  @AllocFree
+  @HotPath
+  private[vecxt_re] def scaleInPlace(vec: Array[Double], share: Double): Unit =
     val len = vec.length
     val upperBound = SPECIES.loopBound(len)
     val vShare = DoubleVector.broadcast(SPECIES, share)
@@ -102,7 +112,9 @@ object rpt:
     end while
   end scaleInPlace
 
-  private def franchiseBoth(vec: Array[Double], limitVal: Double, retentionVal: Double): Unit =
+  @AllocFree
+  @HotPath
+  private[vecxt_re] def franchiseBoth(vec: Array[Double], limitVal: Double, retentionVal: Double): Unit =
     val maxLim = limitVal + retentionVal
     val len = vec.length
     val upperBound = SPECIES.loopBound(len)
@@ -130,7 +142,9 @@ object rpt:
     end while
   end franchiseBoth
 
-  private def franchiseRetentionOnly(vec: Array[Double], retentionVal: Double): Unit =
+  @AllocFree
+  @HotPath
+  private[vecxt_re] def franchiseRetentionOnly(vec: Array[Double], retentionVal: Double): Unit =
     val len = vec.length
     val upperBound = SPECIES.loopBound(len)
     val vRetention = DoubleVector.broadcast(SPECIES, retentionVal)
@@ -152,7 +166,9 @@ object rpt:
     end while
   end franchiseRetentionOnly
 
-  private def franchiseLimitOnly(vec: Array[Double], limitVal: Double): Unit =
+  @AllocFree
+  @HotPath
+  private[vecxt_re] def franchiseLimitOnly(vec: Array[Double], limitVal: Double): Unit =
     val len = vec.length
     val upperBound = SPECIES.loopBound(len)
     val vLimit = DoubleVector.broadcast(SPECIES, limitVal)

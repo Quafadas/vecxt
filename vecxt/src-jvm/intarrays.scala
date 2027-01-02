@@ -488,6 +488,7 @@ object intarrays:
       * Array(Int.MaxValue, Int.MaxValue).mean == Int.MaxValue.toDouble // => true
       * }}}
       */
+    @AllocFree
     @Thin
     def mean: Double =
       // Not `sumSIMD`, which overflows if the sum does not fit in an `Int`.
@@ -502,6 +503,7 @@ object intarrays:
       * Array(2, 4, 4, 4, 5, 5, 7, 9).variance // => 4.0
       * }}}
       */
+    @AllocFree
     @Thin
     def variance: Double = variance(VarianceMode.Population)
 
@@ -515,21 +517,15 @@ object intarrays:
       * Array.empty[Int].variance(VarianceMode.Sample).isNaN // => true
       * }}}
       *
-      * `@Thin` now that [[vecxt.MeanAndVariance]] has replaced the named tuple — see the history on
-      * `doublearrays.variance(mode)`, where C3 measured the tuple-destructuring version at 37 bytes against a 35-byte
-      * `MaxInlineSize`.
-      *
-      * Not `@AllocFree`, unlike the `doublearrays` twin. The `intarrays` copy of `meanAndVarianceTwoPass` used to
-      * allocate a scratch buffer per call; it no longer does, but this path has not been measured by D1 since, so the
-      * annotation waits for that measurement.
-      *
       * @param mode
       *   `Population` divides by the number of elements, `n`. `Sample` divides by `n - 1`, so it gives NaN for a single
       *   element
       */
+    @AllocFree
     @Thin
     def variance(mode: VarianceMode): Double =
-      meanAndVariance(mode).variance
+      // Not through `meanAndVariance`, which makes an object: see the `doublearrays` twin.
+      vec.sumSqDev(vec.mean) / VarianceMode.denominator(vec.length, mode)
 
     /** The mean and the population variance together, which is cheaper than asking for each in turn.
       *
@@ -571,9 +567,16 @@ object intarrays:
       * them into `Double` lanes. That loop was bound by the scalar copy, not the FMA, and the buffer made every call
       * allocate. This one allocates nothing and breaks the FMA dependency chain.
       */
-    @HotPath
+    @Thin
     def meanAndVarianceTwoPass(mode: VarianceMode): MeanAndVariance =
       val μ = vec.mean
+      MeanAndVariance(μ, vec.sumSqDev(μ) / VarianceMode.denominator(vec.length, mode))
+    end meanAndVarianceTwoPass
+
+    /** Sum of squared deviations from `μ`, the second pass of [[meanAndVarianceTwoPass]]. */
+    @HotPath
+    @AllocFree
+    private[vecxt] def sumSqDev(μ: Double): Double =
       val n = vec.length
       val bound4 = n - (n % 4)
       var a0 = 0.0
@@ -600,8 +603,8 @@ object intarrays:
         i += 1
       end while
 
-      MeanAndVariance(μ, sumSqDiff / VarianceMode.denominator(n, mode))
-    end meanAndVarianceTwoPass
+      sumSqDiff
+    end sumSqDev
 
     /** The population standard deviation: the square root of `variance`.
       *
@@ -609,6 +612,7 @@ object intarrays:
       * Array(2, 4, 4, 4, 5, 5, 7, 9).std // => 2.0
       * }}}
       */
+    @AllocFree
     @Thin
     def std: Double = std(VarianceMode.Population)
 
@@ -621,6 +625,7 @@ object intarrays:
       * @param mode
       *   `Population` divides by the number of elements, `n`. `Sample` divides by `n - 1`
       */
+    @AllocFree
     @Thin
     def std(mode: VarianceMode): Double =
       Math.sqrt(vec.variance(mode))
@@ -631,6 +636,7 @@ object intarrays:
       * Array(2, 4, 4, 4, 5, 5, 7, 9).stdDev // => 2.0
       * }}}
       */
+    @AllocFree
     @Thin
     def stdDev: Double = stdDev(VarianceMode.Population)
 
@@ -640,6 +646,7 @@ object intarrays:
       * Array(1, 3, 5).stdDev(VarianceMode.Sample) // => 2.0
       * }}}
       */
+    @AllocFree
     @Thin
     def stdDev(mode: VarianceMode): Double = std(mode)
 

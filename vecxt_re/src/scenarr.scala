@@ -565,7 +565,7 @@ object Scenarr:
       end if
       if day < 1 then throw new IllegalArgumentException(s"Day $day must be at least 1 (day 1 is day1)")
       end if
-      if amount.isNaN then throw new IllegalArgumentException(s"NaN amount for event $eventId")
+      if java.lang.Double.isNaN(amount) then throw new IllegalArgumentException(s"NaN amount for event $eventId")
       end if
       if n == its.length then grow()
       end if

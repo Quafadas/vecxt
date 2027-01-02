@@ -1,6 +1,5 @@
 package vecxt.jit
 
-import munit.FunSuite
 import vecxt.ElementwiseRuns
 import vecxt.RunReductions
 import vecxt.StridedReductions
@@ -16,48 +15,7 @@ import vecxt.all.{*, given}
   * A kernel has a separate loop for each of the usual steps of its operands, so each of those is measured. `N` is not a
   * multiple of any number of lanes, so the scalar loop that finishes a run is measured too.
   */
-abstract class RunKernelAllocSuite(scope: String) extends FunSuite:
-
-  private val N = 1027
-  private val Eps = 8L // bytes/op; see D1Suite
-  private val Warmup = 20_000
-  private val Reps = 20_000
-
-  // Storing a result here stops C2 removing the reduction that gave it.
-  @volatile private var doubleSink: Double = 0.0
-  @volatile private var floatSink: Float = 0.0f
-  @volatile private var intSink: Int = 0
-  @volatile private var longSink: Long = 0L
-  @volatile private var booleanSink: Boolean = false
-
-  private val xd = Array.tabulate(N)(i => 1.0 + i % 7)
-  private val yd = Array.tabulate(N)(i => 1.0 + i % 3)
-  private val xf = xd.map(_.toFloat)
-  private val yf = yd.map(_.toFloat)
-  private val xi = xd.map(_.toInt)
-  private val yi = yd.map(_.toInt)
-  private val mask = Array.tabulate(N)(_ % 2 == 0)
-  private val allTrue = Array.fill(N)(true)
-  private val allFalse = new Array[Boolean](N)
-  private val longs = Array.tabulate(N)(_.toLong)
-  private val od = new Array[Double](N)
-  private val of = new Array[Float](N)
-  private val oi = new Array[Int](N)
-  private val ob = new Array[Boolean](N)
-
-  private inline def assertAllocFree(label: String)(inline body: => Unit): Unit =
-    val total = AllocMeter.measureAlloc(Warmup, Reps)(body)
-    if total < 0L && sys.env.contains("CI") then
-      fail(s"[$scope] $label: CI detected but ThreadMXBean allocation tracking is unavailable.")
-    end if
-    assume(total >= 0L, s"[$scope] skip $label — ThreadMXBean allocation tracking not available on this JVM")
-    val perOp = total.toDouble / Reps
-    assert(
-      perOp <= Eps,
-      s"$scope github.com/Quafadas/vecxt/issues/105: $label allocated ${perOp.toLong} bytes/op " +
-        s"(total $total bytes over $Reps iterations). It is annotated @AllocFree."
-    )
-  end assertAllocFree
+abstract class RunKernelAllocSuite(scope: String) extends AllocSuite(scope):
 
   /** Two adjacent operands, then a number on the right, then a number on the left. */
   private inline def eachStep(label: String)(inline kernel: (Int, Int) => Unit): Unit =

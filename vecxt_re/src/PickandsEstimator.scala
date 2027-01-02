@@ -116,7 +116,7 @@ object PickandsEstimator:
           var j = 0
           while j < windowSize do
             val v = gammaEstimates(i + j)
-            if !v.isNaN && v.isFinite then
+            if v.isFinite then
               sum += v
               sumSq += v * v
               validCount += 1

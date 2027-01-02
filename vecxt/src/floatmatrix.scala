@@ -636,7 +636,7 @@ object FloatMatrix:
       */
     @HotPath
     def trace: Float =
-      if m.shape(0) != m.shape(1) then throw new IllegalArgumentException("Matrix must be square")
+      if m.rows != m.cols then throw new IllegalArgumentException("Matrix must be square")
       end if
       vecxt.floatarrays.sum(m.diag) // not `m.diag.sum`: shadowed here, so it boxes via `Numeric`
     end trace

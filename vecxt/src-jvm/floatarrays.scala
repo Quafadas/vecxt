@@ -92,22 +92,27 @@ object floatarrays:
 
   extension (vec: Array[Float])
 
+    /** See the `doublearrays` twin for how this handles a length which is not a multiple of the lanes. */
     private inline def unaryFloatOp(inline op: VectorOperators.Unary): Unit =
+      val n = vec.length
+      val last = n - spfl
       var i = 0
-      while i < spf.loopBound(vec.length) do
-        FloatVector
-          .fromArray(spf, vec, i)
-          .lanewise(op)
-          .intoArray(vec, i)
-        i += spfl
-      end while
-
-      if i < vec.length then
-        val mask = VectorMask.fromLong(spf, (1L << (vec.length - i)) - 1)
-        FloatVector
-          .fromArray(spf, vec, i, mask)
-          .lanewise(op)
-          .intoArray(vec, i, mask)
+      if last >= 0 then
+        val end = FloatVector.fromArray(spf, vec, last).lanewise(op)
+        while i < last do
+          FloatVector
+            .fromArray(spf, vec, i)
+            .lanewise(op)
+            .intoArray(vec, i)
+          i += spfl
+        end while
+        end.intoArray(vec, last)
+      else
+        // `lanewise` here too, as its results can differ from those of `Math` in the last bit.
+        while i < n do
+          vec(i) = FloatVector.broadcast(spf, vec(i)).lanewise(op).lane(0)
+          i += 1
+        end while
       end if
     end unaryFloatOp
 
@@ -142,6 +147,7 @@ object floatarrays:
       out
     end acos
 
+    @AllocFree
     @HotPath
     def `acos!`: Unit =
       unaryFloatOp(VectorOperators.ACOS)
@@ -153,6 +159,7 @@ object floatarrays:
       out
     end asin
 
+    @AllocFree
     @HotPath
     def `asin!`: Unit =
       unaryFloatOp(VectorOperators.ASIN)
@@ -164,6 +171,7 @@ object floatarrays:
       out
     end atan
 
+    @AllocFree
     @HotPath
     def `atan!`: Unit =
       unaryFloatOp(VectorOperators.ATAN)
@@ -175,6 +183,7 @@ object floatarrays:
       out
     end cbrt
 
+    @AllocFree
     @HotPath
     def `cbrt!`: Unit =
       unaryFloatOp(VectorOperators.CBRT)
@@ -186,6 +195,7 @@ object floatarrays:
       out
     end cos
 
+    @AllocFree
     @HotPath
     def `cos!`: Unit =
       unaryFloatOp(VectorOperators.COS)
@@ -197,6 +207,7 @@ object floatarrays:
       out
     end cosh
 
+    @AllocFree
     @HotPath
     def `cosh!`: Unit =
       unaryFloatOp(VectorOperators.COSH)
@@ -208,6 +219,7 @@ object floatarrays:
       out
     end exp
 
+    @AllocFree
     @HotPath
     def `exp!`: Unit =
       unaryFloatOp(VectorOperators.EXP)
@@ -219,6 +231,7 @@ object floatarrays:
       out
     end expm1
 
+    @AllocFree
     @HotPath
     def `expm1!`: Unit =
       unaryFloatOp(VectorOperators.EXPM1)
@@ -230,6 +243,7 @@ object floatarrays:
       out
     end log
 
+    @AllocFree
     @HotPath
     def `log!`: Unit =
       unaryFloatOp(VectorOperators.LOG)
@@ -241,6 +255,7 @@ object floatarrays:
       out
     end log10
 
+    @AllocFree
     @HotPath
     def `log10!`: Unit =
       unaryFloatOp(VectorOperators.LOG10)
@@ -252,6 +267,7 @@ object floatarrays:
       out
     end log1p
 
+    @AllocFree
     @HotPath
     def `log1p!`: Unit =
       unaryFloatOp(VectorOperators.LOG1P)
@@ -263,6 +279,7 @@ object floatarrays:
       out
     end sqrt
 
+    @AllocFree
     @HotPath
     def `sqrt!`: Unit =
       unaryFloatOp(VectorOperators.SQRT)
@@ -274,6 +291,7 @@ object floatarrays:
       out
     end sin
 
+    @AllocFree
     @HotPath
     def `sin!`: Unit =
       unaryFloatOp(VectorOperators.SIN)
@@ -285,6 +303,7 @@ object floatarrays:
       out
     end sinh
 
+    @AllocFree
     @HotPath
     def `sinh!`: Unit =
       unaryFloatOp(VectorOperators.SINH)
@@ -296,6 +315,7 @@ object floatarrays:
       out
     end tan
 
+    @AllocFree
     @HotPath
     def `tan!`: Unit =
       unaryFloatOp(VectorOperators.TAN)
@@ -324,6 +344,7 @@ object floatarrays:
       else if power != 1.0f then powInPlace(power)
     end `**!`
 
+    @AllocFree
     @HotPath
     private def squareInPlace: Unit =
       var i = 0
@@ -339,6 +360,7 @@ object floatarrays:
       end while
     end squareInPlace
 
+    @AllocFree
     @HotPath
     private def cubeInPlace: Unit =
       var i = 0
@@ -354,6 +376,7 @@ object floatarrays:
       end while
     end cubeInPlace
 
+    // Not `@AllocFree`: see the `doublearrays` twin.
     @HotPath
     private def powInPlace(power: Float): Unit =
       var i = 0
@@ -421,6 +444,7 @@ object floatarrays:
     end minClamp
 
     /** The one place `clampFloatOp!` expands for `LT`; see the `doublearrays` twin of [[maxClamp!]]. */
+    @AllocFree
     @HotPath
     def `minClamp!`(floor: Float): Unit =
       vec.`clampFloatOp!`(VectorOperators.LT, floor)
@@ -442,6 +466,7 @@ object floatarrays:
     /** The one place `clampFloatOp!` expands for `GT`. The operator is written literally, so the `inline op match`
       * still reduces and the Vector API still sees a constant.
       */
+    @AllocFree
     @HotPath
     def `maxClamp!`(ceil: Float): Unit =
       vec.`clampFloatOp!`(VectorOperators.GT, ceil)
@@ -510,6 +535,7 @@ object floatarrays:
 
     /** Index of the maximum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
       */
+    @AllocFree
     @HotPath
     def argmax: Int =
       val n = vec.length
@@ -533,6 +559,7 @@ object floatarrays:
 
     /** Index of the minimum element (first occurrence), or -1 if empty. NaN follows numpy: the index of the first NaN.
       */
+    @AllocFree
     @HotPath
     def argmin: Int =
       val n = vec.length
@@ -590,9 +617,11 @@ object floatarrays:
       result
     end reduceFloatOp
 
+    @AllocFree
     @Thin
     def max: Float = maxSIMD
 
+    @AllocFree
     @Thin
     def min: Float = minSIMD
 
@@ -646,6 +675,7 @@ object floatarrays:
       temp
     end sumSIMD
 
+    @AllocFree
     @Thin
     def sum: Float = sumSIMD
 
@@ -686,6 +716,7 @@ object floatarrays:
       temp
     end productSIMD
 
+    @AllocFree
     @Thin
     def product: Float = productSIMD
 
@@ -727,6 +758,7 @@ object floatarrays:
       leftProducts
     end productExceptSelf
 
+    @AllocFree
     @Thin
     def mean: Float = vec.sumSIMD / vec.length
 
@@ -743,7 +775,14 @@ object floatarrays:
       * given on the `doublearrays` twin.
       */
     def meanAndVarianceTwoPass(mode: VarianceMode): MeanAndVarianceF =
-      val μ = vec.mean.toDouble
+      val μ = vec.mean
+      MeanAndVarianceF(μ, (vec.sumSqDev(μ.toDouble) / VarianceMode.denominator(vec.length, mode)).toFloat)
+    end meanAndVarianceTwoPass
+
+    /** Sum of squared deviations from `μ`, the second pass of [[meanAndVarianceTwoPass]]. */
+    @HotPath
+    @AllocFree
+    private[vecxt] def sumSqDev(μ: Double): Double =
       val sp = spf
       val l = spfl
       val n = vec.length
@@ -776,34 +815,41 @@ object floatarrays:
         i += 1
       end while
 
-      MeanAndVarianceF(μ.toFloat, (sumSqDiff / VarianceMode.denominator(n, mode)).toFloat)
-    end meanAndVarianceTwoPass
+      sumSqDiff
+    end sumSqDev
 
+    @AllocFree
     @Thin
     def variance: Float = variance(VarianceMode.Population)
 
+    @AllocFree
     @Thin
     def variance(mode: VarianceMode): Float =
-      meanAndVariance(mode).variance
+      // Not through `meanAndVariance`, which makes an object: see the `doublearrays` twin.
+      (vec.sumSqDev(vec.mean.toDouble) / VarianceMode.denominator(vec.length, mode)).toFloat
     end variance
 
+    @AllocFree
     @Thin
     def std: Float = std(VarianceMode.Population)
 
+    @AllocFree
     @Thin
     def std(mode: VarianceMode): Float =
       Math.sqrt(vec.variance(mode).toDouble).toFloat
 
+    @AllocFree
     @Thin
     def stdDev: Float = stdDev(VarianceMode.Population)
 
+    @AllocFree
     @Thin
     def stdDev(mode: VarianceMode): Float = std(mode)
 
-    /** `@Thin` rather than `@HotPath`, and not `@AllocFree`. See the doublearrays twin for the reasoning: the
-      * per-element loop is inside netlib's `sdot`, not here, and whether that third-party code allocates has never been
-      * measured.
+    /** `@Thin` rather than `@HotPath`: see the doublearrays twin. The per-element loop is inside netlib's `sdot`, not
+      * here.
       */
+    @AllocFree
     @Thin
     def dot(v1: Array[Float]): Float =
       dimCheck(vec, v1)
@@ -813,6 +859,7 @@ object floatarrays:
     /** The Euclidean norm. The squares are added up in `Double`, so they do not overflow. BLAS's `snrm2` adds them up
       * in `Float`. It is a few ns faster for short arrays, and takes twice as long for large ones.
       */
+    @AllocFree
     @Thin
     def norm: Float = Math.sqrt(RunReductions.sumSqDev(vec, 0, vec.length, 1, 0.0)).toFloat
 
@@ -859,11 +906,12 @@ object floatarrays:
       out
     end cumsum
 
+    @AllocFree
     @HotPath
     def logSumExp: Float =
       val maxVal = vec.max
       // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
-      if maxVal.isInfinite then maxVal
+      if java.lang.Float.isInfinite(maxVal) then maxVal
       else
         var sumExpVec = FloatVector.zero(spf)
         var i = 0
@@ -1235,7 +1283,11 @@ object floatarrays:
       idx
     end logicalFloatIdx
 
-    /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass. */
+    /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass.
+      *
+      * Not `@AllocFree`, unlike the `doublearrays` twin: C2 sometimes leaves a vector per step on the heap, depending
+      * on what it compiled before.
+      */
     def covariance(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
       val μThis = vec.mean
@@ -1285,6 +1337,7 @@ object floatarrays:
       * spread of the data, which would undo the centring. The deviation sums keep two independent sets of three
       * accumulators (six chains).
       */
+    @AllocFree
     def pearsonCorrelationCoefficient(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
       val n = vec.length
@@ -1346,6 +1399,7 @@ object floatarrays:
       theseRanks.pearsonCorrelationCoefficient(thoseRanks)
     end spearmansRankCorrelation
 
+    @AllocFree
     @Thin
     def corr(thatVector: Array[Float]): Float =
       pearsonCorrelationCoefficient(thatVector)

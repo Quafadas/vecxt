@@ -629,7 +629,7 @@ object Plots:
       mods: Seq[SpecMod] = Nil
   )(using viz.LowPriorityPlotTarget): viz.VizReturn =
     require(scenarios.nonEmpty, "need at least one scenario")
-    maxLoss.foreach(m => require(m > 0 && !m.isInfinite, s"maxLoss must be positive and finite, got $m"))
+    maxLoss.foreach(m => require(m > 0 && m.isFinite, s"maxLoss must be positive and finite, got $m"))
     val scale = unit.multiplier.toDouble
     val withTotal = total match
       case Some(name) if scenarios.length > 1 =>
@@ -993,7 +993,7 @@ object Plots:
     def plotPickands(mods: Seq[SpecMod])(using viz.LowPriorityPlotTarget): viz.VizReturn =
       val data = pp.kValues
         .zip(pp.alphaEstimates)
-        .filter { case (_, est) => !est.isNaN && est.isFinite && est > 0 }
+        .filter { case (_, est) => est.isFinite && est > 0 }
         .map { case (k, est) =>
           (k = k, estimate = est)
         }
@@ -1015,7 +1015,7 @@ object Plots:
     def plotPickandsGamma(mods: Seq[SpecMod])(using viz.LowPriorityPlotTarget): viz.VizReturn =
       val data = pp.kValues
         .zip(pp.gammaEstimates)
-        .filter { case (_, est) => !est.isNaN && est.isFinite }
+        .filter { case (_, est) => est.isFinite }
         .map { case (k, est) =>
           (k = k, estimate = est)
         }
