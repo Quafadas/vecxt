@@ -3,6 +3,7 @@ package vecxt
 import scala.reflect.ClassTag
 
 import vecxt.BooleanArrays.trues
+import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
 
 /** Selecting from arrays, on every platform: `mask`, `gather` and `contiguous`. Import `vecxt.all.*` to use them. */
@@ -135,6 +136,7 @@ object IntArraysX:
       * @return
       *   whether the elements ascend by exactly one throughout
       */
+    @AllocFree
     @HotPath
     def contiguous: Boolean =
       var i = 1

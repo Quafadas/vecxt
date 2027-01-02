@@ -1,8 +1,5 @@
 package vecxt
 
-import scala.util.control.Breaks.break
-import scala.util.control.Breaks.breakable
-
 import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
 
@@ -35,29 +32,21 @@ object BooleanArrays:
       * Array.empty[Boolean].allTrue // => true
       * }}}
       */
+    @AllocFree
     @HotPath
     def allTrue: Boolean =
+      // The early exit is a loop condition. `breakable` allocates, as it takes its body as a closure.
+      val bound = spb.loopBound(vec.length)
       var out = true
       var i = 0
-      breakable {
-        val bound = spb.loopBound(vec.length)
-        while i < bound do
-          if !VectorMask.fromArray(spb, vec, i).allTrue then
-            out = false
-            break()
-          end if
-          i += spbl
-        end while
-      }
-
-      if out then
-        while i < vec.length do
-          if !vec(i) then out = false
-          end if
-          i += 1
-        end while
-
-      end if
+      while out && i < bound do
+        out = VectorMask.fromArray(spb, vec, i).allTrue()
+        i += spbl
+      end while
+      while out && i < vec.length do
+        out = vec(i)
+        i += 1
+      end while
       out
     end allTrue
 
@@ -69,29 +58,21 @@ object BooleanArrays:
       * Array.empty[Boolean].any // => false
       * }}}
       */
+    @AllocFree
     @HotPath
     def any: Boolean =
+      // The early exit is a loop condition. `breakable` allocates, as it takes its body as a closure.
+      val bound = spb.loopBound(vec.length)
       var out = false
       var i = 0
-      breakable {
-        val bound = spb.loopBound(vec.length)
-        while i < bound do
-          if VectorMask.fromArray(spb, vec, i).anyTrue() then
-            out = true
-            break()
-          end if
-          i += spbl
-        end while
-      }
-
-      if !out then
-        while i < vec.length do
-          if vec(i) then out = true
-          end if
-          i += 1
-        end while
-
-      end if
+      while !out && i < bound do
+        out = VectorMask.fromArray(spb, vec, i).anyTrue()
+        i += spbl
+      end while
+      while !out && i < vec.length do
+        out = vec(i)
+        i += 1
+      end while
       out
     end any
 

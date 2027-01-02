@@ -66,7 +66,9 @@ import vecxt.all.{*, given}
   */
 class D1EAOffSuite extends FunSuite:
 
-  private val N = 1024
+  // Not a multiple of any number of lanes, so the part that finishes an array is measured too. At 1024 it never ran,
+  // and hid that `abs!` and `-!` allocated there.
+  private val N = 1027
   private val Eps = 8L // bytes/op: same threshold as D1Suite
   private val Warmup = 20_000
   private val Reps = 100_000
@@ -192,10 +194,6 @@ class D1EAOffSuite extends FunSuite:
     assertAllocFreeWithEAOff("doublearrays.fillLinspace")(fillLinspace(dest, 0.0, 1.0))
   }
 
-  // The two in-place unary kernels. NEG and ABS are intrinsified lanewise operations and the masked
-  // tail's VectorMask is `_VectorFromBitsCoerced`, so nothing here depends on EA — which is exactly
-  // what makes them worth asserting with EA off. The transcendentals (exp!, log!, …) are not
-  // annotated @AllocFree and so are not measured in either suite.
   test("D1-EAOff: doublearrays.-!") {
     val arr = Array.fill(N)(1.0)
     assertAllocFreeWithEAOff("doublearrays.-!")(arr.`-!`)

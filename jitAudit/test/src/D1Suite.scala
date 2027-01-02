@@ -23,11 +23,11 @@ import vecxt.all.{*, given}
   * were scalarized but because nothing ran. The in-place mutations ({@code +=}, {@code -=}, {@code abs!}, etc.) write
   * to an array, which is a visible side effect, so they are not exposed to this hazard.
   *
-  * <p>Coverage, with [[RunKernelAllocSuite]], is deliberately every method carrying {@code @AllocFree}, and the two are
-  * kept in step by hand: an annotation with no test here is an assertion nobody has checked, which is how
-  * {@code intarrays.dot} carried {@code @AllocFree} through two releases while allocating a dead array per call, and
-  * how {@code **!} kept it until #110 measured it. The list is written out rather than driven from a collection on
-  * purpose — see the note on {@code assertAllocFree} below.
+  * <p>Coverage, with [[RunKernelAllocSuite]], [[ArrayKernelAllocSuite]] and `ReinsuranceAllocSuite`, is deliberately
+  * every method carrying {@code @AllocFree}, and the two are kept in step by hand: an annotation with no test here is
+  * an assertion nobody has checked, which is how {@code intarrays.dot} carried {@code @AllocFree} through two releases
+  * while allocating a dead array per call, and how {@code **!} kept it until #110 measured it. The list is written out
+  * rather than driven from a collection on purpose — see the note on {@code assertAllocFree} below.
   *
   * {@code assertAllocFree} is declared {@code inline} so that each call site gets its own specialised measurement loop
   * inside {@code AllocMeter.measureAlloc}. Without inlining the body would be dispatched through a shared megamorphic
@@ -39,7 +39,9 @@ import vecxt.all.{*, given}
   */
 class D1Suite extends FunSuite:
 
-  private val N = 1024
+  // Not a multiple of any number of lanes, so the part that finishes an array is measured too. At 1024 it never ran,
+  // and hid that `abs!` and `-!` allocated there.
+  private val N = 1027
   private val Eps = 8L // bytes/op; see class doc
   private val Warmup = 20_000
   private val Reps = 100_000
@@ -154,12 +156,7 @@ class D1Suite extends FunSuite:
     }
   }
 
-  // The two in-place unary kernels that carry @AllocFree. NEG and ABS are intrinsified
-  // lanewise operations, so the DoubleVector temporaries and the masked-tail VectorMask are
-  // expected to scalarize. The transcendental members of the same family (exp!, log!, sin!, …)
-  // are deliberately *not* annotated and not measured here — #110 already found `**!` allocating
-  // for what is most likely the same reason, and asserting zero for an operation that falls back
-  // to a software path would be asserting a hope.
+  // The rest of this family (exp!, log!, sin!, …) is in `ArrayKernelAllocSuite`.
   test("D1: doublearrays.-!") {
     val arr = Array.fill(N)(1.0)
     assertAllocFree("doublearrays.-!")(arr.`-!`)
@@ -172,8 +169,7 @@ class D1Suite extends FunSuite:
 
   // `variance(mode)` calls `sumSIMD` and `sumSqDev` directly and returns a primitive; it no longer builds a
   // `MeanAndVariance` for escape analysis to remove (see the note on the method). Both passes are unrolled into
-  // independent accumulators, and this checks that composing them in one compilation still scalarizes every vector. The `intarrays` twin is deliberately absent — its copy of
-  // `meanAndVarianceTwoPass` allocates a lane-widening scratch buffer per call.
+  // independent accumulators, and this checks that composing them in one compilation still scalarizes every vector.
   test("D1: doublearrays.variance(mode)") {
     val arr = Array.tabulate(N)(i => (i % 100).toDouble)
     assertAllocFree("doublearrays.variance(mode)") {
@@ -310,8 +306,8 @@ class D1Suite extends FunSuite:
   // which no leading dimension can describe) takes the elementwise loop. A regression in any one of them is
   // invisible in the others.
 
-  private val MvRows = 32
-  private val MvCols = 32 // MvRows * MvCols == N
+  private val MvRows = 13
+  private val MvCols = 79 // MvRows * MvCols == N
 
   test("D1: doublematrix.*=(vec, y) — dense column-major, dgemv \"N\"") {
     val m = Matrix[Double](Array.tabulate(N)(_.toDouble), MvRows, MvCols)
