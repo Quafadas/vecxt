@@ -1,7 +1,8 @@
 package vecxt
 
-/** Scalar max / min for `Array[Float]`, shared by every platform. Any NaN makes the result NaN, as `Math.max` does, and
-  * the start value is ±Infinity.
+/** Scalar max / min for `Array[Float]`, the kernels of `max` and `min` on JS and Native. The JVM has its own vector
+  * kernels in `floatarrays`, and does not use these. Any NaN makes the result NaN, as `Math.max` does, and the start
+  * value is ±Infinity.
   *
   * With one accumulator, clang and C2 both compile `if v > acc then acc = v` into a conditional select, so every
   * iteration waits on the last. Four independent accumulators measured ~4x faster on Native and the JVM.
@@ -11,6 +12,11 @@ package vecxt
   */
 private[vecxt] object FloatExtrema:
 
+  /** The largest element, negative infinity if `vec` is empty, or NaN if any element is NaN. It returns as soon as it
+    * reads a NaN.
+    *
+    * `!(v <= acc)` is true both for a better value and for NaN, so an ordinary element costs one comparison.
+    */
   def max(vec: Array[Float]): Float =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -64,6 +70,11 @@ private[vecxt] object FloatExtrema:
     a0
   end max
 
+  /** The smallest element, positive infinity if `vec` is empty, or NaN if any element is NaN. It returns as soon as it
+    * reads a NaN.
+    *
+    * `!(v >= acc)` is true both for a better value and for NaN, so an ordinary element costs one comparison.
+    */
   def min(vec: Array[Float]): Float =
     val n = vec.length
     val bound4 = n - (n % 4)

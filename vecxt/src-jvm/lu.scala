@@ -10,7 +10,8 @@ import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.lapack.JavaLAPACK
 
-/** LU decomposition with partial pivoting using LAPACK.
+/** LU decomposition with partial pivoting of a `Matrix[Double]` or a `Matrix[Float]`, using LAPACK. Available after
+  * `import vecxt.all.*`, on the JVM only: on JS and Native a call does not compile.
   *
   * Decomposes a matrix A into the product P*A = L*U where:
   *   - P is a permutation matrix
@@ -18,6 +19,8 @@ import dev.ludovic.netlib.lapack.JavaLAPACK
   *   - U is an upper triangular matrix
   */
 object LU:
+  /** The LAPACK implementation in Java that comes with netlib. No native library is needed.
+    */
   private lazy final val lapack = JavaLAPACK.getInstance()
 
   /** Computes the LU decomposition with partial pivoting of a matrix.
@@ -27,21 +30,47 @@ object LU:
     *   - L is a lower triangular matrix with ones on the diagonal
     *   - U is an upper triangular matrix
     *
-    * The decomposition allows efficient solving of linear systems and computation of determinants.
+    * The decomposition allows efficient solving of linear systems and computation of determinants. To solve one system,
+    * `solve` is simpler.
+    *
+    * Caveat: the array `P` is a list of row swaps, and not a permutation. `a(P, ::)` is not `L @@ U`. Apply the swaps
+    * in order to a list of row numbers first:
+    *
+    * {{{
+    * val a = Matrix.fromRows(Array(1.0, 2.0), Array(4.0, 4.0), Array(2.0, 6.0))
+    * val (l, u, p) = lu(a)
+    * l // => [[1.0, 0.0], [0.5, 1.0], [0.25, 0.25]]
+    * u // => [[4.0, 4.0], [0.0, 4.0]]
+    * p // => [1, 2]
+    *
+    * val order = Array.range(0, a.rows)
+    * for i <- p.indices do
+    *   val row = order(i)
+    *   order(i) = order(p(i))
+    *   order(p(i)) = row
+    * order // => [1, 2, 0]
+    * l @@ u // => [[4.0, 4.0], [2.0, 6.0], [1.0, 2.0]]
+    * a(order, ::) // => [[4.0, 4.0], [2.0, 6.0], [1.0, 2.0]]
+    * }}}
     *
     * Note: The factorization is computed even for singular matrices. In such cases, at least one diagonal element of U
-    * will be zero (or near zero), indicating the matrix is rank-deficient.
+    * will be zero (or near zero), indicating the matrix is rank-deficient. NaN and infinite elements are not reported
+    * either.
+    *
+    * {{{
+    * lu(Matrix.fromRows(Array(1.0, 2.0), Array(2.0, 4.0))).U // => [[2.0, 4.0], [0.0, 0.0]]
+    * }}}
     *
     * @param m
-    *   The input matrix to decompose. Can be square or rectangular (m x n).
+    *   The input matrix to decompose, of any layout. Can be square or rectangular (m x n). It is not changed.
     * @return
     *   A named tuple containing:
     *   - L: Lower triangular matrix with unit diagonal (rows × min(rows,cols))
     *   - U: Upper triangular matrix (min(rows,cols) × cols)
-    *   - P: Permutation array representing successive row interchanges. At step i, row i was swapped with row P(i). The
-    *     permutation matrix can be reconstructed by applying these swaps in order.
-    * @throws IllegalArgumentException
-    *   if matrix is empty or if an argument to LAPACK is invalid
+    *   - P: Array of min(rows,cols) successive row interchanges, counted from 0. At step i, row i was swapped with row
+    *     P(i). The permutation matrix can be reconstructed by applying these swaps in order.
+    * @throws vecxt.MatrixEmptyException
+    *   if the matrix has no rows or no columns
     */
   def lu(m: Matrix[Double]): (L: Matrix[Double], U: Matrix[Double], P: Array[Int]) =
     nonEmptyMatCheck(m)
@@ -129,7 +158,22 @@ object LU:
     (L = L, U = U, P = pivotArray)
   end lu
 
-  /** As `lu` for `Double`, in single precision (`sgetrf`). */
+  /** The LU decomposition with partial pivoting of a `Matrix[Float]`, in single precision (`sgetrf`).
+    *
+    * The shapes and the caveats are those of the version for `Double`. As there, `P` is a list of row swaps, and not a
+    * permutation.
+    *
+    * {{{
+    * val a = Matrix.fromRows(Array(1.0f, 2.0f), Array(4.0f, 4.0f), Array(2.0f, 6.0f))
+    * val (l, u, p) = lu(a)
+    * l // => [[1.0, 0.0], [0.5, 1.0], [0.25, 0.25]]
+    * u // => [[4.0, 4.0], [0.0, 4.0]]
+    * p // => [1, 2]
+    * }}}
+    *
+    * @throws vecxt.MatrixEmptyException
+    *   if the matrix has no rows or no columns
+    */
   @targetName("luFloat")
   def lu(m: Matrix[Float]): (L: Matrix[Float], U: Matrix[Float], P: Array[Int]) =
     nonEmptyMatCheck(m)
