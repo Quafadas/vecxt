@@ -7,6 +7,8 @@ import jdk.incubator.vector.FloatVector
 import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 import jdk.incubator.vector.VectorOperators
+import jdk.incubator.vector.VectorShape
+import jdk.incubator.vector.VectorSpecies
 
 /** Reductions of one run of an `NDArray` (see [[NDArrayRuns]]): SIMD when its elements are adjacent, else the shared
   * scalar kernels.
@@ -20,6 +22,11 @@ private[vecxt] object RunReductions:
   private final val spf = FloatVector.SPECIES_PREFERRED
   private final val spi = IntVector.SPECIES_PREFERRED
   private final val spb = ByteVector.SPECIES_PREFERRED
+
+  // For `foldWide`: as many floats as there are doubles in a register. No shape holds a single float, so at least two.
+  private final val spWide = if spd.length() >= 2 then spd else DoubleVector.SPECIES_128
+  private final val spNarrow: VectorSpecies[java.lang.Float] =
+    VectorSpecies.of(java.lang.Float.TYPE, VectorShape.forBitSize(spWide.length() * java.lang.Float.SIZE))
 
   private inline def foldDouble(
       data: Array[Double],
@@ -93,6 +100,42 @@ private[vecxt] object RunReductions:
     t
   end foldFloat
 
+  private inline def widen(data: Array[Float], i: Int): DoubleVector =
+    FloatVector.fromArray(spNarrow, data, i).convertShape(VectorOperators.F2D, spWide, 0).asInstanceOf[DoubleVector]
+
+  /** Adds up `f(accumulator, elements)` in `Double`.
+    *
+    * It has half as many lanes as [[foldFloat]], which is the price of not overflowing, and of not losing small
+    * elements once the total is large.
+    */
+  private inline def foldWide(data: Array[Float], from: Int, len: Int)(
+      inline f: (DoubleVector, DoubleVector) => DoubleVector,
+      inline tail: (Double, Float) => Double
+  ): Double =
+    val l = spWide.length()
+    val end = from + len
+    val step = 4 * l
+    val bound4 = end - (len % step)
+    var a0 = DoubleVector.zero(spWide)
+    var a1 = DoubleVector.zero(spWide)
+    var a2 = DoubleVector.zero(spWide)
+    var a3 = DoubleVector.zero(spWide)
+    var i = from
+    while i < bound4 do
+      a0 = f(a0, widen(data, i))
+      a1 = f(a1, widen(data, i + l))
+      a2 = f(a2, widen(data, i + 2 * l))
+      a3 = f(a3, widen(data, i + 3 * l))
+      i += step
+    end while
+    var t = a0.add(a1).add(a2.add(a3)).reduceLanes(VectorOperators.ADD)
+    while i < end do
+      t = tail(t, data(i))
+      i += 1
+    end while
+    t
+  end foldWide
+
   def sum(data: Array[Double], from: Int, len: Int, step: Int): Double =
     if step == 1 then foldDouble(data, from, len, 0.0, VectorOperators.ADD)(_.add(_), _.add(_), (t, x) => t + x)
     else StridedReductions.sum(data, from, len, step)
@@ -135,9 +178,9 @@ private[vecxt] object RunReductions:
       )
     else StridedReductions.min(data, from, len, step)
 
+  /** Sum of the run, added up in `Double` and not rounded to `Float`. */
   def sum(data: Array[Float], from: Int, len: Int, step: Int): Double =
-    if step == 1 then
-      foldFloat(data, from, len, 0.0f, VectorOperators.ADD)(_.add(_), _.add(_), (t, x) => t + x.toDouble)
+    if step == 1 then foldWide(data, from, len)(_.add(_), (t, x) => t + x.toDouble)
     else StridedReductions.sum(data, from, len, step)
 
   def product(data: Array[Float], from: Int, len: Int, step: Int): Double =
@@ -145,16 +188,15 @@ private[vecxt] object RunReductions:
       foldFloat(data, from, len, 1.0f, VectorOperators.MUL)(_.mul(_), _.mul(_), (t, x) => t * x.toDouble)
     else StridedReductions.product(data, from, len, step)
 
-  /** Sum of squared deviations from `μ`. */
+  /** Sum of squared deviations from `μ`, computed in `Double`, so the squares of `Float`s cannot overflow. */
   def sumSqDev(data: Array[Float], from: Int, len: Int, step: Int, μ: Double): Double =
     if step == 1 then
-      val μVec = FloatVector.broadcast(spf, μ.toFloat)
-      foldFloat(data, from, len, 0.0f, VectorOperators.ADD)(
+      val μVec = DoubleVector.broadcast(spWide, μ)
+      foldWide(data, from, len)(
         (acc, v) =>
           val d = v.sub(μVec)
           d.fma(d, acc)
         ,
-        _.add(_),
         (t, x) =>
           val d = x.toDouble - μ
           t + d * d

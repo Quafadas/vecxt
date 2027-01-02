@@ -3,6 +3,7 @@ package vecxt
 import scala.annotation.targetName
 
 import vecxt.MatrixInstance.*
+import vecxt.MatrixNDArrayBridge.*
 import vecxt.matrix.*
 import vecxt.matrixUtil.*
 
@@ -33,6 +34,14 @@ import vecxt.matrixUtil.*
   */
 object FloatMatrix:
   export vecxt.FloatMatrixGuards.*
+
+  /** Sum of the elements of any view, added up in `Double`, and with SIMD on the JVM where elements are adjacent. */
+  private def sumInDouble(m: Matrix[Float]): Double =
+    val a = m.toNDArray
+    var acc = 0.0
+    NDArrayRuns.foreachRun(a)((start, len, step) => acc += RunReductions.sum(a.data, start, len, step))
+    acc
+  end sumInDouble
 
   extension (m: Matrix[Float])
 
@@ -574,14 +583,7 @@ object FloatMatrix:
       */
     def mean: Float =
       if m.hasSimpleContiguousMemoryLayout then m.sumSIMD / (m.rows * m.cols)
-      else
-        var acc = 0.0 // a `Float` stops growing at 2^24 when the elements are about 1
-        m.layout.foreach2D { (i, j) =>
-          val idx = m.layout.linearIndex(i, j)
-          acc += m.raw(idx)
-        }
-        (acc / (m.rows * m.cols)).toFloat
-      end if
+      else (sumInDouble(m) / (m.rows * m.cols)).toFloat
     end mean
 
     /** Each element to the power `power`, as a new matrix. This is not the matrix power `m @@ m`.
@@ -643,21 +645,15 @@ object FloatMatrix:
       */
     def sumSIMD: Float =
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.sum(m.raw)
-      else
-        var acc = 0.0 // a `Float` stops growing at 2^24 when the elements are about 1
-        m.layout.foreach2D { (i, j) =>
-          val idx = m.layout.linearIndex(i, j)
-          acc += m.raw(idx)
-        }
-        acc.toFloat
-      end if
+      else sumInDouble(m).toFloat
     end sumSIMD
 
     /** The Frobenius norm, which is the square root of the sum of the squares of all the elements.
       *
       * Caveat: for a dense matrix on the JVM, the squares are added up as `Float`. The result is then infinity if an
       * element is above about `1.8e19` in size, and zero if all of them are below about `1e-23`, although the norm
-      * itself fits in a `Float`. Views, and every matrix on JS and Native, do not have this problem.
+      * itself fits in a `Float`. `m.toNDArray.norm` gives the norm there, and takes longer. Views, and every matrix on
+      * JS and Native, do not have this problem.
       *
       * {{{
       * Matrix.fromRows(Array(1.0f, 1.0f), Array(1.0f, 1.0f)).norm // => 2.0
@@ -666,15 +662,7 @@ object FloatMatrix:
       */
     def norm: Float =
       if m.hasSimpleContiguousMemoryLayout then vecxt.all.norm(m.raw)
-      else
-        var acc = 0.0 // a `Float` stops growing at 2^24 when the elements are about 1
-        m.layout.foreach2D { (i, j) =>
-          val idx = m.layout.linearIndex(i, j)
-          val x = m.raw(idx).toDouble
-          acc += x * x
-        }
-        Math.sqrt(acc).toFloat
-      end if
+      else NDArrayFloatReductions.norm(m.toNDArray)
     end norm
 
     // Note: det and inv are in vecxt.FloatDeterminant
