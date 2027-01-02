@@ -652,8 +652,8 @@ object FloatMatrix:
       *
       * Caveat: for a dense matrix on the JVM, the squares are added up as `Float`. The result is then infinity if an
       * element is above about `1.8e19` in size, and zero if all of them are below about `1e-23`, although the norm
-      * itself fits in a `Float`. `m.toNDArray.norm` gives the norm there, and takes longer. Views, and every matrix on
-      * JS and Native, do not have this problem.
+      * itself fits in a `Float`. `m.toNDArray.norm` gives the norm there. Views, and every matrix on JS and Native, do
+      * not have this problem.
       *
       * {{{
       * Matrix.fromRows(Array(1.0f, 1.0f), Array(1.0f, 1.0f)).norm // => 2.0
