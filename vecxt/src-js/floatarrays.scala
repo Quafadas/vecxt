@@ -528,10 +528,10 @@ object floatarrays:
       idx
     end logicalIdx
 
-    def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
+    def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
-      val out: Array[Float] = Array.ofDim[Float](n * m)
+      val out = new Array[Float](n * m)
 
       var i = 0
       while i < n do

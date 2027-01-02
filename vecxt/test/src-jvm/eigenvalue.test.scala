@@ -20,7 +20,7 @@ class EigenValueSuite extends FunSuite:
 
   test("Identity matrix eigenvalues should be 1.0") {
     val id = Matrix.eye[Double](4)
-    val (eigenvalues, complexEigenValues, eigenVectors) = eig(id)
+    val (eigenvalues, complexEigenValues, _) = eig(id)
 
     // All eigenvalues should be 1.0
     eigenvalues.foreach(ev => assertEqualsDouble(ev, 1.0, epsilon))
@@ -88,7 +88,7 @@ class EigenValueSuite extends FunSuite:
     m(2, 1) = 1.0
     m(2, 2) = 1.0
 
-    val (eigenvalues, complexEigenValues, eigenVectors) = eig(m)
+    val (eigenvalues, complexEigenValues, _) = eig(m)
 
     // Verify that eigenvalues are real (no complex components)
     complexEigenValues.foreach(ev => assertEqualsDouble(ev, 0.0, epsilon))
@@ -328,7 +328,7 @@ class EigenValueSuite extends FunSuite:
     m(1, 0) = 0.0
     m(1, 1) = 2.0
 
-    val (eigenvalues, complexEigenValues, eigenVectors) = eig(m)
+    val (eigenvalues, complexEigenValues, _) = eig(m)
 
     // All eigenvalues should be real
     assert(areAllReal(complexEigenValues), "This upper triangular matrix should have only real eigenvalues")

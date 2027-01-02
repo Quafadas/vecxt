@@ -189,7 +189,7 @@ class PoissonTest extends FunSuite:
     val sampler = apachePois.createSampler(org.apache.commons.rng.simple.RandomSource.XO_RO_SHI_RO_128_PP.create())
 
     val data = Array.fill(1000)(sampler.sample())
-    val (statistic, df, pValue) = Poisson.goodnessOfFit(data)
+    val (_, _, pValue) = Poisson.goodnessOfFit(data)
 
     // With Poisson data, we should not reject at α=0.05
     assert(pValue > 0.01, s"p-value=$pValue is suspiciously low for Poisson data")

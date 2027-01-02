@@ -363,7 +363,7 @@ class SolveSuite extends FunSuite:
 
   test("Random well-conditioned matrices") {
     val rand = scala.util.Random(42)
-    for trial <- 0 until 10 do
+    for _ <- 0 until 10 do
       val n = 4
       val A = Matrix.zeros[Double](n, n)
       // Create a well-conditioned matrix by starting with diagonal dominance

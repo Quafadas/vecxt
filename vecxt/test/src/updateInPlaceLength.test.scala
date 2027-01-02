@@ -1,7 +1,6 @@
 package vecxt
 
 import all.*
-import matrix.*
 
 /** `updateInPlace` needs exactly as many new values as the row or column has, and changes nothing if it throws. */
 class UpdateInPlaceLengthSuite extends munit.FunSuite:

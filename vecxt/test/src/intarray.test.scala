@@ -73,8 +73,8 @@ class IntArrayExtensionSuite extends munit.FunSuite:
     assertEquals(compared.trues, 1)
     assert(compared(2))
 
-    assertEquals(compared.trues, 1)
-    assert(compared(2))
+    assertEquals(compared2.trues, 1)
+    assert(compared2(1))
 
   }
 

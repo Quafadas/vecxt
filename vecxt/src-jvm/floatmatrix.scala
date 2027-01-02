@@ -689,7 +689,7 @@ object JvmFloatMatrix:
           var j = 0
           while j < m.cols do
             var i = 0
-            var blockIndex = m.offset + j * m.colStride
+            val blockIndex = m.offset + j * m.colStride
             val upperBound = sp_int_floatLanes.loopBound(m.rows)
             while i < upperBound do
               val iBlockIndex = blockIndex + i * m.rowStride
@@ -720,7 +720,7 @@ object JvmFloatMatrix:
             var j = 0
             val upperBound = sp_int_floatLanes.loopBound(m.cols)
 
-            var blockIndex = m.offset + i * m.rowStride
+            val blockIndex = m.offset + i * m.rowStride
             while j < upperBound do
               val jblockIndex = blockIndex + j * m.colStride
               FloatVector
@@ -761,7 +761,7 @@ object JvmFloatMatrix:
           var j = 0
           while j < m.cols do
             var i = 0
-            var blockIndex = m.offset + j * m.colStride
+            val blockIndex = m.offset + j * m.colStride
             val upperBound = sp_int_floatLanes.loopBound(m.rows)
             while i < upperBound do
               val iBlockIndex = blockIndex + i * m.rowStride
@@ -786,7 +786,7 @@ object JvmFloatMatrix:
             var j = 0
             val upperBound = sp_int_floatLanes.loopBound(m.cols)
 
-            var blockIndex = m.offset + i * m.rowStride
+            val blockIndex = m.offset + i * m.rowStride
             while j < upperBound do
               val jblockIndex = blockIndex + j * m.colStride
               FloatVector
@@ -875,8 +875,8 @@ object JvmFloatMatrix:
     ): Matrix[Float] =
       val whichDim = dim.asInt
       val newShape = m.shape match
-        case (r, c) if whichDim == 1 => (r, 1)
-        case (r, c) if whichDim == 0 => (1, c)
+        case (r, _) if whichDim == 1 => (r, 1)
+        case (_, c) if whichDim == 0 => (1, c)
         case _                       => throw InvalidDimensionException(whichDim)
 
       val newArr = new Array[Float](newShape._1 * newShape._2)

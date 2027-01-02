@@ -16,7 +16,7 @@ object SpireExt:
     ): Matrix[A] =
       dimMatCheck(m1, m2)
       val (r1, c1) = m1.shape
-      val (r2, c2) = m2.shape
+      val (_, c2) = m2.shape
 
       val nar = Array.ofDim[A](r1 * c2)
       val res = Matrix(nar, (r1, c2))
@@ -33,7 +33,9 @@ object SpireExt:
       end for
       res
     end @@@
+  end extension
 
+  extension [A](m1: Matrix[A])
     inline def showMat: String =
       val (r, c) = m1.shape
       val sb = new StringBuilder

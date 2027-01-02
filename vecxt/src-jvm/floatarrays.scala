@@ -1,7 +1,6 @@
 package vecxt
 
 import scala.compiletime.error
-import scala.reflect.ClassTag
 
 import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
@@ -9,9 +8,7 @@ import vecxt.annotations.Thin
 import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.FloatVector
-import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 import jdk.incubator.vector.VectorOperators
 import jdk.incubator.vector.VectorSpecies
@@ -22,12 +19,8 @@ object JsNativeFloatArrays
 
 object floatarrays:
 
-  private final val spi: VectorSpecies[Integer] = IntVector.SPECIES_PREFERRED
   private final val spf: VectorSpecies[java.lang.Float] = FloatVector.SPECIES_PREFERRED
-  private final val spb: VectorSpecies[java.lang.Byte] = ByteVector.SPECIES_PREFERRED
   private final val spfl: Int = spf.length()
-  private final val spbl: Int = spb.length()
-  private final val spil: Int = spi.length()
 
   extension (vec: Array[Array[Double]])
     @HotPath
@@ -1335,7 +1328,7 @@ object floatarrays:
 
     def elementRanks: Array[Float] = ElementRanks(vec)
 
-    def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
+    def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
       val out = new Array[Float](n * m)
