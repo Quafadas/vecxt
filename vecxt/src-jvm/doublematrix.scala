@@ -35,8 +35,9 @@ object JvmDoubleMatrix:
       val lda = if m.isDenseColMajor then m.rows else m.cols
       val ldb = if b.isDenseColMajor then b.rows else b.cols
 
-      if m.numel == 0 || b.numel == 0 then
+      if m.numel == 0 || b.numel == 0 || alpha == 0.0 then
         // Nothing to add up, and BLAS rejects the leading dimension of an empty operand.
+        // Not every BLAS skips the operands if `alpha` is zero: OpenBLAS can let a NaN in them through.
         ScaleOutput(c.raw, c.numel, beta)
       else if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
         val mStr = if m.isDenseColMajor then "N" else "T"
@@ -219,7 +220,7 @@ object JvmDoubleMatrix:
       end if
 
       if m.numel == 0 || alpha == 0.0 then
-        // BLAS does not read `m` or `vec` if `alpha` is zero, so the loop below must not either.
+        // `m` and `vec` must not be read if `alpha` is zero, whether BLAS or the loop below would do it.
         ScaleOutput(y, m.rows, beta)
       else if m.rowStride == 1 && m.colStride >= m.rows then
         blas.dgemv("N", m.rows, m.cols, alpha, m.raw, m.offset, m.colStride, vec, 0, 1, beta, y, 0, 1)

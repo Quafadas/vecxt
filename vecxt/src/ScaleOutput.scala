@@ -4,7 +4,8 @@ package vecxt
   * * out`, if `alpha` is zero or an operand has no elements.
   *
   * The JVM and Native products call it instead of BLAS in those cases, because an empty matrix has no valid leading
-  * dimension, and on Native no address either.
+  * dimension, and on Native no address either. And although BLAS should not read the operands if `alpha` is zero, not
+  * every implementation keeps to that.
   *
   * As in BLAS, `beta == 0` overwrites `out` without reading it, so it may hold NaN. Nothing is allocated.
   */

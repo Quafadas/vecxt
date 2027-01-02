@@ -99,8 +99,8 @@ object JvmFloatMatrix:
       * }}}
       *
       * `c` must not share its array with `m` or `b`: the result is then wrong, and differs between platforms. With
-      * `beta == 0.0f`, the old values of `c` are not read, so they may be NaN. If `m` or `b` has no elements, only
-      * `beta * c` is left.
+      * `beta == 0.0f`, the old values of `c` are not read, so they may be NaN. If `m` or `b` has no elements, or
+      * `alpha == 0.0f`, only `beta * c` is left. A NaN in `m` or `b` then does not reach `c`.
       *
       * @param c
       *   the destination, which must be `m.rows` by `b.cols` and dense column-major. A matrix from `Matrix.zeros` is.
@@ -117,8 +117,9 @@ object JvmFloatMatrix:
       val lda = if m.isDenseColMajor then m.rows else m.cols
       val ldb = if b.isDenseColMajor then b.rows else b.cols
 
-      if m.numel == 0 || b.numel == 0 then
+      if m.numel == 0 || b.numel == 0 || alpha == 0.0f then
         // Nothing to add up, and BLAS rejects the leading dimension of an empty operand.
+        // Not every BLAS skips the operands if `alpha` is zero: OpenBLAS can let a NaN in them through.
         ScaleOutput(c.raw, c.numel, beta)
       else if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
         val mStr = if m.isDenseColMajor then "N" else "T"
@@ -290,7 +291,7 @@ object JvmFloatMatrix:
       end if
 
       if m.numel == 0 || alpha == 0.0f then
-        // BLAS does not read `m` or `vec` if `alpha` is zero, so the loop below must not either.
+        // `m` and `vec` must not be read if `alpha` is zero, whether BLAS or the loop below would do it.
         ScaleOutput(y, m.rows, beta)
       else if m.rowStride == 1 && m.colStride >= m.rows then
         blas.sgemv("N", m.rows, m.cols, alpha, m.raw, m.offset, m.colStride, vec, 0, 1, beta, y, 0, 1)
