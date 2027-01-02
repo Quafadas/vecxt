@@ -3,22 +3,54 @@ package vecxt
 import scala.annotation.targetName
 
 import vecxt.dimensionExtender.DimensionExtender.*
-import vecxt.matrix.Matrix
+import vecxt.matrix.*
 
-/** Reductions of `Matrix[Int]` along a dimension. Use them through `vecxt.all`. The matrix product is in [[IntMatrix]].
+/** Reductions of `Matrix[Int]` along a dimension, and the in-place mask. Use them through `vecxt.all`. The matrix
+  * product, division, comparisons, `*:*` and reductions to one number are in [[IntMatrix]].
   *
-  * Despite the name, this is the JS and Native version. The JVM version also has division, comparisons and masks for
-  * `Matrix[Int]`, which JS and Native do not have yet. An `NDArray[Int]` does have comparisons here.
+  * Despite the name, this is the JS and Native version. The JVM version has the same methods.
   *
   * {{{
   * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
   * m.T.sum(Dimension.Rows) // => [[5], [7], [9]]
-  * m.toNDArray.sum // => 21
-  * (m.toNDArray >= 3).toMatrix // => [[false, false, true], [true, true, true]]
+  * m *:*= (m >= 3)
+  * m // => [[0, 0, 3], [4, 5, 6]]
   * }}}
   */
 object JvmIntMatrix:
+  export vecxt.IntMatrixPlatformGuards.*
+
   extension (m: Matrix[Int])
+
+    /** Sets the elements of `m` to zero where `bmat` is false, in place.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2), Array(3, 4))
+      * m *:*= (m > 1)
+      * m // => [[0, 2], [3, 4]]
+      * }}}
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if the shapes differ
+      */
+    @targetName("intMatrixMaskInPlace")
+    def *:*=(bmat: Matrix[Boolean]): Unit =
+      inPlaceMatCheck(m)
+      sameDimMatCheck(m, bmat)
+      if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
+        var i = 0
+        while i < m.raw.length do
+          if !bmat.raw(i) then m.raw(i) = 0
+          end if
+          i += 1
+        end while
+      else
+        m.layout.foreach2D { (i, j) =>
+          if !bmat.raw(bmat.layout.linearIndex(i, j)) then m.raw(m.layout.linearIndex(i, j)) = 0
+          end if
+        }
+      end if
+    end *:*=
 
     /** Reduces every row (`dim` 1) or every column (`dim` 0) with `op`, starting from `initial`.
       *
@@ -55,8 +87,7 @@ object JvmIntMatrix:
 
     /** The largest element of each row or of each column. `Int.MinValue` for an empty one.
       *
-      * Caveat: always give a dimension. There is no whole-matrix form for `Matrix[Int]`, and `m.max` alone compiles to
-      * a function rather than a number. `m.toNDArray.max` gives the number.
+      * Without a dimension, `m.max` is the largest element of the whole matrix.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
@@ -75,8 +106,9 @@ object JvmIntMatrix:
       reduceAlongDimension(dim, math.max, Int.MinValue)
     end max
 
-    /** The smallest element of each row or of each column. `Int.MaxValue` for an empty one. As with [[max]], always
-      * give a dimension.
+    /** The smallest element of each row or of each column. `Int.MaxValue` for an empty one.
+      *
+      * Without a dimension, `m.min` is the smallest element of the whole matrix.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
@@ -100,8 +132,7 @@ object JvmIntMatrix:
       * `Dimension.Rows` and `Dimension.Cols` name what there is a result for. A plain number is instead the axis that
       * the sum removes, as in NumPy and for `NDArray`, so `m.sum(0)` adds up each column.
       *
-      * Caveat: always give a dimension. There is no whole-matrix form for `Matrix[Int]`, and `m.sum` alone compiles to
-      * a function rather than a number. `m.toNDArray.sum` gives the number.
+      * Without a dimension, `m.sum` is the sum of the whole matrix.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
@@ -124,7 +155,7 @@ object JvmIntMatrix:
     end sum
 
     /** The product of each row or of each column. 1 for an empty one. A product that leaves the `Int` range wraps
-      * silently. As with [[sum]], always give a dimension.
+      * silently. Without a dimension, `m.product` is the product of the whole matrix.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
