@@ -4,7 +4,6 @@ import scala.reflect.ClassTag
 import scala.scalajs.js
 import scala.scalajs.js.typedarray.Float32Array
 
-import vecxt.BooleanArrays.trues
 import vecxt.matrix.Matrix
 
 /** Arithmetic, elementwise functions, statistics and comparisons for `Array[Float]`, as extension methods.
@@ -18,7 +17,7 @@ import vecxt.matrix.Matrix
   *   - NaN never causes an exception. Arithmetic passes it on, and a method that treats it differently says so.
   *
   * Reductions such as [[sum]] accumulate in `Double` and round to `Float` once, at the end. The JVM accumulates in
-  * `Float`, so its last digits can differ. [[dot]] and [[norm]] call BLAS in single precision.
+  * `Float`, so its last digits can differ. [[dot]] calls BLAS in single precision.
   *
   * {{{
   * val v = Array[Float](1, 2, 3)
@@ -197,11 +196,12 @@ object floatarrays:
 
     /** Limits every element to the range from `min` to `max`, both included.
       *
-      * `min` must not be greater than `max`. This is not checked, and every element then becomes `max`. A NaN element
-      * stays NaN, and a NaN bound makes every element NaN.
+      * If `min` is greater than `max`, every element becomes `max`, as in NumPy. A NaN element stays NaN, and a NaN
+      * bound makes every element NaN.
       *
       * {{{
       * Array[Float](1, 5, 3).clamp(2f, 4f) // => [2.0, 4.0, 3.0]
+      * Array[Float](1, 5, 3).clamp(4f, 2f) // => [2.0, 2.0, 2.0]
       * }}}
       */
     def clamp(min: Float, max: Float): Array[Float] =
@@ -1161,10 +1161,10 @@ object floatarrays:
       * m.shape // => (2, 3)
       * }}}
       */
-    def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
+    def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
-      val out: Array[Float] = Array.ofDim[Float](n * m)
+      val out = new Array[Float](n * m)
 
       var i = 0
       while i < n do
@@ -1213,16 +1213,16 @@ object floatarrays:
     /** The first element, followed by the difference between each element and the one before it. It undoes [[cumsum]],
       * up to rounding.
       *
-      * The array must not be empty. An empty array is undefined behaviour on JS.
-      *
       * {{{
       * Array[Float](5, 7, 4).increments // => [5.0, 2.0, -3.0]
       * Array[Float](5, 2, -3).cumsum // => [5.0, 7.0, 4.0]
+      * Array.empty[Float].increments // => []
       * }}}
       */
     def increments: Array[Float] =
       val out = new Array[Float](vec.length)
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       var i = 1
       while i < vec.length do
         out(i) = vec(i) - vec(i - 1)
@@ -1247,30 +1247,6 @@ object floatarrays:
       * }}}
       */
     def toFloat32 = Float32Array.from(js.Array(vec*))
-
-    /** Selects the elements whose position is `true` in `index`, in order, into a new array. The JVM does not have this
-      * method.
-      *
-      * The lengths are not checked. Elements beyond the end of a shorter `index` are left out. A `true` beyond the end
-      * of `vec` is undefined behaviour on JS.
-      *
-      * {{{
-      * val v = Array[Float](1, 5, 3)
-      * v(Array(true, false, true)) // => [1.0, 3.0]
-      * v(v > 2f) // => [5.0, 3.0]
-      * }}}
-      */
-    def apply(index: Array[Boolean]): Array[Float] =
-      val truely = index.trues
-      val newVec = Array.ofDim[Float](truely)
-      var j = 0
-      for i <- 0 until index.length do
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
 
     /** The arithmetic mean, or NaN if the array is empty.
       *
@@ -1373,15 +1349,16 @@ object floatarrays:
 
     /** The Euclidean (L2) norm: the square root of the sum of the squares. An empty array gives 0.
       *
-      * It does not overflow part way, so it is finite whenever the norm itself fits in a `Float`. The array is first
-      * copied to a `Float32Array`.
+      * The squares are added up in `Double`, so the result is finite whenever the norm itself fits in a `Float`.
       *
       * {{{
       * Array[Float](3, 4).norm // => 5.0
       * Array[Float](3e30f, 4e30f).norm.isInfinite // => false
       * }}}
+      *
+      * Not `snrm2` from `@stdlib`: it adds up in single precision, and gives 4096 for any number of ones above 2^24.
       */
-    def norm: Float = blas.snrm2(vec.length, vec.toFloat32, 1)
+    def norm: Float = Math.sqrt(JsNativeReductions.sumSqDevF(vec, 0.0)).toFloat
 
     /** The dot product: the sum of the products of matching elements.
       *
@@ -1682,19 +1659,23 @@ object floatarrays:
 
     /** The sample covariance of two arrays.
       *
-      * It divides by `n - 1`, whereas [[variance]] divides by `n` unless told otherwise. A single element gives NaN.
-      *
-      * Currently the lengths are not checked. If `thatVector` is longer, the result is wrong, because its mean includes
-      * the extra elements. If it is shorter, the behaviour is undefined on JS.
+      * It divides by `n - 1`, whereas [[variance]] divides by `n` unless told otherwise. Fewer than two elements give
+      * NaN.
       *
       * {{{
       * val v = Array[Float](1, 3, 5)
       * v.covariance(Array[Float](2, 4, 9)) // => 7.0
       * v.covariance(v) == v.variance(VarianceMode.Sample) // => true
+      * v.covariance(Array[Float](2, 4)) // throws VectorDimensionMismatch
       * }}}
+      *
+      * @throws vecxt.VectorDimensionMismatch
+      *   if the lengths differ
       */
     def covariance(thatVector: Array[Float]): Float =
-      (JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)).toFloat
+      dimCheck(vec, thatVector)
+      val cv = JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean)
+      (cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)).toFloat
     end covariance
 
     /** Sets an element to 0, in place, wherever the element of `other` at the same position satisfies

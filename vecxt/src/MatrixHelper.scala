@@ -268,7 +268,7 @@ object MatrixHelper:
       * @param zero
       *   the value everywhere else
       */
-    transparent inline def eyeOf[A: ClassTag: OneAndZero](singleton: A, row_col: RowCol)(zero: A): Matrix[A] =
+    transparent inline def eyeOf[A: ClassTag](singleton: A, row_col: RowCol)(zero: A): Matrix[A] =
       val size = row_col._1 * row_col._2
       val newArr: Array[A] = Array.ofDim[A](size)
       var j = 0
@@ -309,7 +309,7 @@ object MatrixHelper:
       * @param dim
       *   `(rows, cols)`
       */
-    transparent inline def zerosOf[A: ClassTag: OneAndZero](zero: A, dim: RowCol): Matrix[A] =
+    transparent inline def zerosOf[A: ClassTag](zero: A, dim: RowCol): Matrix[A] =
       val (rows, cols) = dim
       val size = rows * cols
       val newArr = Array.ofDim[A](size)

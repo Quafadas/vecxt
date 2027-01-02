@@ -5,7 +5,7 @@ import munit.FunSuite
 import matrix.*
 import all.*
 
-class IntMatrixJvmSuite extends FunSuite:
+class IntMatrixSuite extends FunSuite:
 
   private def assertIntMatrixEquals(actual: Matrix[Int], expected: Matrix[Int])(implicit
       loc: munit.Location
@@ -314,4 +314,83 @@ class IntMatrixJvmSuite extends FunSuite:
     assertDoubleMatrixEqualsLogical(view./(2.0), dense./(2.0))
   }
 
-end IntMatrixJvmSuite
+  // ── Every layout: whole-matrix reductions, masks ─────────────────────────────────────────────────────────────────
+
+  /** [[1,2,3],[4,5,6]], with 99 wherever the backing array is not part of the matrix. */
+  private def layouts2x3: List[(String, Matrix[Int])] = List(
+    "column-major" -> Matrix[Int](Array(1, 4, 2, 5, 3, 6), 2, 3),
+    "row-major" -> denseEquivalent2x3,
+    "padded" -> paddedColMajor2x3,
+    "offset, row-major" -> Matrix[Int](Array(99, 1, 2, 3, 99, 4, 5, 6, 99), 2, 3, 4, 1, 1),
+    "stepped" -> Matrix[Int](Array(1, 99, 4, 99, 99, 2, 99, 5, 99, 99, 3, 99, 6), 2, 3, 2, 5, 0),
+    "reversed" -> Matrix[Int](Array(6, 5, 4, 3, 2, 1), 2, 3, -3, -1, 5)
+  )
+
+  private def rowsOf(m: Matrix[Int]): List[List[Int]] =
+    List.tabulate(m.rows, m.cols)((i, j) => m(i, j))
+
+  test("sum, max, min and product without a dimension are numbers, in every layout") {
+    for (name, m) <- layouts2x3 do
+      val (sum: Int, max: Int, min: Int, product: Int) = (m.sum, m.max, m.min, m.product)
+      assertEquals((sum, max, min, product), (21, 6, 1, 720), name)
+    end for
+  }
+
+  test("sum, max, min and product of an empty matrix, and of one that overflows") {
+    val empty = Matrix[Int](Array.empty[Int], 0, 3)
+    assertEquals((empty.sum, empty.max, empty.min, empty.product), (0, Int.MinValue, Int.MaxValue, 1))
+    val big = Matrix[Int](Array(Int.MaxValue, 1), 1, 2)
+    assertEquals(big.sum, Int.MinValue)
+    assertEquals(Matrix[Int](Array(Int.MaxValue, 2), 1, 2).product, -2)
+  }
+
+  test("sum and max of a matrix large enough for SIMD, with a tail") {
+    val m = Matrix[Int](Array.tabulate(37 * 3)(i => i - 50), 37, 3)
+    assertEquals(m.sum, (0 until 111).map(_ - 50).sum)
+    assertEquals((m.max, m.min), (60, -50))
+  }
+
+  test("comparisons and division agree in every layout") {
+    val dense = denseEquivalent2x3
+    for (name, m) <- layouts2x3; d <- 0 to 7 do
+      for i <- 0 until 2; j <- 0 until 3 do
+        val x = dense(i, j)
+        val got = ((m >= d)(i, j), (m > d)(i, j), (m <= d)(i, j), (m < d)(i, j))
+        assertEquals(got, (x >= d, x > d, x <= d, x < d), s"$name, $d, ($i, $j)")
+        assertEquals((m / 4.0)(i, j), x / 4.0, name)
+        assertEquals((m / 4.0f)(i, j), x / 4.0f, name)
+      end for
+    end for
+  }
+
+  test("*:* and *:*= agree for every pair of layouts, and stay inside the view") {
+    val want = List(List(0, 0, 3), List(4, 5, 0))
+    for (name, _) <- layouts2x3; (maskName, maskSource) <- layouts2x3 do
+      val m = layouts2x3.toMap.apply(name)
+      val mask = (maskSource >= 3) && (maskSource < 6)
+      val padding = m.raw.count(_ == 99)
+      assertEquals(rowsOf(m *:* mask), want, s"$name *:* $maskName")
+      assertEquals(rowsOf(m), List(List(1, 2, 3), List(4, 5, 6)), s"$name changed by *:*")
+      m *:*= mask
+      assertEquals(rowsOf(m), want, s"$name *:*= $maskName")
+      assertEquals(m.raw.count(_ == 99), padding, s"$name *:*= wrote outside the view")
+    end for
+  }
+
+  test("*:* and *:*= on a matrix large enough for SIMD, with a tail") {
+    val m = Matrix[Int](Array.tabulate(37)(identity), 37, 1)
+    val mask = Matrix[Boolean](Array.tabulate(37)(_ % 3 == 0), 37, 1)
+    val want = List.tabulate(37)(i => if i % 3 == 0 then i else 0)
+    assertEquals((m *:* mask).raw.toList, want)
+    m *:*= mask
+    assertEquals(m.raw.toList, want)
+  }
+
+  test("*:* and *:*= check the shapes") {
+    val m = denseEquivalent2x3
+    val mask = Matrix.zeros[Boolean]((3, 2))
+    intercept[MatrixDimensionMismatch](m *:* mask)
+    intercept[MatrixDimensionMismatch](m *:*= mask)
+  }
+
+end IntMatrixSuite

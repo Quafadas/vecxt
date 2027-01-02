@@ -5,8 +5,6 @@ import vecxt.laws.Dimension
 import vecxt.laws.VectorCommutativeGroup
 import vecxt.laws.VectorCommutativeMonoid
 
-import cats.kernel.Semigroup
-
 object double:
 
   /** VectorCommutativeGroup for Array[Double] with element-wise addition

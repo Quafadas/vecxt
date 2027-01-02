@@ -44,6 +44,32 @@ class MatrixUtilSuite extends FunSuite:
     val d = m.diag
     assertEquals(d.length, 2)
 
+  test("diag down from a row starts in that row"):
+    val m = Matrix.fromRows[Double](
+      Array(1.0, 2.0, 3.0, 4.0),
+      Array(5.0, 6.0, 7.0, 8.0),
+      Array(9.0, 10.0, 11.0, 12.0)
+    )
+    // The transpose of the transposed copy has the other memory layout, so both strides are exercised.
+    val t = Matrix.fromRows[Double](
+      Array(1.0, 5.0, 9.0),
+      Array(2.0, 6.0, 10.0),
+      Array(3.0, 7.0, 11.0),
+      Array(4.0, 8.0, 12.0)
+    )
+    for x <- Seq(m, t.transpose) do
+      assertVecEquals[Double](x.diag(0: Row, Horizontal.Left, Vertical.Bottom), Array(1.0, 6.0, 11.0))
+      assertVecEquals[Double](x.diag(1: Row, Horizontal.Left, Vertical.Bottom), Array(5.0, 10.0))
+      assertVecEquals[Double](x.diag(2: Row, Horizontal.Left, Vertical.Bottom), Array(9.0))
+      assertVecEquals[Double](x.diag(0: Row, Horizontal.Right, Vertical.Bottom), Array(4.0, 7.0, 10.0))
+      assertVecEquals[Double](x.diag(1: Row, Horizontal.Right, Vertical.Bottom), Array(8.0, 11.0))
+      assertVecEquals[Double](x.diag(2: Row, Horizontal.Right, Vertical.Bottom), Array(12.0))
+    end for
+
+    // More rows than columns: the columns run out first.
+    assertVecEquals[Double](t.diag(1: Row, Horizontal.Left, Vertical.Bottom), Array(2.0, 7.0, 12.0))
+    assertVecEquals[Double](t.diag(1: Row, Horizontal.Right, Vertical.Bottom), Array(10.0, 7.0, 4.0))
+
   // ── mapRowsInPlace ────────────────────────────────────────────────────────
 
   test("mapRowsInPlace doubles every row"):

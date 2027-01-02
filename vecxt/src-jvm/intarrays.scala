@@ -6,22 +6,34 @@ import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
 import vecxt.annotations.Thin
 
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
 import jdk.incubator.vector.FloatVector
 import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorOperators
 import jdk.incubator.vector.VectorSpecies
 
+/** Arithmetic, comparisons and statistics for `Array[Int]`, as extension methods. Import `vecxt.all.*` to use them.
+  *
+  * An operator which changes an array in place has a name ending in `=`, such as `-=`. The others return a new array.
+  *
+  * Comparisons return an `Array[Boolean]` with one answer for each element, which can be combined with `&&`, `||` and
+  * `not`, or passed to `mask`. On arrays, `==` compares references, so use `=:=` instead.
+  *
+  * Caveat: `Int` results wrap on overflow, without an error. That applies to the sums, differences and dot product
+  * here, but not to the mean, variance and standard deviation, which are computed in `Double`.
+  *
+  * {{{
+  * val a = Array(4, 7, 1, 9)
+  * a.mask(a > 3 && a < 9) // => [4, 7]
+  * }}}
+  */
 object intarrays:
 
   private final val spi: VectorSpecies[Integer] = IntVector.SPECIES_PREFERRED
   private final val spd: VectorSpecies[java.lang.Double] = DoubleVector.SPECIES_PREFERRED
-  private final val spb = ByteVector.SPECIES_PREFERRED
   private final val spf = FloatVector.SPECIES_PREFERRED
 
   private final val spdl = spd.length()
-  private final val spbl = spb.length()
   private final val spfl = spf.length()
   private final val spil: Int = spi.length()
 
@@ -34,48 +46,131 @@ object intarrays:
     //
     // `@HotPath`, not `@Thin`: the expanded `logicalIdx` brings a loop with it, and the budget that matters is
     // `FreqInlineSize`. No `@AllocFree` — every one of them returns a fresh `Array[Boolean]`.
+    /** Whether each pair of matching elements are equal.
+      *
+      * {{{
+      * Array(1, 5, 9) =:= Array(4, 5, 6) // => [false, true, false]
+      * Array(1, 5) =:= Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     def =:=(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.EQ, num)
 
+    /** Whether each pair of matching elements differ. It has the lowest precedence of any operator, so put it in
+      * brackets before combining it.
+      *
+      * {{{
+      * Array(1, 5, 9) !:= Array(4, 5, 6) // => [true, false, true]
+      * Array(1, 5) !:= Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     def !:=(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.NE, num)
 
+    /** Whether each element is less than the matching element of `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) < Array(4, 5, 6) // => [true, false, false]
+      * Array(1, 5) < Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     def <(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.LT, num)
 
+    /** Whether each element is at most the matching element of `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) <= Array(4, 5, 6) // => [true, true, false]
+      * Array(1, 5) <= Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     def <=(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.LE, num)
 
+    /** Whether each element is greater than the matching element of `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) > Array(4, 5, 6) // => [false, false, true]
+      * Array(1, 5) > Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     def >(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.GT, num)
 
+    /** Whether each element is at least the matching element of `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) >= Array(4, 5, 6) // => [false, true, true]
+      * Array(1, 5) >= Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     def >=(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.GE, num)
 
     // The named aliases are `@Thin` rather than `@HotPath`: now that the operator forms above are emitted, each of
     // these is one real call and carries no loop of its own.
+    /** The same as `>=`, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).gte(Array(4, 5, 6)) // => [false, true, true]
+      * }}}
+      */
     @Thin
     def gte(num: Array[Int]): Array[Boolean] = >=(num)
 
+    /** The operator for less than or equal, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).lte(Array(4, 5, 6)) // => [true, true, false]
+      * }}}
+      */
     @Thin
     def lte(num: Array[Int]): Array[Boolean] = <=(num)
 
+    /** The operator for less than, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).lt(Array(4, 5, 6)) // => [true, false, false]
+      * }}}
+      */
     @Thin
     def lt(num: Array[Int]): Array[Boolean] = <(num)
 
+    /** The same as `>`, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).gt(Array(4, 5, 6)) // => [false, false, true]
+      * }}}
+      */
     @Thin
     def gt(num: Array[Int]): Array[Boolean] = >(num)
 
+    /** Compares matching elements of two arrays. The loop behind the comparisons with an array, which are simpler to
+      * use.
+      *
+      * {{{
+      * import jdk.incubator.vector.VectorOperators
+      * Array(1, 5, 9).logicalIdx(VectorOperators.GT, Array(4, 5, 6)) // => [false, false, true]
+      * }}}
+      *
+      * @param op
+      *   one of `EQ`, `NE`, `LT`, `LE`, `GT` and `GE`, written out at the call. Anything else does not compile.
+      * @param vec2
+      *   must be the same length as this array
+      * @throws VectorDimensionMismatch
+      *   if the lengths differ
+      */
     inline def logicalIdx(
         inline op: VectorOperators.Comparison,
         vec2: Array[Int]
     ): Array[Boolean] =
+      dimCheck(vec, vec2)
       val idx = new Array[Boolean](vec.length)
       var i = 0
 
@@ -125,42 +220,115 @@ object intarrays:
     end logicalIdx
 
     // The scalar-argument mirror of the block above, same reasoning throughout.
+    /** Whether each element equals `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) =:= 5 // => [false, true, false]
+      * }}}
+      */
     @HotPath
     def =:=(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.EQ, num)
 
+    /** Whether each element differs from `num`. It has the lowest precedence of any operator, so put it in brackets
+      * before combining it.
+      *
+      * {{{
+      * Array(1, 5, 9) !:= 5 // => [true, false, true]
+      * val a = Array(1, 5, 9)
+      * (a !:= 5) && (a < 9) // => [true, false, false]
+      * }}}
+      */
     @HotPath
     def !:=(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.NE, num)
 
+    /** Whether each element is less than `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) < 5 // => [true, false, false]
+      * }}}
+      */
     @HotPath
     def <(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.LT, num)
 
+    /** Whether each element is at most `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) <= 5 // => [true, true, false]
+      * }}}
+      */
     @HotPath
     def <=(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.LE, num)
 
+    /** Whether each element is greater than `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) > 5 // => [false, false, true]
+      * }}}
+      */
     @HotPath
     def >(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.GT, num)
 
+    /** Whether each element is at least `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) >= 5 // => [false, true, true]
+      * }}}
+      */
     @HotPath
     def >=(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.GE, num)
 
+    /** The same as `>=`, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).gte(5) // => [false, true, true]
+      * }}}
+      */
     @Thin
     def gte(num: Int): Array[Boolean] = >=(num)
 
+    /** The operator for less than or equal, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).lte(5) // => [true, true, false]
+      * }}}
+      */
     @Thin
     def lte(num: Int): Array[Boolean] = <=(num)
 
+    /** The operator for less than, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).lt(5) // => [true, false, false]
+      * }}}
+      */
     @Thin
     def lt(num: Int): Array[Boolean] = <(num)
 
+    /** The same as `>`, by name.
+      *
+      * {{{
+      * Array(1, 5, 9).gt(5) // => [false, false, true]
+      * }}}
+      */
     @Thin
     def gt(num: Int): Array[Boolean] = >(num)
 
+    /** Compares every element with `num`. The loop behind the comparisons with a number, which are simpler to use.
+      *
+      * {{{
+      * import jdk.incubator.vector.VectorOperators
+      * Array(1, 5, 9).logicalIdx(VectorOperators.GT, 5) // => [false, false, true]
+      * }}}
+      *
+      * @param op
+      *   one of `EQ`, `NE`, `LT`, `LE`, `GT` and `GE`, written out at the call. Anything else does not compile.
+      */
     inline def logicalIdx(
         inline op: VectorOperators.Comparison,
         num: Int
@@ -213,10 +381,18 @@ object intarrays:
       idx
     end logicalIdx
 
+    /** The difference between each element and the one before it. The first element is kept as it is.
+      *
+      * The result has the same length as the array, and its running total is the original array. Differences wrap on
+      * overflow. An empty array gives an empty array.
+      *
+      * {{{
+      * Array(3, 5, 4, 9).increments // => [3, 2, -1, 5]
+      * }}}
+      */
     @HotPath
     def increments: Array[Int] =
       val out = new Array[Int](vec.length)
-      val limit = spi.loopBound(vec.length - 2)
       // val inc = spil - 1
       // val maskInit = spi.maskAll(true).toArray()
       // maskInit(maskInit.length - 1) = false
@@ -233,16 +409,29 @@ object intarrays:
         out(i) = vec(i) - vec(i - 1)
         i = i + 1
       end while
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       out
 
     end increments
 
+    /** Repeats each position, counted from one, as many times as the count found there.
+      *
+      * A count of zero leaves its position out. Positions start at 1, so subtract 1 before using them as array indices.
+      *
+      * {{{
+      * Array(2, 0, 3).countsToIdx // => [1, 1, 3, 3, 3]
+      * Array(2, 0, 3).countsToIdx - 1 // => [0, 0, 2, 2, 2]
+      * Array(2, -1).countsToIdx // throws IllegalArgumentException
+      * }}}
+      *
+      * @throws java.lang.IllegalArgumentException
+      *   if a count is negative, or the counts add up to more than `Int.MaxValue`
+      */
     @HotPath
     def countsToIdx: Array[Int] =
-      var total = vec.sumSIMD
+      val out = new Array[Int](IntCounts.total(vec))
       var i = 0
-      val out = new Array[Int](total)
       var j = 0
       while i < vec.length do
         val count = vec(i)
@@ -258,6 +447,15 @@ object intarrays:
       out
     end countsToIdx
 
+    /** The sum of the elements, as an `Int`. Zero for an empty array.
+      *
+      * Caveat: a total too large for an `Int` wraps, without an error. [[mean]] adds up in `Double`, so it does not.
+      *
+      * {{{
+      * Array(1, 2, 3, 4).sumSIMD // => 10
+      * Array(Int.MaxValue, 1).sumSIMD // => -2147483648
+      * }}}
+      */
     @HotPath
     @AllocFree
     def sumSIMD: Int =
@@ -281,37 +479,93 @@ object intarrays:
     // The statistics surface is forwarders all the way down to `meanAndVarianceTwoPass`, which was already a plain
     // `def` and does the work. `inline` on the forwarders duplicated the chain into every caller to save calls that
     // C2 makes free anyway, each one being well inside `MaxInlineSize`.
+    /** The arithmetic mean, as a `Double`. NaN for an empty array.
+      *
+      * The sum is accumulated in `Double`, so it cannot overflow, and it is exact while it is below 2^53.
+      *
+      * {{{
+      * Array(1, 2, 4, 7).mean // => 3.5
+      * Array(Int.MaxValue, Int.MaxValue).mean == Int.MaxValue.toDouble // => true
+      * }}}
+      */
     @Thin
     def mean: Double =
       // Not `sumSIMD`, which overflows if the sum does not fit in an `Int`.
       StridedReductions.sumInDouble(vec, 0, vec.length, 1) / vec.length
     end mean
 
+    /** The population variance: the mean squared deviation from the mean. NaN for an empty array.
+      *
+      * Pass `VarianceMode.Sample` to divide by `n - 1` instead of `n`.
+      *
+      * {{{
+      * Array(2, 4, 4, 4, 5, 5, 7, 9).variance // => 4.0
+      * }}}
+      */
     @Thin
     def variance: Double = variance(VarianceMode.Population)
 
-    /** `@Thin` now that [[vecxt.MeanAndVariance]] has replaced the named tuple — see the history on
+    /** The variance, with a choice of divisor.
+      *
+      * {{{
+      * val a = Array(1, 3, 5)
+      * a.variance(VarianceMode.Sample) // => 4.0
+      * a.variance(VarianceMode.Population) == 8.0 / 3.0 // => true
+      * Array(5).variance(VarianceMode.Sample).isNaN // => true
+      * Array.empty[Int].variance(VarianceMode.Sample).isNaN // => true
+      * }}}
+      *
+      * `@Thin` now that [[vecxt.MeanAndVariance]] has replaced the named tuple — see the history on
       * `doublearrays.variance(mode)`, where C3 measured the tuple-destructuring version at 37 bytes against a 35-byte
       * `MaxInlineSize`.
       *
       * Not `@AllocFree`, unlike the `doublearrays` twin. The `intarrays` copy of `meanAndVarianceTwoPass` used to
       * allocate a scratch buffer per call; it no longer does, but this path has not been measured by D1 since, so the
       * annotation waits for that measurement.
+      *
+      * @param mode
+      *   `Population` divides by the number of elements, `n`. `Sample` divides by `n - 1`, so it gives NaN for a single
+      *   element
       */
     @Thin
     def variance(mode: VarianceMode): Double =
       meanAndVariance(mode).variance
 
+    /** The mean and the population variance together, which is cheaper than asking for each in turn.
+      *
+      * {{{
+      * val s = Array(2, 4, 4, 4, 5, 5, 7, 9).meanAndVariance
+      * s.mean // => 5.0
+      * s.variance // => 4.0
+      * }}}
+      */
     @Thin
     def meanAndVariance: MeanAndVariance =
       meanAndVariance(VarianceMode.Population)
 
+    /** The mean and the variance together, with a choice of divisor for the variance.
+      *
+      * {{{
+      * val s = Array(1, 3, 5).meanAndVariance(VarianceMode.Sample)
+      * s.mean // => 3.0
+      * s.variance // => 4.0
+      * }}}
+      *
+      * @param mode
+      *   `Population` divides by the number of elements, `n`. `Sample` divides by `n - 1`
+      */
     @Thin
     def meanAndVariance(mode: VarianceMode): MeanAndVariance =
       meanAndVarianceTwoPass(mode)
     end meanAndVariance
 
-    /** Two-pass variance. The squared-deviation pass is scalar with four independent `Double` accumulators.
+    /** The implementation of `meanAndVariance(mode)`, which is the name to use. This one exists on the JVM only.
+      *
+      * {{{
+      * Array(1, 3, 5).meanAndVarianceTwoPass(VarianceMode.Sample).variance // => 4.0
+      * }}}
+      *
+      * Two-pass variance. The squared-deviation pass is scalar with four independent `Double` accumulators.
       *
       * It replaced a SIMD loop that copied each group of Ints into a per-call `Array[Double]` scratch buffer to widen
       * them into `Double` lanes. That loop was bound by the scalar copy, not the FMA, and the buffer made every call
@@ -348,20 +602,57 @@ object intarrays:
       MeanAndVariance(μ, sumSqDiff / VarianceMode.denominator(n, mode))
     end meanAndVarianceTwoPass
 
+    /** The population standard deviation: the square root of `variance`.
+      *
+      * {{{
+      * Array(2, 4, 4, 4, 5, 5, 7, 9).std // => 2.0
+      * }}}
+      */
     @Thin
     def std: Double = std(VarianceMode.Population)
 
+    /** The standard deviation, with a choice of divisor for the variance.
+      *
+      * {{{
+      * Array(1, 3, 5).std(VarianceMode.Sample) // => 2.0
+      * }}}
+      *
+      * @param mode
+      *   `Population` divides by the number of elements, `n`. `Sample` divides by `n - 1`
+      */
     @Thin
     def std(mode: VarianceMode): Double =
       Math.sqrt(vec.variance(mode))
 
+    /** The same as `std`, the population standard deviation.
+      *
+      * {{{
+      * Array(2, 4, 4, 4, 5, 5, 7, 9).stdDev // => 2.0
+      * }}}
+      */
     @Thin
     def stdDev: Double = stdDev(VarianceMode.Population)
 
+    /** The same as `std(mode)`.
+      *
+      * {{{
+      * Array(1, 3, 5).stdDev(VarianceMode.Sample) // => 2.0
+      * }}}
+      */
     @Thin
     def stdDev(mode: VarianceMode): Double = std(mode)
 
-    /** Four independent accumulators, so consecutive multiply-adds do not wait on each other. Integer addition wraps
+    /** The dot product: the sum of the products of matching elements, as an `Int`.
+      *
+      * Caveat: products and sums too large for an `Int` wrap, without an error.
+      *
+      * {{{
+      * Array(1, 2, 3).dot(Array(4, 5, 6)) // => 32
+      * Array(65536, 1).dot(Array(65536, 7)) // => 7
+      * Array(1, 2, 3).dot(Array(4, 5)) // throws VectorDimensionMismatch
+      * }}}
+      *
+      * Four independent accumulators, so consecutive multiply-adds do not wait on each other. Integer addition wraps
       * exactly, so unlike the floating point reductions the result is bit-identical to the single-accumulator one.
       */
     @HotPath
@@ -399,6 +690,13 @@ object intarrays:
     // should hold, but this shape sits closer to `MaxInlineSize` (35) than anything else in the file — if C3 rejects
     // one of these three, the number it reports is the answer for the whole `dimCheck`-and-delegate population, not a
     // reason to put `inline` back.
+    /** Subtracts matching elements, into a new array. Differences wrap on overflow.
+      *
+      * {{{
+      * Array(5, 7, 9) - Array(1, 2, 3) // => [4, 5, 6]
+      * Array(5, 7, 9) - Array(1, 2) // throws VectorDimensionMismatch
+      * }}}
+      */
     @Thin
     def -(vec2: Array[Int]): Array[Int] =
       dimCheck(vec, vec2)
@@ -407,6 +705,14 @@ object intarrays:
       out
     end -
 
+    /** Subtracts `scalar` from every element, in place.
+      *
+      * {{{
+      * val a = Array(5, 7, 9)
+      * a -= 2
+      * a // => [3, 5, 7]
+      * }}}
+      */
     @HotPath
     @AllocFree
     def -=(scalar: Int): Unit =
@@ -427,6 +733,16 @@ object intarrays:
 
     end -=
 
+    /** Divides every element by `scalar`, into a new `Array[Double]`.
+      *
+      * This is floating point division: it does not truncate, and dividing by zero gives an infinity or NaN, not an
+      * exception.
+      *
+      * {{{
+      * Array(3, 4) / 2.0 // => [1.5, 2.0]
+      * Array(1, 0, -1) / 0.0 // => [Infinity, NaN, -Infinity]
+      * }}}
+      */
     @targetName("divideByDoubleScalar")
     def /(scalar: Double): Array[Double] =
       val result = new Array[Double](vec.length)
@@ -460,6 +776,19 @@ object intarrays:
 
     end /
 
+    /** Divides every element by `scalar`, into a new `Array[Float]`. Dividing by zero gives an infinity or NaN.
+      *
+      * Caveat: dividing by an `Int` chooses this overload, so it gives `Float` values, and does not truncate as `Int`
+      * division would. Each element is first rounded to the nearest `Float`, so one beyond 2^24 may change. Divide by a
+      * `Double` to avoid that.
+      *
+      * {{{
+      * Array(3, 4) / 2f // => [1.5, 2.0]
+      * Array(3, 4) / 2 // => [1.5, 2.0]
+      * (Array(16777217) / 1f)(0).toInt // => 16777216
+      * (Array(16777217) / 1.0)(0).toInt // => 16777217
+      * }}}
+      */
     def /(scalar: Float): Array[Float] =
       val result = new Array[Float](vec.length)
       val scalarFloatVec = FloatVector.broadcast(spf, scalar)
@@ -489,6 +818,18 @@ object intarrays:
       result
     end /
 
+    /** Multiplies every element by `scalar`, into a new `Array[Float]`.
+      *
+      * Caveat: this is the only product of an `Array[Int]` and a number, so multiplying by an `Int` gives `Float`
+      * values too, and there is no version for a `Double` variable. Each element is first rounded to the nearest
+      * `Float`, so one beyond 2^24 may change.
+      *
+      * {{{
+      * Array(1, 2, 3) * 1.5f // => [1.5, 3.0, 4.5]
+      * val doubled: Array[Float] = Array(1, 2, 3) * 2 // => [2.0, 4.0, 6.0]
+      * (Array(16777217) * 1f)(0).toInt // => 16777216
+      * }}}
+      */
     def *(scalar: Float): Array[Float] =
       val result = new Array[Float](vec.length)
       val scalarFloatVec = FloatVector.broadcast(spf, scalar)
@@ -519,6 +860,14 @@ object intarrays:
       result
     end *
 
+    /** Subtracts `scalar` from every element, into a new array.
+      *
+      * There is no `+` for a number: subtract its negative instead.
+      *
+      * {{{
+      * Array(5, 7, 9) - 2 // => [3, 5, 7]
+      * }}}
+      */
     @Thin
     def -(scalar: Int): Array[Int] =
       val out = vec.clone()
@@ -526,6 +875,15 @@ object intarrays:
       out
     end -
 
+    /** Subtracts matching elements of `vec2`, in place. `vec2` is not changed.
+      *
+      * {{{
+      * val a = Array(5, 7, 9)
+      * a -= Array(1, 2, 3)
+      * a // => [4, 5, 6]
+      * a -= Array(1, 2) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     @AllocFree
     def -=(vec2: Array[Int]): Unit =
@@ -546,6 +904,14 @@ object intarrays:
       end while
     end -=
 
+    /** Adds matching elements, into a new array. Sums wrap on overflow.
+      *
+      * {{{
+      * Array(1, 2, 3) + Array(10, 20, 30) // => [11, 22, 33]
+      * Array(Int.MaxValue, 1) + Array(1, 1) // => [-2147483648, 2]
+      * Array(1, 2, 3) + Array(10, 20) // throws VectorDimensionMismatch
+      * }}}
+      */
     @Thin
     def +(vec2: Array[Int]): Array[Int] =
       dimCheck(vec, vec2)
@@ -554,6 +920,15 @@ object intarrays:
       out
     end +
 
+    /** Adds matching elements of `vec2`, in place. `vec2` is not changed.
+      *
+      * {{{
+      * val a = Array(1, 2, 3)
+      * a += Array(10, 20, 30)
+      * a // => [11, 22, 33]
+      * a += Array(10, 20) // throws VectorDimensionMismatch
+      * }}}
+      */
     @HotPath
     @AllocFree
     def +=(vec2: Array[Int]): Unit =
@@ -574,6 +949,15 @@ object intarrays:
       end while
     end +=
 
+    /** The smallest element.
+      *
+      * Caveat: an empty array gives `Int.MaxValue`, not an exception.
+      *
+      * {{{
+      * Array(3, -1, 2).minSIMD // => -1
+      * Array.empty[Int].minSIMD == Int.MaxValue // => true
+      * }}}
+      */
     @HotPath
     @AllocFree
     def minSIMD =
@@ -594,6 +978,15 @@ object intarrays:
       temp
     end minSIMD
 
+    /** The largest element.
+      *
+      * Caveat: an empty array gives `Int.MinValue`, not an exception.
+      *
+      * {{{
+      * Array(3, -1, 2).maxSIMD // => 3
+      * Array.empty[Int].maxSIMD == Int.MinValue // => true
+      * }}}
+      */
     @HotPath
     @AllocFree
     def maxSIMD =
