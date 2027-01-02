@@ -1013,7 +1013,7 @@ object doublearrays:
     def `minClamp!`(floor: Double): Unit =
       vec.`clampOp!`(VectorOperators.LT, floor)
 
-    /** Clamps the values in the array to a specified range.
+    /** Clamps the values in the array to a specified range. If either bound is NaN, every result is NaN.
       * @param ceil
       *   The maximum value to clamp to.
       * @param floor
@@ -1024,30 +1024,33 @@ object doublearrays:
     @HotPath
     @AllocFree
     def `clamp!`(floor: Double, ceil: Double): Unit =
-      var i = 0
-      var vecCeil = DoubleVector.broadcast(spd, ceil)
-      var vecFloor = DoubleVector.broadcast(spd, floor)
-      val bound = spd.loopBound(vec.length)
+      // A NaN bound gives NaN, as in NumPy. The comparisons below are false for it, so they would ignore that bound.
+      if floor != floor || ceil != ceil then java.util.Arrays.fill(vec, Double.NaN)
+      else
+        var i = 0
+        var vecCeil = DoubleVector.broadcast(spd, ceil)
+        var vecFloor = DoubleVector.broadcast(spd, floor)
+        val bound = spd.loopBound(vec.length)
 
-      while i < bound do
-        val values = DoubleVector.fromArray(spd, vec, i)
-        // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
-        val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
-        // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
-        // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
-        raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
-        i += spdl
-      end while
+        while i < bound do
+          val values = DoubleVector.fromArray(spd, vec, i)
+          // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
+          val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
+          // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
+          // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
+          raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
+          i += spdl
+        end while
 
-      while i < vec.length do
-        val raised = if vec(i) < floor then floor else vec(i)
-        vec(i) = if raised > ceil then ceil else raised
-        i += 1
-      end while
-
+        while i < vec.length do
+          val raised = if vec(i) < floor then floor else vec(i)
+          vec(i) = if raised > ceil then ceil else raised
+          i += 1
+        end while
+      end if
     end `clamp!`
 
-    /** Clamps the values in the array to a specified range.
+    /** Clamps the values in the array to a specified range. If either bound is NaN, every result is NaN.
       * @param ceil
       *   The maximum value to clamp to.
       * @param floor
