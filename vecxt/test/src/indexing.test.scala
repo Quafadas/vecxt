@@ -142,11 +142,11 @@ class IndexingSuite extends FunSuite:
     for (name, v) <- List(
         ("column", m(::, 1)),
         ("row", m(1, ::)),
-        ("block", m(1 to 2, 1 until 3)),
-        ("index run", m(Array(1, 2), ::))
+        ("block", m(1 to 2, 1 until 3))
       )
     do assert(v.raw eq m.raw, name)
     end for
+    assert(!(m(Array(1, 2), ::).raw eq m.raw), "index array")
     m(::, 1)(2, 0) = 100.0
     assertEquals(m(2, 1), 100.0)
   }

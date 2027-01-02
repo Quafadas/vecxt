@@ -845,4 +845,25 @@ object NDArrayIntOps:
 
   end extension
 
+  // ── In-place ops on a selection ───────────────────────────────────────────
+  //
+  // Never called. They are exactly as specific as the in-place operators of `NDArray[Int]`, so `a(mask) += x` is
+  // ambiguous, and the compiler rewrites it to `a(mask) = a(mask) + x` (see `SelectedNDArray`). Without them it would change a
+  // copy and leave `a` alone, silently. Every in-place operator needs one.
+
+  extension (a: SelectedNDArray[Int])
+    @targetName("maskedIntAddArray")
+    inline def +=(b: NDArray[Int]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedIntAddNumber")
+    inline def +=(b: Int): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedIntSubtractArray")
+    inline def -=(b: NDArray[Int]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedIntSubtractNumber")
+    inline def -=(b: Int): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedIntMultiplyArray")
+    inline def *=(b: NDArray[Int]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("maskedIntMultiplyNumber")
+    inline def *=(b: Int): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+
 end NDArrayIntOps
