@@ -35,7 +35,10 @@ object JvmDoubleMatrix:
       val lda = if m.isDenseColMajor then m.rows else m.cols
       val ldb = if b.isDenseColMajor then b.rows else b.cols
 
-      if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
+      if m.numel == 0 || b.numel == 0 then
+        // Nothing to add up, and BLAS rejects the leading dimension of an empty operand.
+        ScaleOutput(c.raw, c.numel, beta)
+      else if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
         val mStr = if m.isDenseColMajor then "N" else "T"
         val bStr = if b.isDenseColMajor then "N" else "T"
         blas.dgemm(
@@ -164,8 +167,8 @@ object JvmDoubleMatrix:
       * BLAS rejects the call, and layouts exist that satisfy `stride == 1` while failing it: a broadcast column
       * (`colStride == 0`) repeats one column across the matrix, and no leading dimension expresses that. Broadcasts,
       * negative strides and doubly-strided views therefore fall to the elementwise loop, which reads through
-      * `linearIndex` and is correct for any layout at all. An empty matrix is routed there too, to keep a degenerate
-      * shape away from BLAS.
+      * `linearIndex` and is correct for any layout at all. An empty matrix never reaches BLAS, to keep a degenerate
+      * shape away from it: the result is then `beta * y`.
       *
       * ==beta == 0==
       *
@@ -173,6 +176,9 @@ object JvmDoubleMatrix:
       * infinities or uninitialised garbage is still valid input. The elementwise fallback branches on that explicitly
       * rather than evaluating `alpha * acc + 0.0 * y(i)`, which would propagate a `NaN` the BLAS path discards — the
       * two must agree on the same inputs, or which branch a layout happens to take becomes observable.
+      *
+      * For the same reason `alpha == 0` is handled before the layout is looked at. BLAS then reads neither `m` nor
+      * `vec`, so a `NaN` in them must not reach `y` through the elementwise loop.
       *
       * Unlike `matmulInPlace!` this does not reject a `y` aliasing `m.raw`; `dgemv` assumes they do not overlap, so
       * passing a `y` that shares storage with `m` is undefined and not checked for here.
@@ -211,11 +217,13 @@ object JvmDoubleMatrix:
       if y.length != m.rows then
         throw new IllegalArgumentException(s"Destination length ${y.length} != expected ${m.rows}")
       end if
-      val nonEmpty = m.rows > 0 && m.cols > 0
 
-      if nonEmpty && m.rowStride == 1 && m.colStride >= m.rows then
+      if m.numel == 0 || alpha == 0.0 then
+        // BLAS does not read `m` or `vec` if `alpha` is zero, so the loop below must not either.
+        ScaleOutput(y, m.rows, beta)
+      else if m.rowStride == 1 && m.colStride >= m.rows then
         blas.dgemv("N", m.rows, m.cols, alpha, m.raw, m.offset, m.colStride, vec, 0, 1, beta, y, 0, 1)
-      else if nonEmpty && m.colStride == 1 && m.rowStride >= m.cols then
+      else if m.colStride == 1 && m.rowStride >= m.cols then
         blas.dgemv("T", m.cols, m.rows, alpha, m.raw, m.offset, m.rowStride, vec, 0, 1, beta, y, 0, 1)
       else
         var i = 0

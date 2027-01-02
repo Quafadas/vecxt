@@ -15,8 +15,7 @@ import jdk.incubator.vector.*
   * `import vecxt.all.*`.
   *
   * The elementwise functions are in [[FloatMatrix]] and [[FloatMatrixElementwise]]. The notes of the first on results,
-  * views and empty matrices apply here too. JS and Native have the same methods, except for `colSums`, which is only on
-  * the JVM.
+  * views and empty matrices apply here too. JS and Native have the same methods.
   */
 object JvmFloatMatrix:
   export vecxt.FloatMatrixPlatformGuards.*
@@ -48,8 +47,7 @@ object JvmFloatMatrix:
       * a @@ a // throws MatrixDimensionMismatch
       * }}}
       *
-      * Caveat: an operand with no rows or no columns currently throws `IllegalArgumentException` from BLAS in most
-      * cases, where JS returns the empty or zero product.
+      * If `m.cols` is 0, there is nothing to add up, and the result is `m.rows` by `b.cols` zeros.
       *
       * @param b
       *   a matrix with `m.cols` rows
@@ -101,7 +99,8 @@ object JvmFloatMatrix:
       * }}}
       *
       * `c` must not share its array with `m` or `b`: the result is then wrong, and differs between platforms. With
-      * `beta == 0.0f`, the old values of `c` are not read, so they may be NaN.
+      * `beta == 0.0f`, the old values of `c` are not read, so they may be NaN. If `m` or `b` has no elements, only
+      * `beta * c` is left.
       *
       * @param c
       *   the destination, which must be `m.rows` by `b.cols` and dense column-major. A matrix from `Matrix.zeros` is.
@@ -118,7 +117,10 @@ object JvmFloatMatrix:
       val lda = if m.isDenseColMajor then m.rows else m.cols
       val ldb = if b.isDenseColMajor then b.rows else b.cols
 
-      if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
+      if m.numel == 0 || b.numel == 0 then
+        // Nothing to add up, and BLAS rejects the leading dimension of an empty operand.
+        ScaleOutput(c.raw, c.numel, beta)
+      else if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
         val mStr = if m.isDenseColMajor then "N" else "T"
         val bStr = if b.isDenseColMajor then "N" else "T"
         blas.sgemm(
@@ -213,6 +215,8 @@ object JvmFloatMatrix:
       *
       * @throws vecxt.MatrixDimensionMismatch
       *   if the shapes differ
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     @targetName("matmulFloatElementWiseInPlace")
     def *:*=(bmat: Matrix[Boolean]): Unit =
@@ -266,7 +270,8 @@ object JvmFloatMatrix:
       * }}}
       *
       * Despite the name, this changes `y` and not `m`. `y` must not be the same array as `vec` or `m.raw`. With
-      * `beta == 0.0f`, the old values of `y` are not read, so they may be NaN.
+      * `beta == 0.0f`, the old values of `y` are not read, so they may be NaN. With `alpha == 0.0f`, `m` and `vec` are
+      * not read, whatever the layout, so a NaN in them does not reach `y`.
       *
       * @param vec
       *   the vector to multiply by; must have length `m.cols`
@@ -283,11 +288,13 @@ object JvmFloatMatrix:
       if y.length != m.rows then
         throw new IllegalArgumentException(s"Destination length ${y.length} != expected ${m.rows}")
       end if
-      val nonEmpty = m.rows > 0 && m.cols > 0
 
-      if nonEmpty && m.rowStride == 1 && m.colStride >= m.rows then
+      if m.numel == 0 || alpha == 0.0f then
+        // BLAS does not read `m` or `vec` if `alpha` is zero, so the loop below must not either.
+        ScaleOutput(y, m.rows, beta)
+      else if m.rowStride == 1 && m.colStride >= m.rows then
         blas.sgemv("N", m.rows, m.cols, alpha, m.raw, m.offset, m.colStride, vec, 0, 1, beta, y, 0, 1)
-      else if nonEmpty && m.colStride == 1 && m.rowStride >= m.cols then
+      else if m.colStride == 1 && m.rowStride >= m.cols then
         blas.sgemv("T", m.cols, m.rows, alpha, m.raw, m.offset, m.rowStride, vec, 0, 1, beta, y, 0, 1)
       else
         var i = 0
@@ -331,6 +338,8 @@ object JvmFloatMatrix:
       * val m = Matrix.fromRows(Array(1.0f, 2.0f, 3.0f), Array(4.0f, 5.0f, 6.0f))
       * m.*(Array(1.0f, 0.0f, 1.0f), 0.5f) // => [2.0, 5.0]
       * }}}
+      *
+      * With `alpha == 0.0f` the result is all zeros, even if `m` or `vec` contains NaN.
       *
       * @throws java.lang.IllegalArgumentException
       *   if `vec.length` is not `m.cols`
@@ -438,6 +447,8 @@ object JvmFloatMatrix:
       *   `m.T += values`.
       * @throws java.lang.AssertionError
       *   if `arr.length` is not `m.cols`
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     @targetName("floatmatrixAddVectorInPlace")
     def +=(arr: Array[Float]): Unit =
@@ -563,6 +574,8 @@ object JvmFloatMatrix:
       *   one value for each column
       * @throws java.lang.AssertionError
       *   if `arr.length` is not `m.cols`
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     @targetName("floatmatrixSubVectorInPlace")
     def -=(arr: Array[Float]): Unit =
@@ -652,8 +665,9 @@ object JvmFloatMatrix:
       * m // => [[12.0, 13.0], [4.0, 5.0]]
       * }}}
       *
-      * Caveat: if several elements of `m` are the same storage (a broadcast, with a stride of zero), the number of
-      * times that it is changed is not specified, and differs between platforms.
+      * @throws vecxt.UnsupportedLayoutException
+      *   if several elements of `m` are the same storage (a broadcast, with a stride of zero). Use `m + n`, or
+      *   `deepCopy` first.
       */
     @targetName("floatmatrixAddScalarInPlace")
     def +=(n: Float): Unit =
@@ -728,7 +742,7 @@ object JvmFloatMatrix:
 
     end +=
 
-    /** Subtracts `n` from every element of `m`, in place. The caveat on `+=` about shared elements applies here too.
+    /** Subtracts `n` from every element of `m`, in place. Like `+=`, it rejects a broadcast matrix.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
@@ -794,7 +808,7 @@ object JvmFloatMatrix:
 
     end -=
 
-    /** Multiplies every element of `m` by `d`, in place.
+    /** Multiplies every element of `m` by `d`, in place. Like `+=`, it rejects a broadcast matrix.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
@@ -1079,6 +1093,9 @@ object JvmFloatMatrix:
       * 2.0f *= m
       * m // => [[2.0, 4.0], [8.0, 16.0]]
       * }}}
+      *
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def *=(m: Matrix[Float]): Unit = m *= d
 
@@ -1092,6 +1109,9 @@ object JvmFloatMatrix:
       * 2.0f += m
       * m // => [[3.0, 4.0], [6.0, 10.0]]
       * }}}
+      *
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(m: Matrix[Float]): Unit = m += d
 
@@ -1107,6 +1127,9 @@ object JvmFloatMatrix:
       * 2.0f -= m
       * m // => [[1.0, 0.0], [-2.0, -6.0]]
       * }}}
+      *
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def -=(m: Matrix[Float]): Unit =
       inPlaceMatCheck(m)
@@ -1131,6 +1154,9 @@ object JvmFloatMatrix:
       * 2.0f /= m
       * m // => [[2.0, 1.0], [0.5, 0.25]]
       * }}}
+      *
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def /=(m: Matrix[Float]): Unit =
       inPlaceMatCheck(m)
