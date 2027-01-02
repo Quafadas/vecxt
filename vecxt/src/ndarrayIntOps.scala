@@ -12,8 +12,7 @@ import vecxt.ndarrayOps.sameAndContiguousMemoryLayout
   * These rules hold for every operation here:
   *
   *   - Two arrays must have the same shape. Shapes are not broadcast for you: call `broadcastTo` or `broadcastPair`
-  *     first. Unlike `NDArray[Double]` and `NDArray[Float]`, this currently applies to 0-d arrays too, so
-  *     `a + NDArray.scalar(1)` throws. Write `a + 1`.
+  *     first. The one exception is a 0-d array, which acts as a number.
   *   - Arithmetic is that of `Int`: it wraps around on overflow without an error, and division drops the remainder.
   *   - Every operation works on any layout, including slices, transposes, reversed and broadcast views. The exceptions
   *     are `+=`, `-=` and `*=`, which need a contiguous array on the left.
@@ -29,7 +28,7 @@ import vecxt.ndarrayOps.sameAndContiguousMemoryLayout
   *
   * val perRow = NDArray(Array(10, 20), Array(2, 1))
   * a + perRow.broadcastTo(a.shape) // => [[11, 12, 13], [24, 25, 26]]
-  * a + NDArray.scalar(1) // throws ShapeMismatchException
+  * a + NDArray.scalar(1) // => [[2, 3, 4], [5, 6, 7]]
   * }}}
   */
 object NDArrayIntOps:
@@ -75,6 +74,10 @@ object NDArrayIntOps:
   )
   private def divideFromNumber(s: Int, a: NDArray[Int]): NDArray[Int] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.divide(y, py, sy, x, px, sx, out, po, len)
+  )
+
+  private def remainderFromNumber(s: Int, a: NDArray[Int]): NDArray[Int] = zipNumber(a, Array(s))(
+    (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.remainder(y, py, sy, x, px, sx, out, po, len)
   )
 
   private def greaterNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
@@ -170,7 +173,8 @@ object NDArrayIntOps:
 
     // ── Binary ops (same shape required) ──────────────────────────────────
 
-    /** Adds two arrays of the same shape, element by element. A sum that overflows wraps around.
+    /** Adds two arrays of the same shape, element by element. If either is 0-d, its value is added to every element of
+      * the other. A sum that overflows wraps around.
       *
       * {{{
       * val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
@@ -180,48 +184,57 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntAdd")
     def +(b: NDArray[Int]): NDArray[Int] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Binary op + requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryOp(a.data, b.data, _ + _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else addViews(a, b)
+      if a.ndim == 0 then b + a.data(a.offset)
+      else if b.ndim == 0 then a + b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Binary op + requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryOp(a.data, b.data, _ + _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else addViews(a, b)
+        end if
       end if
     end +
 
-    /** Subtracts `b` from this array, element by element.
+    /** Subtracts `b` from this array, element by element. Either may be 0-d, which acts as a number.
       *
       * {{{
       * val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
       * a.slice(1, 1, 3) - a.slice(1, 0, 2) // => [[1, 1], [1, 1]]
+      * NDArray.scalar(10) - a // => [[9, 8, 7], [6, 5, 4]]
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntSub")
     def -(b: NDArray[Int]): NDArray[Int] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Binary op - requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryOp(a.data, b.data, _ - _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else subtractViews(a, b)
+      if a.ndim == 0 then a.data(a.offset) - b
+      else if b.ndim == 0 then a - b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Binary op - requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryOp(a.data, b.data, _ - _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else subtractViews(a, b)
+        end if
       end if
     end -
 
-    /** Multiplies two arrays of the same shape, element by element. This is not matrix multiplication. A product that
-      * overflows wraps around.
+    /** Multiplies two arrays of the same shape, element by element. This is not matrix multiplication. Either array may
+      * be 0-d, which acts as a number. A product that overflows wraps around.
       *
       * {{{
       * val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
@@ -229,23 +242,27 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntMul")
     def *(b: NDArray[Int]): NDArray[Int] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Binary op * requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryOp(a.data, b.data, _ * _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else multiplyViews(a, b)
+      if a.ndim == 0 then b * a.data(a.offset)
+      else if b.ndim == 0 then a * b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Binary op * requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryOp(a.data, b.data, _ * _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else multiplyViews(a, b)
+        end if
       end if
     end *
 
-    /** Divides this array by `b`, element by element, rounding towards zero.
+    /** Divides this array by `b`, element by element, rounding towards zero. Either may be 0-d, which acts as a number.
       *
       * {{{
       * NDArray(Array(7, -7, 9), Array(3)) / NDArray(Array(2, 2, 3), Array(3)) // => [3, -3, 3]
@@ -253,47 +270,56 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       * @throws java.lang.ArithmeticException
       *   if any element of `b` is zero
       */
     @targetName("ndIntDiv")
     def /(b: NDArray[Int]): NDArray[Int] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Binary op / requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryOp(a.data, b.data, _ / _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else divideViews(a, b)
+      if a.ndim == 0 then a.data(a.offset) / b
+      else if b.ndim == 0 then a / b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Binary op / requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryOp(a.data, b.data, _ / _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else divideViews(a, b)
+        end if
       end if
     end /
 
     /** The remainder of dividing this array by `b`, element by element. It has the sign of the element of this array,
-      * not of `b`, which differs from `%` in NumPy.
+      * not of `b`, which differs from `%` in NumPy. Either array may be 0-d, which acts as a number.
       *
       * {{{
       * NDArray(Array(7, -7, 9), Array(3)) % NDArray(Array(3, 3, -5), Array(3)) // => [1, -1, 4]
+      * NDArray.scalar(7) % NDArray(Array(2, 4, -5), Array(3)) // => [1, 3, 2]
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       * @throws java.lang.ArithmeticException
       *   if any element of `b` is zero
       */
     @targetName("ndIntMod")
     def %(b: NDArray[Int]): NDArray[Int] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Binary op % requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryOp(a.data, b.data, _ % _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else remainderViews(a, b)
+      if a.ndim == 0 then remainderFromNumber(a.data(a.offset), b)
+      else if b.ndim == 0 then a % b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Binary op % requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryOp(a.data, b.data, _ % _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else remainderViews(a, b)
+        end if
       end if
     end %
 
@@ -387,7 +413,7 @@ object NDArrayIntOps:
 
     // ── In-place binary ops ────────────────────────────────────────────────
 
-    /** Adds `b` to this array in place, element by element.
+    /** Adds `b` to this array in place, element by element. If `b` is 0-d, its value is added to every element.
       *
       * This writes to `data`, so every array that shares it changes too. `b` may be a view of this same array. This
       * array must be contiguous: dense and covering all of `data`, in column-major or row-major order. To change a
@@ -415,30 +441,34 @@ object NDArrayIntOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and `b` is not 0-d
       */
     @targetName("ndIntAddAssign")
     def +=(b: NDArray[Int]): Unit =
-      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
-      end if
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"In-place += requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo to align shapes first."
-        )
-      end if
-      if sameAndContiguousMemoryLayout(a, b) then
-        val n = a.numel
-        var i = 0
-        while i < n do
-          a.data(i) += b.data(i)
-          i += 1
-        end while
-      else addInPlace(a, b)
+      if b.ndim == 0 then a += b.data(b.offset)
+      else
+        if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
+        end if
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"In-place += requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo to align shapes first."
+          )
+        end if
+        if sameAndContiguousMemoryLayout(a, b) then
+          val n = a.numel
+          var i = 0
+          while i < n do
+            a.data(i) += b.data(i)
+            i += 1
+          end while
+        else addInPlace(a, b)
+        end if
       end if
     end +=
 
-    /** Subtracts `b` from this array in place, element by element. The rules for memory are those of `+=`.
+    /** Subtracts `b` from this array in place, element by element. A 0-d `b` acts as a number. The rules for memory are
+      * those of `+=`.
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3), Array(3))
@@ -449,30 +479,34 @@ object NDArrayIntOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and `b` is not 0-d
       */
     @targetName("ndIntSubAssign")
     def -=(b: NDArray[Int]): Unit =
-      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
-      end if
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"In-place -= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo to align shapes first."
-        )
-      end if
-      if sameAndContiguousMemoryLayout(a, b) then
-        val n = a.numel
-        var i = 0
-        while i < n do
-          a.data(i) -= b.data(i)
-          i += 1
-        end while
-      else subtractInPlace(a, b)
+      if b.ndim == 0 then a -= b.data(b.offset)
+      else
+        if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
+        end if
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"In-place -= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo to align shapes first."
+          )
+        end if
+        if sameAndContiguousMemoryLayout(a, b) then
+          val n = a.numel
+          var i = 0
+          while i < n do
+            a.data(i) -= b.data(i)
+            i += 1
+          end while
+        else subtractInPlace(a, b)
+        end if
       end if
     end -=
 
-    /** Multiplies this array by `b` in place, element by element. The rules for memory are those of `+=`.
+    /** Multiplies this array by `b` in place, element by element. A 0-d `b` acts as a number. The rules for memory are
+      * those of `+=`.
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3), Array(3))
@@ -483,26 +517,29 @@ object NDArrayIntOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and `b` is not 0-d
       */
     @targetName("ndIntMulAssign")
     def *=(b: NDArray[Int]): Unit =
-      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
-      end if
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"In-place *= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo to align shapes first."
-        )
-      end if
-      if sameAndContiguousMemoryLayout(a, b) then
-        val n = a.numel
-        var i = 0
-        while i < n do
-          a.data(i) *= b.data(i)
-          i += 1
-        end while
-      else multiplyInPlace(a, b)
+      if b.ndim == 0 then a *= b.data(b.offset)
+      else
+        if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
+        end if
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"In-place *= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo to align shapes first."
+          )
+        end if
+        if sameAndContiguousMemoryLayout(a, b) then
+          val n = a.numel
+          var i = 0
+          while i < n do
+            a.data(i) *= b.data(i)
+            i += 1
+          end while
+        else multiplyInPlace(a, b)
+        end if
       end if
     end *=
 
@@ -573,7 +610,8 @@ object NDArrayIntOps:
 
     // ── Comparison ops (array vs array) ───────────────────────────────────
 
-    /** A mask that is true where an element is greater than the element of `b` in the same place.
+    /** A mask that is true where an element is greater than the element of `b` in the same place. Either array may be
+      * 0-d, which acts as a number.
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3), Array(3))
@@ -581,23 +619,28 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntGt")
     def >(b: NDArray[Int]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Comparison > requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryCompare(a.data, b.data, _ > _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else greaterViews(a, b)
+      if a.ndim == 0 then b < a.data(a.offset)
+      else if b.ndim == 0 then a > b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Comparison > requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryCompare(a.data, b.data, _ > _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else greaterViews(a, b)
+        end if
       end if
     end >
 
-    /** A mask that is true where an element is less than the element of `b` in the same place.
+    /** A mask that is true where an element is less than the element of `b` in the same place. Either array may be 0-d,
+      * which acts as a number.
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3), Array(3))
@@ -605,23 +648,28 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntLt")
     def <(b: NDArray[Int]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Comparison < requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryCompare(a.data, b.data, _ < _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else greaterViews(b, a)
+      if a.ndim == 0 then b > a.data(a.offset)
+      else if b.ndim == 0 then a < b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Comparison < requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryCompare(a.data, b.data, _ < _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else greaterViews(b, a)
+        end if
       end if
     end <
 
-    /** A mask that is true where an element is greater than or equal to the element of `b` in the same place.
+    /** A mask that is true where an element is greater than or equal to the element of `b` in the same place. Either
+      * array may be 0-d, which acts as a number.
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3), Array(3))
@@ -629,23 +677,28 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntGe")
     def >=(b: NDArray[Int]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Comparison >= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryCompare(a.data, b.data, _ >= _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else greaterOrEqualViews(a, b)
+      if a.ndim == 0 then b <= a.data(a.offset)
+      else if b.ndim == 0 then a >= b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Comparison >= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryCompare(a.data, b.data, _ >= _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else greaterOrEqualViews(a, b)
+        end if
       end if
     end >=
 
-    /** A mask that is true where an element is less than or equal to the element of `b` in the same place.
+    /** A mask that is true where an element is less than or equal to the element of `b` in the same place. Either array
+      * may be 0-d, which acts as a number.
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3), Array(3))
@@ -653,23 +706,28 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntLe")
     def <=(b: NDArray[Int]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Comparison <= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryCompare(a.data, b.data, _ <= _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else greaterOrEqualViews(b, a)
+      if a.ndim == 0 then b >= a.data(a.offset)
+      else if b.ndim == 0 then a <= b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Comparison <= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryCompare(a.data, b.data, _ <= _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else greaterOrEqualViews(b, a)
+        end if
       end if
     end <=
 
-    /** A mask that is true where an element is equal to the element of `b` in the same place.
+    /** A mask that is true where an element is equal to the element of `b` in the same place. Either array may be 0-d,
+      * which acts as a number.
       *
       * Use this and not `==`, which for two arrays only asks whether they are the same object.
       *
@@ -680,23 +738,28 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntEq")
     def =:=(b: NDArray[Int]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Comparison =:= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryCompare(a.data, b.data, _ == _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else equalViews(a, b)
+      if a.ndim == 0 then b =:= a.data(a.offset)
+      else if b.ndim == 0 then a =:= b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Comparison =:= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryCompare(a.data, b.data, _ == _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else equalViews(a, b)
+        end if
       end if
     end =:=
 
-    /** A mask that is true where an element is not equal to the element of `b` in the same place.
+    /** A mask that is true where an element is not equal to the element of `b` in the same place. Either array may be
+      * 0-d, which acts as a number.
       *
       * The name ends in `=`, so Scala gives it the lowest precedence, that of an assignment. Put it in parentheses when
       * combining masks: `(a !:= b) && mask`.
@@ -707,19 +770,23 @@ object NDArrayIntOps:
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     @targetName("ndIntNe")
     def !:=(b: NDArray[Int]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
-        throw ShapeMismatchException(
-          s"Comparison !:= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
-            "Use broadcastTo or broadcastPair to align shapes first."
-        )
-      end if
-      if a.isColMajor && b.isColMajor then
-        mkNDArray(flatBinaryCompare(a.data, b.data, _ != _), a.shape.clone(), colMajorStrides(a.shape), 0)
-      else notEqualViews(a, b)
+      if a.ndim == 0 then b !:= a.data(a.offset)
+      else if b.ndim == 0 then a !:= b.data(b.offset)
+      else
+        if !sameShape(a.shape, b.shape) then
+          throw ShapeMismatchException(
+            s"Comparison !:= requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
+              "Use broadcastTo or broadcastPair to align shapes first."
+          )
+        end if
+        if a.isColMajor && b.isColMajor then
+          mkNDArray(flatBinaryCompare(a.data, b.data, _ != _), a.shape.clone(), colMajorStrides(a.shape), 0)
+        else notEqualViews(a, b)
+        end if
       end if
     end !:=
 
