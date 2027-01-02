@@ -94,6 +94,38 @@ class ClampSuite extends munit.FunSuite:
     assertVecEquals(v1.clampMin(2.0), v1.minClamp(2.0))
   }
 
+  // Lengths 0..40 cover every vector-body / scalar-tail split.
+  test("the in-place clamps have both names on every platform, and match the copying ones") {
+    val pool = Array(-5.0, 1.0, 2.5, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    def inPlace[A](a: Array[A])(f: Array[A] => Unit): List[String] =
+      val out = a.clone
+      f(out)
+      out.toList.map(_.toString)
+    end inPlace
+    for
+      n <- 0 to 40
+      bound <- List(2.0, Double.NaN)
+    do
+      val d = Array.tabulate(n)(i => pool((i * 3 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      val boundF = bound.toFloat
+      // Compared as text, so that NaN equals NaN.
+      val dMin = d.clampMin(bound).toList.map(_.toString)
+      val dMax = d.clampMax(bound).toList.map(_.toString)
+      val fMin = f.clampMin(boundF).toList.map(_.toString)
+      val fMax = f.clampMax(boundF).toList.map(_.toString)
+      val clue = s"n=$n, bound=$bound"
+      assertEquals(inPlace(d)(_.`clampMin!`(bound)), dMin, clue)
+      assertEquals(inPlace(d)(_.`minClamp!`(bound)), dMin, clue)
+      assertEquals(inPlace(d)(_.`clampMax!`(bound)), dMax, clue)
+      assertEquals(inPlace(d)(_.`maxClamp!`(bound)), dMax, clue)
+      assertEquals(inPlace(f)(_.`clampMin!`(boundF)), fMin, clue)
+      assertEquals(inPlace(f)(_.`minClamp!`(boundF)), fMin, clue)
+      assertEquals(inPlace(f)(_.`clampMax!`(boundF)), fMax, clue)
+      assertEquals(inPlace(f)(_.`maxClamp!`(boundF)), fMax, clue)
+    end for
+  }
+
   test("empty array should work with both clamp methods") {
     val empty = Array[Double]()
     val clampedMax = empty.clampMax(5.0)

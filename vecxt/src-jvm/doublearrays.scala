@@ -917,6 +917,17 @@ object doublearrays:
     def `maxClamp!`(ceil: Double): Unit =
       vec.`clampOp!`(VectorOperators.GT, ceil)
 
+    /** Limits each element to a maximum, in place. The same as `maxClamp!`.
+      *
+      * {{{
+      * val a = Array(1.0, 8.0, 3.0)
+      * a.`clampMax!`(5.0)
+      * a // => [1.0, 5.0, 3.0]
+      * }}}
+      */
+    @Thin
+    def `clampMax!`(ceil: Double): Unit = vec.`maxClamp!`(ceil)
+
     /** Clamps the values in the array to a minimum value. If it is NaN, every result is NaN.
       *
       * @param ceil
@@ -942,6 +953,17 @@ object doublearrays:
     @HotPath
     def `minClamp!`(floor: Double): Unit =
       vec.`clampOp!`(VectorOperators.LT, floor)
+
+    /** Limits each element to a minimum, in place. The same as `minClamp!`.
+      *
+      * {{{
+      * val a = Array(1.0, 8.0, 3.0)
+      * a.`clampMin!`(2.0)
+      * a // => [2.0, 8.0, 3.0]
+      * }}}
+      */
+    @Thin
+    def `clampMin!`(floor: Double): Unit = vec.`minClamp!`(floor)
 
     /** Clamps the values in the array to a specified range. If either bound is NaN, every result is NaN.
       * @param ceil
@@ -1365,7 +1387,7 @@ object doublearrays:
     end /
 
     @HotPath
-    def /=(d: Double): Array[Double] =
+    def /=(d: Double): Unit =
       val broadcast = DoubleVector.broadcast(spd, d)
       var i = 0
       val bound = spd.loopBound(vec.length)
@@ -1381,7 +1403,6 @@ object doublearrays:
         vec(i) = vec(i) / d
         i = i + 1
       end while
-      vec
     end /=
 
     /** Segment overload of [[/=]]: divides `len` elements starting at `from` in place by `d`. */

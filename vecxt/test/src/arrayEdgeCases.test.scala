@@ -72,4 +72,19 @@ class ArrayEdgeCasesSuite extends munit.FunSuite:
       assertNaN(Array.fill(n)(other.toFloat).updated(at, Float.NaN).logSumExp.toDouble, clue)
     end for
   }
+
+  // It used to return the array on the JVM and JS, and nothing on Native.
+  test("/= with a scalar divides in place and returns Unit, as the other in-place operators do") {
+    def isUnit[A](result: A)(using A =:= Unit): Unit = ()
+    for n <- 0 to 35 do
+      val a = Array.tabulate(n)(_ + 0.1)
+      val want = a.map(_ / 3.0).toList
+      isUnit(a /= 3.0)
+      assertEquals(a.toList, want, s"Double, length $n")
+      val f = Array.tabulate(n)(_ + 0.1f)
+      val wantF = f.map(x => (x / 3.0f).toFloat).toList
+      isUnit(f /= 3.0f)
+      assertEquals(f.toList, wantF, s"Float, length $n")
+    end for
+  }
 end ArrayEdgeCasesSuite
