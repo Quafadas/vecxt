@@ -575,12 +575,12 @@ object FloatMatrix:
     def mean: Float =
       if m.hasSimpleContiguousMemoryLayout then m.sumSIMD / (m.rows * m.cols)
       else
-        var acc = 0.0f
+        var acc = 0.0 // a `Float` stops growing at 2^24 when the elements are about 1
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           acc += m.raw(idx)
         }
-        acc / (m.rows * m.cols)
+        (acc / (m.rows * m.cols)).toFloat
       end if
     end mean
 
@@ -632,9 +632,8 @@ object FloatMatrix:
 
     /** The sum of all the elements. The same as [[sum]]. Zero for a matrix without elements.
       *
-      * A `Float` holds about 7 significant digits, so the sum of many elements is inexact. How inexact depends on the
-      * layout and the platform: the sum of a dense matrix is accumulated in `Double` on JS and Native, and everything
-      * else in `Float`.
+      * The elements are added up in `Double`, and the sum is rounded to `Float` at the end. The exception is a dense
+      * matrix on the JVM, which is added up in `Float` with SIMD, so the sum of many elements is less exact there.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0f, 2.0f, 3.0f), Array(4.0f, 5.0f, 6.0f))
@@ -645,20 +644,21 @@ object FloatMatrix:
     def sumSIMD: Float =
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.sum(m.raw)
       else
-        var acc = 0.0f
+        var acc = 0.0 // a `Float` stops growing at 2^24 when the elements are about 1
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           acc += m.raw(idx)
         }
-        acc
+        acc.toFloat
       end if
     end sumSIMD
 
     /** The Frobenius norm, which is the square root of the sum of the squares of all the elements.
       *
-      * Caveat: on the JVM, and for a view on every platform, the squares are added up as `Float`. The result is then
-      * infinity if an element is above about `1.8e19` in size, and zero if all of them are below about `1e-23`,
-      * although the norm itself fits in a `Float`. A dense matrix is scaled to avoid this on JS and Native.
+      * Caveat: for a dense matrix on the JVM, the squares are added up as `Float`. The result is then infinity if an
+      * element is above about `1.8e19` in size, and zero if all of them are below about `1e-23`, although the norm
+      * itself fits in a `Float`. There, `m.toNDArray.norm` gives the norm. Views, and every matrix on JS and Native, do
+      * not have this problem.
       *
       * {{{
       * Matrix.fromRows(Array(1.0f, 1.0f), Array(1.0f, 1.0f)).norm // => 2.0
@@ -668,12 +668,13 @@ object FloatMatrix:
     def norm: Float =
       if m.hasSimpleContiguousMemoryLayout then vecxt.all.norm(m.raw)
       else
-        var acc = 0.0f
+        var acc = 0.0 // a `Float` stops growing at 2^24 when the elements are about 1
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
-          acc += m.raw(idx) * m.raw(idx)
+          val x = m.raw(idx).toDouble
+          acc += x * x
         }
-        Math.sqrt(acc.toDouble).toFloat
+        Math.sqrt(acc).toFloat
       end if
     end norm
 

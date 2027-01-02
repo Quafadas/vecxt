@@ -603,7 +603,10 @@ object floatarrays:
 
     def stdDev(mode: VarianceMode): Float = std(mode)
 
-    def norm: Float = blas.snrm2(vec.length, vec.toFloat32, 1)
+    /** The Euclidean norm. The squares are added up in `Double`: `snrm2` in `@stdlib` uses single precision, and gives
+      * 4096 for any number of ones above 2^24.
+      */
+    def norm: Float = Math.sqrt(JsNativeReductions.sumSqDevF(vec, 0.0)).toFloat
 
     def dot(v1: Array[Float]): Float =
       dimCheck(vec, v1)
