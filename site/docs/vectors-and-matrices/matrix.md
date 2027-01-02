@@ -145,6 +145,9 @@ on vecxt's own kernel (SIMD on the JVM, plain loops on JS and Native), and the o
 Overflow wraps silently, as it does for `Int` arithmetic everywhere else. If an entry of the result might not fit in an
 `Int`, multiply as `Matrix[Double]`, which is exact up to 2^53.
 
+`+`, `-` and `*`, with another `Matrix[Int]` of the same shape or with an `Int`, work element by element, and `+=`, `-=`
+and `*=` do so in place. `*` is not the matrix product. They wrap on overflow too.
+
 Division by a `Double` or `Float`, the comparisons `<`, `<=`, `>` and `>=` with an `Int`, masking with `*:*` and
 `*:*=`, and `sum`, `max`, `min` and `product`, of everything or along a dimension, are on every platform too.
 

@@ -101,6 +101,12 @@ class BroadcastInPlaceSuite extends FunSuite:
 
   test("any element type") {
     def check(name: String)(f: Matrix[Int] => Unit)(using munit.Location) = rejects(name, Array(1, 2, 3))(f)
+    check("+= number")(_ += 1)
+    check("-= number")(_ -= 1)
+    check("*= number")(_ *= 2)
+    check("+= matrix")(m => m += m.deepCopy)
+    check("-= matrix")(m => m -= m.deepCopy)
+    check("*= matrix")(m => m *= m.deepCopy)
     check("update by mask")(m => m(mask(m)) = 5)
     check("update by function")(m => m((i: Int) => i > 1) = 5)
     check("updateInPlace, row")(m => m.updateInPlace(Array(0), ::, Array.fill(m.cols)(5)))
