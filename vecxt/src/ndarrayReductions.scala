@@ -122,6 +122,9 @@ object NDArrayReductions:
     val bestVals = new Array[Double](outN)
     java.util.Arrays.fill(bestVals, initial)
     val outIdx = new Array[Int](outN)
+    // There is no position to give. -1, as for `argmax` and `argmin` of a whole array with no elements.
+    if a.shape(axis) == 0 then java.util.Arrays.fill(outIdx, -1)
+    end if
 
     val n = a.numel
     val ndim = a.ndim
@@ -520,7 +523,7 @@ object NDArrayReductions:
     /** Argmax along axis `axis`. Returns NDArray[Int] of indices.
       *
       * Each is a position along `axis`, and not a flat index as from `argmax` without an argument. The first wins a
-      * tie. A NaN counts as the maximum, so the first NaN wins.
+      * tie. A NaN counts as the maximum, so the first NaN wins. If `axis` has length 0, each is -1.
       *
       * {{{
       * val a = NDArray(Array(4.0, 9.0, 1.0, 7.0, 8.0, 2.0), Array(2, 3))
@@ -543,7 +546,7 @@ object NDArrayReductions:
     /** Argmin along axis `axis`. Returns NDArray[Int] of indices.
       *
       * Each is a position along `axis`, and not a flat index as from `argmin` without an argument. The first wins a
-      * tie. A NaN counts as the minimum, so the first NaN wins.
+      * tie. A NaN counts as the minimum, so the first NaN wins. If `axis` has length 0, each is -1.
       *
       * {{{
       * val a = NDArray(Array(4.0, 9.0, 1.0, 7.0, 8.0, 2.0), Array(2, 3))

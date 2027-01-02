@@ -39,7 +39,11 @@ object NativeFloatMatrix:
       dimMatCheck(m, b)
       matmulOutputCheck(m, b, c)
 
-      if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
+      if m.numel == 0 || b.numel == 0 || alpha == 0.0f then
+        // Nothing to add up, and an empty array has no element for BLAS to point at.
+        // Not every BLAS skips the operands if `alpha` is zero: OpenBLAS can let a NaN in them through.
+        ScaleOutput(c.raw, c.numel, beta)
+      else if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
         val lda = if m.isDenseColMajor then m.rows else m.cols
         val ldb = if b.isDenseColMajor then b.rows else b.cols
         val transB = if b.isDenseColMajor then blasEnums.CblasNoTrans else blasEnums.CblasTrans
@@ -108,9 +112,11 @@ object NativeFloatMatrix:
       if y.length != m.rows then
         throw new IllegalArgumentException(s"Destination length ${y.length} != expected ${m.rows}")
       end if
-      val nonEmpty = m.rows > 0 && m.cols > 0
 
-      if nonEmpty && m.rowStride == 1 && m.colStride >= m.rows then
+      if m.numel == 0 || alpha == 0.0f then
+        // `m` and `vec` must not be read if `alpha` is zero, whether BLAS or the loop below would do it.
+        ScaleOutput(y, m.rows, beta)
+      else if m.rowStride == 1 && m.colStride >= m.rows then
         blas.cblas_sgemv(
           blasEnums.CblasColMajor,
           blasEnums.CblasNoTrans,
@@ -125,7 +131,7 @@ object NativeFloatMatrix:
           y.at(0),
           1
         )
-      else if nonEmpty && m.colStride == 1 && m.rowStride >= m.cols then
+      else if m.colStride == 1 && m.rowStride >= m.cols then
         blas.cblas_sgemv(
           blasEnums.CblasRowMajor,
           blasEnums.CblasNoTrans,

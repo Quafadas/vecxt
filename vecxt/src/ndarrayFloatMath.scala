@@ -107,7 +107,7 @@ object NDArrayFloatMath:
       else if worthCopying(a) then a.deepCopy.log1p
       else log1pView(a)
 
-    /** Limits every element to the range `floor` to `ceil`. */
+    /** Limits every element to the range `floor` to `ceil`. If either is NaN, so is every element. */
     @targetName("ndFloatClamp")
     def clamp(floor: Float, ceil: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.clamp(a.data)(floor, ceil), a.shape, a.strides, 0)

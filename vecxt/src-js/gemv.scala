@@ -51,7 +51,7 @@ private[vecxt] object JsGemv:
       end while
     end if
 
-    if alpha != 0.0 then
+    if alpha != 0.0 && cols > 0 then
       if colStride == 1 then
         // Rows are contiguous: one dot product per row.
         i = 0
@@ -111,7 +111,7 @@ private[vecxt] object JsGemv:
       end while
     end if
 
-    if alpha != 0.0f then
+    if alpha != 0.0f && cols > 0 then
       if colStride == 1 then
         i = 0
         while i < rows do

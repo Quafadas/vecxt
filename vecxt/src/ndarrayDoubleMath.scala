@@ -224,7 +224,8 @@ object NDArrayDoubleMath:
       * NDArray(Array(-1.0, 0.5, Double.NaN, 3.0), Array(4)).clamp(0.0, 1.0) // => [0.0, 0.5, NaN, 1.0]
       * }}}
       *
-      * NaN stays NaN. If `floor` is above `ceil`, every other element becomes `ceil`, as in NumPy.
+      * NaN stays NaN. If `floor` is above `ceil`, every other element becomes `ceil`, and if either is NaN, so is every
+      * element. Both are as in NumPy.
       */
     def clamp(floor: Double, ceil: Double): NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.clamp(a.data)(floor, ceil), a.shape, a.strides, 0)
