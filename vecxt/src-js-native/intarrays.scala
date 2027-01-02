@@ -14,9 +14,6 @@ package vecxt
   * val a = Array(4, 7, 1, 9)
   * a.mask(a > 3 && a < 9) // => [4, 7]
   * }}}
-  *
-  * The JVM also has `!:=`, `sumSIMD`, comparisons of two arrays other than `=:=`, and the names `lt`, `lte`, `gt` and
-  * `gte`. Here they do not exist.
   */
 object intarrays:
 
@@ -25,10 +22,7 @@ object intarrays:
     /** The difference between each element and the one before it. The first element is kept as it is.
       *
       * The result has the same length as the array, and its running total is the original array. Differences wrap on
-      * overflow.
-      *
-      * Caveat: an empty array currently throws an `ArrayIndexOutOfBoundsException` on the JVM and Native, and is
-      * undefined behaviour on JS.
+      * overflow. An empty array gives an empty array.
       *
       * {{{
       * Array(3, 5, 4, 9).increments // => [3, 2, -1, 5]
@@ -43,7 +37,8 @@ object intarrays:
         idx(i) = vec(i) - vec(i - 1)
         i = i + 1
       end while
-      idx(0) = vec(0)
+      if n > 0 then idx(0) = vec(0)
+      end if
       idx
     end increments
 
@@ -106,26 +101,81 @@ object intarrays:
 
     /** Whether each pair of matching elements are equal.
       *
-      * The lengths are not checked: extra elements of a longer `nums` are ignored, and a shorter one throws an
-      * `IndexOutOfBoundsException` on the JVM and Native, and is undefined behaviour on JS.
-      *
       * {{{
       * Array(1, 5, 9) =:= Array(4, 5, 6) // => [false, true, false]
-      * Array(1, 5) =:= Array(1, 5, 6) // => [true, true]
+      * Array(1, 5) =:= Array(1, 5, 6) // throws VectorDimensionMismatch
       * }}}
       */
     def =:=(nums: Array[Int]): Array[Boolean] =
       logicalIdxArr(nums, (a, b) => a == b)
 
-    /** Whether each element equals `num`. For the opposite, which has no operator here, use `not`.
+    /** Whether each element differs from the matching element of `nums`.
+      *
+      * {{{
+      * Array(1, 5, 9) !:= Array(4, 5, 6) // => [true, false, true]
+      * Array(1, 5) !:= Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
+    def !:=(nums: Array[Int]): Array[Boolean] =
+      logicalIdxArr(nums, (a, b) => a != b)
+
+    /** Whether each element is less than the matching element of `nums`.
+      *
+      * {{{
+      * Array(1, 5, 9) < Array(4, 5, 6) // => [true, false, false]
+      * Array(1, 5) < Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
+    def <(nums: Array[Int]): Array[Boolean] =
+      logicalIdxArr(nums, (a, b) => a < b)
+
+    /** Whether each element is at most the matching element of `nums`.
+      *
+      * {{{
+      * Array(1, 5, 9) <= Array(4, 5, 6) // => [true, true, false]
+      * Array(1, 5) <= Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
+    def <=(nums: Array[Int]): Array[Boolean] =
+      logicalIdxArr(nums, (a, b) => a <= b)
+
+    /** Whether each element is greater than the matching element of `nums`.
+      *
+      * {{{
+      * Array(1, 5, 9) > Array(4, 5, 6) // => [false, false, true]
+      * Array(1, 5) > Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
+    def >(nums: Array[Int]): Array[Boolean] =
+      logicalIdxArr(nums, (a, b) => a > b)
+
+    /** Whether each element is at least the matching element of `nums`.
+      *
+      * {{{
+      * Array(1, 5, 9) >= Array(4, 5, 6) // => [false, true, true]
+      * Array(1, 5) >= Array(1, 5, 6) // throws VectorDimensionMismatch
+      * }}}
+      */
+    def >=(nums: Array[Int]): Array[Boolean] =
+      logicalIdxArr(nums, (a, b) => a >= b)
+
+    /** Whether each element equals `num`.
       *
       * {{{
       * Array(1, 5, 9) =:= 5 // => [false, true, false]
-      * (Array(1, 5, 9) =:= 5).not // => [true, false, true]
       * }}}
       */
     def =:=(num: Int): Array[Boolean] =
       logicalIdx((a, b) => a == b, num)
+
+    /** Whether each element differs from `num`.
+      *
+      * {{{
+      * Array(1, 5, 9) !:= 5 // => [true, false, true]
+      * }}}
+      */
+    def !:=(num: Int): Array[Boolean] =
+      logicalIdx((a, b) => a != b, num)
 
     /** Whether each element is less than `num`.
       *
@@ -163,6 +213,30 @@ object intarrays:
     def >=(num: Int): Array[Boolean] =
       logicalIdx((a, b) => a >= b, num)
 
+    /** The same as `<` with an array. */
+    def lt(num: Array[Int]): Array[Boolean] = <(num)
+
+    /** The same as `<` with a number. */
+    def lt(num: Int): Array[Boolean] = <(num)
+
+    /** The same as `<=` with an array. */
+    def lte(num: Array[Int]): Array[Boolean] = <=(num)
+
+    /** The same as `<=` with a number. */
+    def lte(num: Int): Array[Boolean] = <=(num)
+
+    /** The same as `>` with an array. */
+    def gt(num: Array[Int]): Array[Boolean] = >(num)
+
+    /** The same as `>` with a number. */
+    def gt(num: Int): Array[Boolean] = >(num)
+
+    /** The same as `>=` with an array. */
+    def gte(num: Array[Int]): Array[Boolean] = >=(num)
+
+    /** The same as `>=` with a number. */
+    def gte(num: Int): Array[Boolean] = >=(num)
+
     /** Whether `op(element, num)` is true, for each element. The loop behind the comparisons with a number.
       *
       * `op` is expanded into the loop, so there is no function call for each element. On the JVM, the method of this
@@ -191,10 +265,10 @@ object intarrays:
       idx
     end logicalIdx
 
-    /** Whether `op` is true of each pair of matching elements. The loop behind `=:=` with an array.
+    /** Whether `op` is true of each pair of matching elements. The loop behind the comparisons with an array.
       *
-      * `op` is expanded into the loop, so there is no function call for each element. The lengths are not checked, as
-      * with `=:=`. This method does not exist on the JVM.
+      * `op` is expanded into the loop, so there is no function call for each element. Throws a
+      * `VectorDimensionMismatch` if the lengths differ. This method does not exist on the JVM.
       *
       * {{{
       * Array(1, 5, 9).logicalIdxArr(Array(4, 5, 6), _ < _) // => [true, false, false]
@@ -207,6 +281,7 @@ object intarrays:
         compare: Array[Int],
         inline op: (Int, Int) => Boolean
     ): Array[Boolean] =
+      dimCheck(vec, compare)
       val n = vec.length
       val idx = new Array[Boolean](n)
 
@@ -226,21 +301,15 @@ object intarrays:
       * {{{
       * Array(2, 0, 3).countsToIdx // => [1, 1, 3, 3, 3]
       * Array(2, 0, 3).countsToIdx - 1 // => [0, 0, 2, 2, 2]
+      * Array(2, -1).countsToIdx // throws IllegalArgumentException
       * }}}
       *
-      * Caveat: the counts are not checked. A negative count, or a total too large for an `Int`, throws an
-      * `ArrayIndexOutOfBoundsException` or a `NegativeArraySizeException` on the JVM and Native, and is undefined
-      * behaviour on JS.
+      * @throws java.lang.IllegalArgumentException
+      *   if a count is negative, or the counts add up to more than `Int.MaxValue`
       */
     def countsToIdx: Array[Int] =
-      var total = 0
+      val out = new Array[Int](IntCounts.total(vec))
       var i = 0
-      while i < vec.length do
-        total += vec(i)
-        i += 1
-      end while
-      i = 0
-      val out = new Array[Int](total)
       var j = 0
       while i < vec.length do
         val count = vec(i)
@@ -255,6 +324,27 @@ object intarrays:
       end while
       out
     end countsToIdx
+
+    /** The sum of the elements, as an `Int`. Zero for an empty array.
+      *
+      * Caveat: a total too large for an `Int` wraps, without an error. [[mean]] adds up in `Double`, so it does not.
+      *
+      * There is no SIMD on JS or Native, so this is a plain loop. The name matches the JVM.
+      *
+      * {{{
+      * Array(1, 2, 3).sumSIMD // => 6
+      * Array(Int.MaxValue, 1).sumSIMD == Int.MinValue // => true
+      * }}}
+      */
+    def sumSIMD: Int =
+      var acc = 0
+      var i = 0
+      while i < vec.length do
+        acc += vec(i)
+        i += 1
+      end while
+      acc
+    end sumSIMD
 
     /** The arithmetic mean, as a `Double`. NaN for an empty array.
       *
@@ -284,9 +374,8 @@ object intarrays:
       * a.variance(VarianceMode.Sample) // => 4.0
       * a.variance(VarianceMode.Population) == 8.0 / 3.0 // => true
       * Array(5).variance(VarianceMode.Sample).isNaN // => true
+      * Array.empty[Int].variance(VarianceMode.Sample).isNaN // => true
       * }}}
-      *
-      * Caveat: for an empty array, `Sample` currently gives a zero (-0.0) instead of NaN.
       *
       * @param mode
       *   `Population` divides by the number of elements, `n`. `Sample` divides by `n - 1`, so it gives NaN for a single
