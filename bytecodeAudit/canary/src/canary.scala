@@ -1,5 +1,7 @@
 package canary
 
+import scala.annotation.targetName
+
 import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
 import vecxt.annotations.Thin
@@ -34,6 +36,11 @@ object Canaries:
     end while
     acc
   end wellBehavedKernel
+
+  /** Positive fixture for A1: the classfile has the `@targetName`, so that is the name to look for. */
+  @HotPath
+  @targetName("renamedKernel")
+  def *+(xs: Array[Double]): Double = wellBehavedKernel(xs)
 
   /** Positive fixture for C3: a forwarder that really is thin. */
   @Thin

@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 
 import vecxt.JvmIntMatrix.*
@@ -133,6 +135,7 @@ object IntMatrix:
       * @throws UnsupportedLayoutException
       *   if `c` is not dense column-major
       */
+    @HotPath
     @targetName("matmulIntInPlace")
     def `matmulInPlace!`(b: Matrix[Int], c: Matrix[Int], alpha: Int, beta: Int): Unit =
       dimMatCheck(m, b)
@@ -299,6 +302,7 @@ object IntMatrix:
       * @throws UnsupportedLayoutException
       *   if this matrix repeats a row or a column
       */
+    @HotPath
     @targetName("intMatrixPlusNumberInPlace")
     def +=(d: Int): Unit =
       inPlaceMatCheck(m)
@@ -347,6 +351,7 @@ object IntMatrix:
       * @throws UnsupportedLayoutException
       *   if this matrix repeats a row or a column
       */
+    @HotPath
     @targetName("intMatrixMinusNumberInPlace")
     def -=(d: Int): Unit =
       inPlaceMatCheck(m)
@@ -396,6 +401,7 @@ object IntMatrix:
       * @throws UnsupportedLayoutException
       *   if this matrix repeats a row or a column
       */
+    @HotPath
     @targetName("intMatrixTimesNumberInPlace")
     def *=(d: Int): Unit =
       inPlaceMatCheck(m)
@@ -416,6 +422,7 @@ object IntMatrix:
       * Matrix.fromRows(Array(1, 2), Array(3, 4)) / 2.0 // => [[0.5, 1.0], [1.5, 2.0]]
       * }}}
       */
+    @HotPath
     @targetName("intMatrixDivDouble")
     def /(d: Double): Matrix[Double] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.intarrays./(m.raw)(d), m.layout)
@@ -434,6 +441,7 @@ object IntMatrix:
       * Matrix.fromRows(Array(1, 2), Array(3, 4)) / 2.0f // => [[0.5, 1.0], [1.5, 2.0]]
       * }}}
       */
+    @HotPath
     @targetName("intMatrixDivFloat")
     def /(d: Float): Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.intarrays./(m.raw)(d), m.layout)

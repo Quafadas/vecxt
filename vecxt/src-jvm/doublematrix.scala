@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.reflect.ClassTag
 
 import vecxt.all.*
@@ -281,9 +283,7 @@ object JvmDoubleMatrix:
       * @throws java.lang.IllegalArgumentException
       *   if either length is wrong
       */
-    // No `@targetName`: it would rename the emitted method, and check A1 resolves an annotation by looking for a
-    // method whose bytecode name matches the source name it is written above — `$times$eq` here. Nothing else in the
-    // library pairs the two, and the JS and Native `*=` compile without one, so there is no clash it was averting.
+    // No `@targetName`: the JS and Native `*=` compile without one, so there is no clash for it to avert.
     @AllocFree
     def *=(vec: Array[Double], y: Array[Double], alpha: Double = 1.0, beta: Double = 1.0): Unit =
       if vec.length != m.cols then
@@ -551,6 +551,7 @@ object JvmDoubleMatrix:
       * @throws java.lang.IllegalArgumentException
       *   if either length is wrong
       */
+    @HotPath
     def fmaCols(multiply: Array[Double], add: Array[Double]): Matrix[Double] =
       if m.rowStride != 1 then FmaCols.loop(m, multiply, add)
       else

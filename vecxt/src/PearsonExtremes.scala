@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** Pearson's r for arrays whose sums of squared deviations leave the range of a `Double`. Each platform computes r its
   * own way first, and calls [[rescaled]] only if [[inSafeRange]] is false for either sum.
   */
@@ -14,6 +16,7 @@ private[vecxt] object PearsonExtremes:
     *
     * NaN if either array is constant, or has an element that is NaN or infinite. Does not check that the lengths match.
     */
+  @HotPath
   def rescaled(a: Array[Double], b: Array[Double]): Double =
     val n = a.length
     val sa = scaleFor(a)

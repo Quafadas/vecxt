@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** `out = beta * out` for the first `n` elements: all that is left of a BLAS-style product, `out = alpha * A * B + beta
   * * out`, if `alpha` is zero or an operand has no elements.
   *
@@ -11,6 +13,7 @@ package vecxt
   */
 private[vecxt] object ScaleOutput:
 
+  @HotPath
   def apply(out: Array[Double], n: Int, beta: Double): Unit =
     var i = 0
     if beta == 0.0 then
@@ -27,6 +30,7 @@ private[vecxt] object ScaleOutput:
   end apply
 
   /** `Float` twin of the `Double` version. */
+  @HotPath
   def apply(out: Array[Float], n: Int, beta: Float): Unit =
     var i = 0
     if beta == 0.0f then

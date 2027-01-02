@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** Plain-loop integer matrix product: `C += alpha * A * B`, with `C` dense column-major. JS and Native use it for every
   * product; the JVM uses it for those too small to repay packing.
   *
@@ -20,6 +22,7 @@ private[vecxt] object IntGemmLoops:
     * @param inner
     *   the columns of `A`, equal to the rows of `B`
     */
+  @HotPath
   def apply(
       rows: Int,
       cols: Int,
@@ -54,6 +57,7 @@ private[vecxt] object IntGemmLoops:
   end apply
 
   /** `c(cj + i) += sum_k a(i, k) * x(k)` for contiguous columns of `a`, four columns per pass. */
+  @HotPath
   private def addColumns(
       rows: Int,
       inner: Int,

@@ -23,11 +23,11 @@ import vecxt.all.{*, given}
   * were scalarized but because nothing ran. The in-place mutations ({@code +=}, {@code -=}, {@code abs!}, etc.) write
   * to an array, which is a visible side effect, so they are not exposed to this hazard.
   *
-  * <p>Coverage is deliberately every method carrying {@code @AllocFree}, and the two are kept in step by hand: an
-  * annotation with no test here is an assertion nobody has checked, which is how {@code intarrays.dot} carried
-  * {@code @AllocFree} through two releases while allocating a dead array per call, and how {@code **!} kept it until
-  * #110 measured it. The list is written out rather than driven from a collection on purpose — see the note on
-  * {@code assertAllocFree} below.
+  * <p>Coverage, with [[RunKernelAllocSuite]], is deliberately every method carrying {@code @AllocFree}, and the two are
+  * kept in step by hand: an annotation with no test here is an assertion nobody has checked, which is how
+  * {@code intarrays.dot} carried {@code @AllocFree} through two releases while allocating a dead array per call, and
+  * how {@code **!} kept it until #110 measured it. The list is written out rather than driven from a collection on
+  * purpose — see the note on {@code assertAllocFree} below.
   *
   * {@code assertAllocFree} is declared {@code inline} so that each call site gets its own specialised measurement loop
   * inside {@code AllocMeter.measureAlloc}. Without inlining the body would be dispatched through a shared megamorphic

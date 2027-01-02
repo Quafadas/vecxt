@@ -1,5 +1,6 @@
 package vecxt.reinsurance
 
+import vecxt.annotations.HotPath
 import vecxt.dimCheck
 
 /** The number of values in the tail: `n * (1 - alpha)` rounded down, but at least one if there are any values at all.
@@ -120,6 +121,7 @@ extension (thisVector: Array[Double])
     * @throws java.lang.IllegalArgumentException
     *   if `alpha` is not between 0 and 1
     */
+  @HotPath
   def tVar(alpha: Double): Double =
     val numYears = thisVector.length
     val fte = tailSize(numYears, alpha)
@@ -188,6 +190,7 @@ extension (thisVector: Array[Double])
     * @throws java.lang.IllegalArgumentException
     *   if `alpha` is not between 0 and 1
     */
+  @HotPath
   def tVarWithVaR(alpha: Double): (cl: Double, VaR: Double, TVaR: Double) =
     val numYears = thisVector.length
     val fte = tailSize(numYears, alpha)
@@ -227,6 +230,7 @@ extension (thisVector: Array[Double])
     * @throws java.lang.IllegalArgumentException
     *   if any of `alphas` is not between 0 and 1
     */
+  @HotPath
   def tVarWithVaRBatch(alphas: Array[Double]): Array[(cl: Double, VaR: Double, TVaR: Double)] =
     val sorted = thisVector.sorted
     val numYears = thisVector.length
@@ -278,6 +282,7 @@ extension (thisVector: Array[Double])
     * @throws java.lang.IllegalArgumentException
     *   if `alpha` is not between 0 and 1
     */
+  @HotPath
   def tVarIdx(alpha: Double): Array[Boolean] =
     val numYears = thisVector.length
     val fte = tailSize(numYears, alpha)

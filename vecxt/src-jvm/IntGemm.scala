@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import jdk.incubator.vector.IntVector
 
 /** SIMD integer matrix product: `C += alpha * A * B`, with `C` dense column-major. BLAS has no integer `gemm`, so this
@@ -111,6 +113,7 @@ private[vecxt] object IntGemm:
   private def roundUp(n: Int, multiple: Int): Int = (n + multiple - 1) / multiple * multiple
 
   /** Panels of `MR` rows, each stored column by column. */
+  @HotPath
   private def packA(
       mc: Int,
       kc: Int,
@@ -150,6 +153,7 @@ private[vecxt] object IntGemm:
   end packA
 
   /** Panels of `NR` columns, each stored row by row and scaled by `alpha`. */
+  @HotPath
   private def packB(
       kc: Int,
       nc: Int,
@@ -188,6 +192,7 @@ private[vecxt] object IntGemm:
   end packB
 
   /** Adds the product of one packed block of `A` and one of `B` into `C`, tile by tile. */
+  @HotPath
   private def block(
       mc: Int,
       nc: Int,

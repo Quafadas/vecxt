@@ -1,5 +1,6 @@
 package vecxt
 
+import vecxt.annotations.HotPath
 import vecxt.broadcast.ShapeMismatchException
 import vecxt.doublearrays.*
 import vecxt.matrix.*
@@ -199,6 +200,7 @@ object NDArrayReductions:
       * NDArray(Array(1.0, 2.0, 3.0, 4.0), Array(2, 2)).sum // => 10.0
       * }}}
       */
+    @HotPath
     def sum: Double =
       if a.isContiguous then a.data.sumSIMD // not `.sum`: shadowed here, so it boxes via `Numeric`
       else reduceRuns(a, 0.0, RunReductions.sum, _ + _)
@@ -225,6 +227,7 @@ object NDArrayReductions:
       *
       * If the minimum is zero and the array holds both `0.0` and `-0.0`, the result can be either of them.
       */
+    @HotPath
     def min: Double =
       if a.isContiguous then a.data.minSIMD
       else reduceRuns(a, Double.PositiveInfinity, RunReductions.min, Math.min(_, _))
@@ -241,6 +244,7 @@ object NDArrayReductions:
       *
       * If the maximum is zero and the array holds both `0.0` and `-0.0`, the result can be either of them.
       */
+    @HotPath
     def max: Double =
       if a.isContiguous then a.data.maxSIMD
       else reduceRuns(a, Double.NegativeInfinity, RunReductions.max, Math.max(_, _))
@@ -253,6 +257,7 @@ object NDArrayReductions:
       *
       * Elements are not multiplied in order, and a partial product can overflow even if the whole product would not.
       */
+    @HotPath
     def product: Double =
       if a.isContiguous then a.data.productSIMD // not `.product`, as for `sum`
       else reduceRuns(a, 1.0, RunReductions.product, _ * _)
@@ -268,6 +273,7 @@ object NDArrayReductions:
       * NDArray(Array(1.0, 2.0, 3.0), Array(3)).toArray.variance(VarianceMode.Sample) // => 1.0
       * }}}
       */
+    @HotPath
     def variance: Double =
       if a.isContiguous then NDArrayReductionHelpers.variance(a.data)
       else
@@ -297,6 +303,7 @@ object NDArrayReductions:
       * about 1e154, and elements below about 1e-162 count as 0. The exception is a dense array on Native, which is
       * scaled.
       */
+    @HotPath
     def norm: Double =
       if a.isContiguous then NDArrayReductionHelpers.norm(a.data)
       else Math.sqrt(reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, 0.0), _ + _))
@@ -413,6 +420,7 @@ object NDArrayReductions:
       * @throws vecxt.InvalidNDArray
       *   if there is no such axis
       */
+    @HotPath
     def variance(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
@@ -432,6 +440,7 @@ object NDArrayReductions:
       * @throws vecxt.InvalidNDArray
       *   if there is no such axis
       */
+    @HotPath
     def std(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
@@ -455,6 +464,7 @@ object NDArrayReductions:
       * @throws vecxt.InvalidNDArray
       *   if there is no such axis
       */
+    @HotPath
     def norm(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if

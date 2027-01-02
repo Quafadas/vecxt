@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 
 import vecxt.MatrixInstance.*
@@ -36,6 +38,7 @@ object FloatMatrix:
   export vecxt.FloatMatrixGuards.*
 
   /** Sum of the elements of any view, added up in `Double`, and with SIMD on the JVM where elements are adjacent. */
+  @HotPath
   private def sumInDouble(m: Matrix[Float]): Double =
     val a = m.toNDArray
     var acc = 0.0
@@ -91,6 +94,7 @@ object FloatMatrix:
       * m // => [[2.0, 2.0], [6.0, 4.0]]
       * }}}
       */
+    @HotPath
     def /=(n: Float): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays./=(m.raw)(n)
@@ -332,6 +336,7 @@ object FloatMatrix:
       * -(a ** 2.0f) // => [[-1.0, -4.0], [-9.0, -16.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixUnaryMinus")
     def unary_- : Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.floatarrays.unary_-(m.raw), m.layout)
@@ -351,6 +356,7 @@ object FloatMatrix:
       * m // => [[1.0, 0.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixExpInPlace")
     def `exp!`: Unit =
       inPlaceMatCheck(m)
@@ -371,6 +377,7 @@ object FloatMatrix:
       * m // => [[0.0, -Infinity]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixLogInPlace")
     def `log!`: Unit =
       inPlaceMatCheck(m)
@@ -390,6 +397,7 @@ object FloatMatrix:
       * Matrix.fromRows(Array(0.0f, Float.NegativeInfinity)).exp // => [[1.0, 0.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixExp")
     def exp: Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.all.exp(m.raw), m.layout)
@@ -407,6 +415,7 @@ object FloatMatrix:
       * Matrix.fromRows(Array(1.0f, 0.0f, -1.0f)).log // => [[0.0, -Infinity, NaN]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixLog")
     def log: Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.all.log(m.raw), m.layout)
@@ -426,6 +435,7 @@ object FloatMatrix:
       * m // => [[2.0, 3.0], [4.0, NaN]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixSqrtInPlace")
     def `sqrt!`: Unit =
       inPlaceMatCheck(m)
@@ -445,6 +455,7 @@ object FloatMatrix:
       * Matrix.fromRows(Array(4.0f, 9.0f), Array(16.0f, -1.0f)).sqrt // => [[2.0, 3.0], [4.0, NaN]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixSqrt")
     def sqrt: Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.all.sqrt(m.raw), m.layout)
@@ -463,6 +474,7 @@ object FloatMatrix:
       * m.sin // => [[0.0, 1.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixSin")
     def sin: Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.all.sin(m.raw), m.layout)
@@ -482,6 +494,7 @@ object FloatMatrix:
       * m // => [[0.0, 1.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixSinInPlace")
     def `sin!`: Unit =
       inPlaceMatCheck(m)
@@ -501,6 +514,7 @@ object FloatMatrix:
       * m.cos // => [[1.0, -1.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixCos")
     def cos: Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.all.cos(m.raw), m.layout)
@@ -520,6 +534,7 @@ object FloatMatrix:
       * m // => [[1.0, -1.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixCosInPlace")
     def `cos!`: Unit =
       inPlaceMatCheck(m)
@@ -539,6 +554,7 @@ object FloatMatrix:
       * m.tan // => [[0.0, 1.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixTan")
     def tan: Matrix[Float] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Float](vecxt.all.tan(m.raw), m.layout)
@@ -558,6 +574,7 @@ object FloatMatrix:
       * m // => [[0.0, 1.0]]
       * }}}
       */
+    @HotPath
     @targetName("floatMatrixTanInPlace")
     def `tan!`: Unit =
       inPlaceMatCheck(m)
@@ -617,6 +634,7 @@ object FloatMatrix:
       * @throws java.lang.IllegalArgumentException
       *   if `m` is not square
       */
+    @HotPath
     def trace: Float =
       if m.shape(0) != m.shape(1) then throw new IllegalArgumentException("Matrix must be square")
       end if

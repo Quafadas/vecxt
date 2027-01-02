@@ -44,6 +44,8 @@ object SourceAnnotation:
   private val Def =
     ("""(?:(inline)\s+)?\bdef\s+(`[^`]+`|""" + op + """+|""" + ident + """_""" + op + """+|""" + ident + """)""").r
 
+  private val TargetName = """@targetName\(\s*"([^"]+)"\s*\)""".r
+
   /** Scala's operator mangling, as `scala.reflect.NameTransformer.encode` performs it. Needed because the source says
     * ``def `**!` `` and the classfile says `$times$times$bang`, and A1 compares the two.
     */
@@ -78,13 +80,20 @@ object SourceAnnotation:
   /** The annotated `def`, looked for on the annotation's own line first and then on the following lines, skipping
     * blanks and comments. Bounded so that an annotation with no `def` after it reports as unresolved rather than
     * binding to something far below it.
+    *
+    * A `@targetName` between the two gives the name instead, because that is the name the classfile has. It has to come
+    * after the audit's annotation: one written above it is not seen, and A1 then fails.
     */
   private def defAfter(lines: IndexedSeq[String], start: Int, rest: String): Option[(String, Boolean)] =
     val candidates = rest +: lines.slice(start + 1, start + 9).filterNot(l => l.trim.isEmpty || isComment(l))
-    candidates.iterator
-      .flatMap(Def.findFirstMatchIn)
-      .map(m => (m.group(2).stripPrefix("`").stripSuffix("`"), m.group(1) != null))
-      .nextOption()
+    candidates.indexWhere(Def.findFirstMatchIn(_).isDefined) match
+      case -1 => None
+      case at =>
+        Def.findFirstMatchIn(candidates(at)).map { m =>
+          val renamed = candidates.take(at + 1).flatMap(TargetName.findFirstMatchIn).headOption.map(_.group(1))
+          (renamed.getOrElse(m.group(2).stripPrefix("`").stripSuffix("`")), m.group(1) != null)
+        }
+    end match
   end defAfter
 
   def scanFile(path: os.Path, display: String): Seq[SourceAnnotation] =

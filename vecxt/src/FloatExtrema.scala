@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** Scalar max / min for `Array[Float]`, the kernels of `max` and `min` on JS and Native. The JVM has its own vector
   * kernels in `floatarrays`, and does not use these. Any NaN makes the result NaN, as `Math.max` does, and the start
   * value is ±Infinity.
@@ -17,6 +19,7 @@ private[vecxt] object FloatExtrema:
     *
     * `!(v <= acc)` is true both for a better value and for NaN, so an ordinary element costs one comparison.
     */
+  @HotPath
   def max(vec: Array[Float]): Float =
     val n = vec.length
     val bound4 = n - (n % 4)
@@ -75,6 +78,7 @@ private[vecxt] object FloatExtrema:
     *
     * `!(v >= acc)` is true both for a better value and for NaN, so an ordinary element costs one comparison.
     */
+  @HotPath
   def min(vec: Array[Float]): Float =
     val n = vec.length
     val bound4 = n - (n % 4)

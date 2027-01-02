@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** What the determinant and the inverse need from the LU factors of an `n` x `n` matrix, in one row-major array: U on
   * and above the diagonal, L below it, with the 1s on the diagonal of L left out. `Determinant` makes them.
   */
@@ -109,6 +111,7 @@ private[vecxt] object LuFactors:
 
   /** Row `to` -= `factor` * row `from`, in the row-major `x` with `n` columns.
     */
+  @HotPath
   private def subtractRow(x: Array[Double], n: Int, to: Int, from: Int, factor: Double): Unit =
     val t = to * n
     val f = from * n
@@ -121,6 +124,7 @@ private[vecxt] object LuFactors:
 
   /** Row `row` /= `d`, in the row-major `x` with `n` columns.
     */
+  @HotPath
   private def divideRow(x: Array[Double], n: Int, row: Int, d: Double): Unit =
     val r = row * n
     var c = 0

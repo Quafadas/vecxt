@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 import scala.reflect.ClassTag
 
@@ -910,6 +912,7 @@ object ndarrayOps:
       * a.slice(1, 1, 2).toArray // => [3, 4]
       * }}}
       */
+    @HotPath
     def toArray(using ct: ClassTag[A]): Array[A] =
       val out = new Array[A](arr.numel)
       if arr.isColMajor then System.arraycopy(arr.data, 0, out, 0, arr.numel)

@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 
 import vecxt.MatrixNDArrayBridge.*
@@ -93,6 +95,7 @@ object NDArrayFloatReductions:
   end sumAxisInDouble
 
   /** Sums along `axis`, each divided by `divisor`. Rounds to `Float` only once, at the end. */
+  @HotPath
   private[NDArrayFloatReductions] def scaledSumAxis(a: NDArray[Float], axis: Int, divisor: Double): NDArray[Float] =
     val sums = sumAxisInDouble(a, axis)
     val out = new Array[Float](sums.length)
@@ -124,6 +127,7 @@ object NDArrayFloatReductions:
   end squaredDeviations
 
   /** Means along `axis`, not yet rounded to `Float`. */
+  @HotPath
   private def meansInDouble(a: NDArray[Float], axis: Int): Array[Double] =
     val means = sumAxisInDouble(a, axis)
     var i = 0
@@ -198,6 +202,7 @@ object NDArrayFloatReductions:
     // ── Full reductions ────────────────────────────────────────────────────
 
     /** Sum of all elements. */
+    @HotPath
     @targetName("ndFloatSum")
     def sum: Float =
       if a.isContiguous then NDArrayFloatReductionHelpers.sum(a.data)
@@ -209,18 +214,21 @@ object NDArrayFloatReductions:
       a.sum / a.numel.toFloat
 
     /** Minimum element, or NaN if any element is NaN. */
+    @HotPath
     @targetName("ndFloatMin")
     def min: Float =
       if a.isContiguous then NDArrayFloatReductionHelpers.min(a.data)
       else reduceRuns(a, Double.PositiveInfinity, RunReductions.min(_, _, _, _).toDouble, Math.min(_, _)).toFloat
 
     /** Maximum element, or NaN if any element is NaN. */
+    @HotPath
     @targetName("ndFloatMax")
     def max: Float =
       if a.isContiguous then NDArrayFloatReductionHelpers.max(a.data)
       else reduceRuns(a, Double.NegativeInfinity, RunReductions.max(_, _, _, _).toDouble, Math.max(_, _)).toFloat
 
     /** Product of all elements. */
+    @HotPath
     @targetName("ndFloatProduct")
     def product: Float =
       if a.isContiguous then NDArrayFloatReductionHelpers.product(a.data)
@@ -239,6 +247,7 @@ object NDArrayFloatReductions:
     def std: Float = Math.sqrt(a.variance).toFloat
 
     /** L2 (Euclidean) norm: √(Σ xᵢ²). */
+    @HotPath
     @targetName("ndFloatNorm")
     def norm: Float =
       Math.sqrt(reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, 0.0), _ + _)).toFloat
@@ -284,6 +293,7 @@ object NDArrayFloatReductions:
     end mean
 
     /** Population variance along axis `axis`. */
+    @HotPath
     @targetName("ndFloatVarianceAxis")
     def variance(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -292,6 +302,7 @@ object NDArrayFloatReductions:
     end variance
 
     /** Population standard deviation along axis `axis`. */
+    @HotPath
     @targetName("ndFloatStdAxis")
     def std(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -300,6 +311,7 @@ object NDArrayFloatReductions:
     end std
 
     /** L2 (Euclidean) norm along axis `axis`. */
+    @HotPath
     @targetName("ndFloatNormAxis")
     def norm(axis: Int): NDArray[Float] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -354,6 +366,7 @@ object NDArrayFloatReductions:
     // ── Linear algebra ─────────────────────────────────────────────────────
 
     /** Dot product of two 1-D NDArrays. */
+    @HotPath
     @targetName("ndFloatDot")
     def dot(b: NDArray[Float]): Float =
       if a.ndim != 1 then throw InvalidNDArray(s"dot requires 1-D arrays, got ndim=${a.ndim}")

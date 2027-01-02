@@ -1,5 +1,8 @@
 package vecxt
 
+import vecxt.annotations.AllocFree
+import vecxt.annotations.HotPath
+
 import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
 import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
@@ -136,15 +139,18 @@ private[vecxt] object RunReductions:
     t
   end foldWide
 
+  @AllocFree
   def sum(data: Array[Double], from: Int, len: Int, step: Int): Double =
     if step == 1 then foldDouble(data, from, len, 0.0, VectorOperators.ADD)(_.add(_), _.add(_), (t, x) => t + x)
     else StridedReductions.sum(data, from, len, step)
 
+  @AllocFree
   def product(data: Array[Double], from: Int, len: Int, step: Int): Double =
     if step == 1 then foldDouble(data, from, len, 1.0, VectorOperators.MUL)(_.mul(_), _.mul(_), (t, x) => t * x)
     else StridedReductions.product(data, from, len, step)
 
   /** Sum of squared deviations from `μ`. */
+  @AllocFree
   def sumSqDev(data: Array[Double], from: Int, len: Int, step: Int, μ: Double): Double =
     if step == 1 then
       val μVec = DoubleVector.broadcast(spd, μ)
@@ -160,6 +166,7 @@ private[vecxt] object RunReductions:
       )
     else StridedReductions.sumSqDev(data, from, len, step, μ)
 
+  @AllocFree
   def max(data: Array[Double], from: Int, len: Int, step: Int): Double =
     if step == 1 then
       foldDouble(data, from, len, Double.NegativeInfinity, VectorOperators.MAX)(
@@ -169,6 +176,7 @@ private[vecxt] object RunReductions:
       )
     else StridedReductions.max(data, from, len, step)
 
+  @AllocFree
   def min(data: Array[Double], from: Int, len: Int, step: Int): Double =
     if step == 1 then
       foldDouble(data, from, len, Double.PositiveInfinity, VectorOperators.MIN)(
@@ -179,16 +187,19 @@ private[vecxt] object RunReductions:
     else StridedReductions.min(data, from, len, step)
 
   /** Sum of the run, added up in `Double` and not rounded to `Float`. */
+  @AllocFree
   def sum(data: Array[Float], from: Int, len: Int, step: Int): Double =
     if step == 1 then foldWide(data, from, len)(_.add(_), (t, x) => t + x.toDouble)
     else StridedReductions.sum(data, from, len, step)
 
+  @AllocFree
   def product(data: Array[Float], from: Int, len: Int, step: Int): Double =
     if step == 1 then
       foldFloat(data, from, len, 1.0f, VectorOperators.MUL)(_.mul(_), _.mul(_), (t, x) => t * x.toDouble)
     else StridedReductions.product(data, from, len, step)
 
   /** Sum of squared deviations from `μ`, computed in `Double`, so the squares of `Float`s cannot overflow. */
+  @AllocFree
   def sumSqDev(data: Array[Float], from: Int, len: Int, step: Int, μ: Double): Double =
     if step == 1 then
       val μVec = DoubleVector.broadcast(spWide, μ)
@@ -203,6 +214,7 @@ private[vecxt] object RunReductions:
       )
     else StridedReductions.sumSqDev(data, from, len, step, μ)
 
+  @AllocFree
   def max(data: Array[Float], from: Int, len: Int, step: Int): Float =
     if step == 1 then
       foldFloat(data, from, len, Float.NegativeInfinity, VectorOperators.MAX)(
@@ -212,6 +224,7 @@ private[vecxt] object RunReductions:
       ).toFloat
     else StridedReductions.max(data, from, len, step)
 
+  @AllocFree
   def min(data: Array[Float], from: Int, len: Int, step: Int): Float =
     if step == 1 then
       foldFloat(data, from, len, Float.PositiveInfinity, VectorOperators.MIN)(
@@ -256,6 +269,7 @@ private[vecxt] object RunReductions:
     t
   end foldInt
 
+  @AllocFree
   def sum(data: Array[Int], from: Int, len: Int, step: Int): Int =
     if step == 1 then foldInt(data, from, len, 0, VectorOperators.ADD)(_.add(_), _ + _)
     else StridedReductions.sum(data, from, len, step)
@@ -266,18 +280,23 @@ private[vecxt] object RunReductions:
     if stepA == 1 && stepB == 1 then blas.ddot(len, a, fromA, 1, b, fromB, 1)
     else StridedReductions.dot(a, fromA, stepA, b, fromB, stepB, len)
 
+  @AllocFree
   def product(data: Array[Int], from: Int, len: Int, step: Int): Int =
     if step == 1 then foldInt(data, from, len, 1, VectorOperators.MUL)(_.mul(_), _ * _)
     else StridedReductions.product(data, from, len, step)
 
+  @AllocFree
   def max(data: Array[Int], from: Int, len: Int, step: Int): Int =
     if step == 1 then foldInt(data, from, len, Int.MinValue, VectorOperators.MAX)(_.max(_), Math.max(_, _))
     else StridedReductions.max(data, from, len, step)
 
+  @AllocFree
   def min(data: Array[Int], from: Int, len: Int, step: Int): Int =
     if step == 1 then foldInt(data, from, len, Int.MaxValue, VectorOperators.MIN)(_.min(_), Math.min(_, _))
     else StridedReductions.min(data, from, len, step)
 
+  @AllocFree
+  @HotPath
   def countTrue(data: Array[Boolean], from: Int, len: Int, step: Int): Int =
     if step == 1 then
       val l = spb.length()
@@ -293,6 +312,8 @@ private[vecxt] object RunReductions:
     else StridedReductions.countTrue(data, from, len, step)
 
   /** Whether any element equals `value`. */
+  @AllocFree
+  @HotPath
   def contains(data: Array[Boolean], from: Int, len: Int, step: Int, value: Boolean): Boolean =
     if step == 1 then
       val l = spb.length()

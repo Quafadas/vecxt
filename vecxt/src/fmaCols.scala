@@ -1,5 +1,6 @@
 package vecxt
 
+import vecxt.annotations.HotPath
 import vecxt.matrix.*
 
 /** Shared pieces of `fmaCols`: `out(i, j) = m(i, j) * multiply(j) + add(j)`.
@@ -39,6 +40,7 @@ private[vecxt] object FmaCols:
     * @param add
     *   one term per column of `m`, added after multiplying
     */
+  @HotPath
   def loop(m: Matrix[Double], multiply: Array[Double], add: Array[Double]): Matrix[Double] =
     check(m, multiply, add)
     val rows = m.rows

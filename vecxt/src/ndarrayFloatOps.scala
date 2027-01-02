@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 
 import vecxt.NDArrayElementwise.*
@@ -41,73 +43,106 @@ object NDArrayFloatOps:
   //
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
 
+  @HotPath
   private def addViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Float] =
     zip(a, b)(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Float] =
     zip(a, b)(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def multiplyViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Float] =
     zip(a, b)(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def divideViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Float] =
     zip(a, b)(ElementwiseRuns.divide(_, _, _, _, _, _, _, _, _))
 
+  @HotPath
   private def greaterViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.greater(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def greaterOrEqualViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.greaterOrEqual(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def equalViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.equal(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def notEqualViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.notEqual(_, _, _, _, _, _, _, _, _))
 
   // A view and a number.
 
+  @HotPath
   private def addNumber(a: NDArray[Float], s: Float): NDArray[Float] =
     zipNumber(a, Array(s))(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractNumber(a: NDArray[Float], s: Float): NDArray[Float] =
     zipNumber(a, Array(s))(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def multiplyNumber(a: NDArray[Float], s: Float): NDArray[Float] =
     zipNumber(a, Array(s))(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def divideNumber(a: NDArray[Float], s: Float): NDArray[Float] =
     zipNumber(a, Array(s))(ElementwiseRuns.divide(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractFromNumber(s: Float, a: NDArray[Float]): NDArray[Float] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.subtract(y, py, sy, x, px, sx, out, po, len)
   )
+  @HotPath
   private def divideFromNumber(s: Float, a: NDArray[Float]): NDArray[Float] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.divide(y, py, sy, x, px, sx, out, po, len)
   )
 
+  @HotPath
   private def greaterNumber(a: NDArray[Float], s: Float): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.greater(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def greaterOrEqualNumber(a: NDArray[Float], s: Float): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.greaterOrEqual(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def equalNumber(a: NDArray[Float], s: Float): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.equal(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def notEqualNumber(a: NDArray[Float], s: Float): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.notEqual(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def lessNumber(a: NDArray[Float], s: Float): NDArray[Boolean] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.greater(y, py, sy, x, px, sx, out, po, len)
   )
+  @HotPath
   private def lessOrEqualNumber(a: NDArray[Float], s: Float): NDArray[Boolean] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.greaterOrEqual(y, py, sy, x, px, sx, out, po, len)
   )
 
+  @HotPath
   private def addInPlace(a: NDArray[Float], b: NDArray[Float]): Unit =
     zipInPlace(a, b)(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractInPlace(a: NDArray[Float], b: NDArray[Float]): Unit =
     zipInPlace(a, b)(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def multiplyInPlace(a: NDArray[Float], b: NDArray[Float]): Unit =
     zipInPlace(a, b)(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def divideInPlace(a: NDArray[Float], b: NDArray[Float]): Unit =
     zipInPlace(a, b)(ElementwiseRuns.divide(_, _, _, _, _, _, _, _, _))
 
+  @HotPath
   private def negateView(a: NDArray[Float]): NDArray[Float] = map(a)(x => -x)
+  @HotPath
   private def absView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.abs(x))
+  @HotPath
   private def expView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.exp(x).toFloat)
+  @HotPath
   private def logView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.log(x).toFloat)
+  @HotPath
   private def sqrtView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.sqrt(x).toFloat)
+  @HotPath
   private def tanhView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.tanh(x).toFloat)
+  @HotPath
   private def sinView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.sin(x).toFloat)
+  @HotPath
   private def cosView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.cos(x).toFloat)
+  @HotPath
   private def atanView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.atan(x).toFloat)
   private def sigmoidView(a: NDArray[Float]): NDArray[Float] = map(a)(x => (1.0 / (1.0 + Math.exp(-x))).toFloat)
 
@@ -130,6 +165,7 @@ object NDArrayFloatOps:
   end flatBinaryOp
 
   /** The sigmoid of each element, in a new array, using a SIMD `exp` where there is one. */
+  @HotPath
   private[vecxt] def sigmoidFlat(data: Array[Float]): Array[Float] =
     if RunReductions.HasSimd then
       // exp(x) / (1 + exp(x)), as exp(-x) overflows a `Float` below about -88, where the sigmoid is small but not 0.
@@ -406,6 +442,7 @@ object NDArrayFloatOps:
       * `Math.pow`: anything to the power 0 is 1, even NaN, and a negative number to a fractional power is NaN. The
       * power 0.5 differs from [[sqrt]] at negative infinity, where it gives infinity and not NaN.
       */
+    @HotPath
     @targetName("ndFloatPower")
     def **(power: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.**(a.data)(power), a.shape, a.strides, 0)
@@ -445,6 +482,7 @@ object NDArrayFloatOps:
       *
       * The result overflows to infinity above about 88.7.
       */
+    @HotPath
     @targetName("ndFloatExp")
     def exp: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.exp(a.data), a.shape, a.strides, 0)
@@ -458,6 +496,7 @@ object NDArrayFloatOps:
       * NDArray(Array(1.0f, 0.0f, -1.0f), Array(3)).log // => [0.0, -Infinity, NaN]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatLog")
     def log: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.log(a.data), a.shape, a.strides, 0)
@@ -470,6 +509,7 @@ object NDArrayFloatOps:
       * NDArray(Array(4.0f, 2.25f, -1.0f), Array(3)).sqrt // => [2.0, 1.5, NaN]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatSqrt")
     def sqrt: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.sqrt(a.data), a.shape, a.strides, 0)
@@ -482,6 +522,7 @@ object NDArrayFloatOps:
       * NDArray(Array(0.0f, 100.0f, -100.0f), Array(3)).tanh // => [0.0, 1.0, -1.0]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatTanh")
     def tanh: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.tanh(a.data), a.shape, a.strides, 0)
@@ -494,6 +535,7 @@ object NDArrayFloatOps:
       * NDArray(Array(0.0f, 0.5f), Array(2)).sin.toArray.map(x => (x * 1000).round) // => [0, 479]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatSin")
     def sin: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.sin(a.data), a.shape.clone(), a.strides.clone(), 0)
@@ -506,6 +548,7 @@ object NDArrayFloatOps:
       * NDArray(Array(0.0f, 0.5f), Array(2)).cos.toArray.map(x => (x * 1000).round) // => [1000, 878]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatCos")
     def cos: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.cos(a.data), a.shape.clone(), a.strides.clone(), 0)
@@ -518,6 +561,7 @@ object NDArrayFloatOps:
       * NDArray(Array(0.0f, 1.0f, -1.0f), Array(3)).atan.toArray.map(x => (x * 1000).round) // => [0, 785, -785]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatAtan")
     def atan: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.atan(a.data), a.shape.clone(), a.strides.clone(), 0)
@@ -530,6 +574,7 @@ object NDArrayFloatOps:
       * NDArray(Array(0.0f, 1000.0f, -1000.0f), Array(3)).sigmoid // => [0.5, 1.0, 0.0]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatSigmoid")
     def sigmoid: NDArray[Float] =
       if a.isContiguous then mkNDArray(sigmoidFlat(a.data), a.shape, a.strides, 0)
@@ -570,6 +615,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
       */
+    @HotPath
     @targetName("ndFloatAddAssign")
     def +=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a += b.data(b.offset)
@@ -608,6 +654,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
       */
+    @HotPath
     @targetName("ndFloatSubAssign")
     def -=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a -= b.data(b.offset)
@@ -646,6 +693,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
       */
+    @HotPath
     @targetName("ndFloatMulAssign")
     def *=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a *= b.data(b.offset)
@@ -684,6 +732,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and `b` is not 0-d
       */
+    @HotPath
     @targetName("ndFloatDivAssign")
     def /=(b: NDArray[Float]): Unit =
       if b.ndim == 0 then a /= b.data(b.offset)
@@ -721,6 +770,7 @@ object NDArrayFloatOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
+    @HotPath
     def +=(s: Float): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -742,6 +792,7 @@ object NDArrayFloatOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
+    @HotPath
     def -=(s: Float): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -763,6 +814,7 @@ object NDArrayFloatOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
+    @HotPath
     def *=(s: Float): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -785,6 +837,7 @@ object NDArrayFloatOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
+    @HotPath
     def /=(s: Float): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -808,6 +861,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and neither array is 0-d
       */
+    @HotPath
     @targetName("ndFloatGt")
     def >(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b < a.data(a.offset)
@@ -837,6 +891,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and neither array is 0-d
       */
+    @HotPath
     @targetName("ndFloatLt")
     def <(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b > a.data(a.offset)
@@ -866,6 +921,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and neither array is 0-d
       */
+    @HotPath
     @targetName("ndFloatGe")
     def >=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b <= a.data(a.offset)
@@ -895,6 +951,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and neither array is 0-d
       */
+    @HotPath
     @targetName("ndFloatLe")
     def <=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b >= a.data(a.offset)
@@ -927,6 +984,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and neither array is 0-d
       */
+    @HotPath
     @targetName("ndFloatEq")
     def =:=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b =:= a.data(a.offset)
@@ -959,6 +1017,7 @@ object NDArrayFloatOps:
       * @throws vecxt.broadcast.ShapeMismatchException
       *   if the shapes differ and neither array is 0-d
       */
+    @HotPath
     @targetName("ndFloatNe")
     def !:=(b: NDArray[Float]): NDArray[Boolean] =
       if a.ndim == 0 then b !:= a.data(a.offset)
@@ -987,6 +1046,7 @@ object NDArrayFloatOps:
       * a > 1.0f && a < 3.0f // => [false, true, false]
       * }}}
       */
+    @HotPath
     def >(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ > _), a.shape, a.strides, 0)
       else greaterNumber(a, s)
@@ -998,6 +1058,7 @@ object NDArrayFloatOps:
       * a < 1.0f // => [false, false, false]
       * }}}
       */
+    @HotPath
     def <(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ < _), a.shape, a.strides, 0)
       else lessNumber(a, s)
@@ -1009,6 +1070,7 @@ object NDArrayFloatOps:
       * a >= 1.0f // => [true, true, true]
       * }}}
       */
+    @HotPath
     def >=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ >= _), a.shape, a.strides, 0)
       else greaterOrEqualNumber(a, s)
@@ -1020,6 +1082,7 @@ object NDArrayFloatOps:
       * a <= 1.0f // => [true, false, false]
       * }}}
       */
+    @HotPath
     def <=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ <= _), a.shape, a.strides, 0)
       else lessOrEqualNumber(a, s)
@@ -1031,6 +1094,7 @@ object NDArrayFloatOps:
       * a =:= 1.0f // => [true, false, false]
       * }}}
       */
+    @HotPath
     def =:=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ == _), a.shape, a.strides, 0)
       else equalNumber(a, s)
@@ -1044,6 +1108,7 @@ object NDArrayFloatOps:
       * (a !:= 1.0f) && (a < 3.0f) // => [false, true, false]
       * }}}
       */
+    @HotPath
     def !:=(s: Float): NDArray[Boolean] =
       if a.isContiguous then mkNDArray(flatScalarCompare(a.data, s, _ != _), a.shape, a.strides, 0)
       else notEqualNumber(a, s)
@@ -1069,6 +1134,7 @@ object NDArrayFloatOps:
       * 10.0f - NDArray(Array(1.0f, 2.0f), Array(2)) // => [9.0, 8.0]
       * }}}
       */
+    @HotPath
     @targetName("floatMinusNDArray")
     def -(a: NDArray[Float]): NDArray[Float] =
       if a.isContiguous then mkNDArray(flatUnaryOp(a.data, x => s - x), a.shape, a.strides, 0)
@@ -1089,6 +1155,7 @@ object NDArrayFloatOps:
       * 1.0f / NDArray(Array(2.0f, 4.0f, 0.0f), Array(3)) // => [0.5, 0.25, Infinity]
       * }}}
       */
+    @HotPath
     @targetName("floatDivNDArray")
     def /(a: NDArray[Float]): NDArray[Float] =
       if a.isContiguous then mkNDArray(flatUnaryOp(a.data, x => s / x), a.shape, a.strides, 0)

@@ -1,5 +1,6 @@
 package vecxt
 
+import vecxt.annotations.HotPath
 import vecxt.doublearrays.dot
 import vecxt.doublearrays.norm
 
@@ -58,6 +59,7 @@ object cosineSimilarity:
   private def inSafeRange(norm: Double): Boolean = norm > 1e-140 && norm < 1e140
 
   /** A copy of `v`, divided by its largest absolute value. All NaN if `v` is all zeros. */
+  @HotPath
   private def scaledByMaxAbs(v: Array[Double]): Array[Double] =
     var max = 0.0
     var i = 0

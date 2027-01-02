@@ -1,5 +1,8 @@
 package vecxt
 
+import vecxt.annotations.AllocFree
+import vecxt.annotations.HotPath
+
 import jdk.incubator.vector.LongVector
 
 /** Selection and sum for `Array[Long]`, as extension methods. Import `vecxt.all.*` to use them. */
@@ -20,6 +23,7 @@ object LongArrays:
       * @param indicies
       *   the positions to read, in the order of the result
       */
+    @HotPath
     def gather(indicies: Array[Int]): Array[Long] =
       val len = indicies.length
       val out = Array.ofDim[Long](len)
@@ -43,6 +47,8 @@ object LongArrays:
       *
       * Adds whole SIMD vectors, then the remaining elements one at a time.
       */
+    @AllocFree
+    @HotPath
     def sumSIMD: Long =
       val len = arr.length
       var i = 0

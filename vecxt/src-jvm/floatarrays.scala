@@ -46,6 +46,7 @@ object floatarrays:
   end extension
 
   extension (f: Float)
+    @HotPath
     def /(arr: Array[Float]) =
       val out = new Array[Float](arr.length)
       val bf = FloatVector.broadcast(spf, f)
@@ -66,6 +67,7 @@ object floatarrays:
     @Thin
     def +(arr: Array[Float]): Array[Float] = arr.+(f)
 
+    @HotPath
     def -(arr: Array[Float]): Array[Float] =
       val out = new Array[Float](arr.length)
       var i = 0
@@ -322,6 +324,7 @@ object floatarrays:
       else if power != 1.0f then powInPlace(power)
     end `**!`
 
+    @HotPath
     private def squareInPlace: Unit =
       var i = 0
       val bound = spf.loopBound(vec.length)
@@ -336,6 +339,7 @@ object floatarrays:
       end while
     end squareInPlace
 
+    @HotPath
     private def cubeInPlace: Unit =
       var i = 0
       val bound = spf.loopBound(vec.length)
@@ -350,6 +354,7 @@ object floatarrays:
       end while
     end cubeInPlace
 
+    @HotPath
     private def powInPlace(power: Float): Unit =
       var i = 0
       val bp = FloatVector.broadcast(spf, power)
@@ -592,9 +597,13 @@ object floatarrays:
     def min: Float = minSIMD
 
     // Not `inline`: see the `doublearrays` twin.
+    @AllocFree
+    @HotPath
     def maxSIMD: Float =
       reduceFloatOp(VectorOperators.MAX, Float.NegativeInfinity)
 
+    @AllocFree
+    @HotPath
     def minSIMD: Float =
       reduceFloatOp(VectorOperators.MIN, Float.PositiveInfinity)
 
@@ -680,6 +689,7 @@ object floatarrays:
     @Thin
     def product: Float = productSIMD
 
+    @HotPath
     def productExceptSelf: Array[Float] =
       val n = vec.length
       val leftProducts = new Array[Float](n)
@@ -849,6 +859,7 @@ object floatarrays:
       out
     end cumsum
 
+    @HotPath
     def logSumExp: Float =
       val maxVal = vec.max
       // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
@@ -919,6 +930,7 @@ object floatarrays:
     @Thin
     def +:+=(d: Float): Unit = vec += d
 
+    @HotPath
     def +(d: Float): Array[Float] =
       val out = new Array[Float](vec.length)
       val inc = FloatVector.broadcast(spf, d)
@@ -959,6 +971,7 @@ object floatarrays:
       end while
     end +=
 
+    @HotPath
     def -(d: Float): Array[Float] =
       val out = new Array[Float](vec.length)
       val inc = FloatVector.broadcast(spf, d)
@@ -1002,6 +1015,7 @@ object floatarrays:
     @Thin
     def *:*(d: Array[Float]): Array[Float] = vec * d
 
+    @HotPath
     def *(d: Array[Float]): Array[Float] =
       dimCheck(vec, d)
       val out = new Array[Float](vec.length)
@@ -1065,6 +1079,7 @@ object floatarrays:
     @Thin
     def /:/(d: Array[Float]): Array[Float] = vec / d
 
+    @HotPath
     def /(d: Array[Float]): Array[Float] =
       dimCheck(vec, d)
       val out = new Array[Float](vec.length)
@@ -1337,6 +1352,7 @@ object floatarrays:
 
     def elementRanks: Array[Float] = ElementRanks(vec)
 
+    @HotPath
     def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
