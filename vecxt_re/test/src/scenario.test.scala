@@ -6,7 +6,7 @@ class ScenarioSuite extends munit.FunSuite:
 
   test("Events") {
 
-    val event = Event.random
+    val _ = Event.random
 
   }
 

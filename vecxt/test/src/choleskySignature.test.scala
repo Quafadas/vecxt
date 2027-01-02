@@ -2,6 +2,7 @@ package vecxt
 
 import munit.FunSuite
 
+// Used only inside `compileErrors`, so the compiler calls it unused. It is needed.
 import all.*
 
 class CholeskySignatureSuite extends FunSuite:

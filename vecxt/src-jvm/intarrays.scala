@@ -6,7 +6,6 @@ import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
 import vecxt.annotations.Thin
 
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
 import jdk.incubator.vector.FloatVector
 import jdk.incubator.vector.IntVector
@@ -32,11 +31,9 @@ object intarrays:
 
   private final val spi: VectorSpecies[Integer] = IntVector.SPECIES_PREFERRED
   private final val spd: VectorSpecies[java.lang.Double] = DoubleVector.SPECIES_PREFERRED
-  private final val spb = ByteVector.SPECIES_PREFERRED
   private final val spf = FloatVector.SPECIES_PREFERRED
 
   private final val spdl = spd.length()
-  private final val spbl = spb.length()
   private final val spfl = spf.length()
   private final val spil: Int = spi.length()
 
@@ -396,7 +393,6 @@ object intarrays:
     @HotPath
     def increments: Array[Int] =
       val out = new Array[Int](vec.length)
-      val limit = spi.loopBound(vec.length - 2)
       // val inc = spil - 1
       // val maskInit = spi.maskAll(true).toArray()
       // maskInit(maskInit.length - 1) = false

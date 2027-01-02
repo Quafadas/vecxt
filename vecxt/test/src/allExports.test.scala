@@ -1,5 +1,6 @@
 package vecxt
 
+// Used only inside `compileErrors`, so the compiler calls it unused. Without it this suite would check nothing.
 import all.*
 
 /** `vecxt.all` exports whole objects, so a public constant in one of them becomes a bare name for every user. */

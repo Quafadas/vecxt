@@ -407,8 +407,8 @@ object JvmFloatMatrix:
     ): Matrix[Float] =
       val whichDim = dim.asInt
       val newShape = m.shape match
-        case (r, c) if whichDim == 1 => (r, 1)
-        case (r, c) if whichDim == 0 => (1, c)
+        case (r, _) if whichDim == 1 => (r, 1)
+        case (_, c) if whichDim == 0 => (1, c)
         case _                       => throw InvalidDimensionException(whichDim)
 
       val newArr = new Array[Float](newShape._1 * newShape._2)

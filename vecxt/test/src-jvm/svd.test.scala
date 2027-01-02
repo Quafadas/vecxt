@@ -336,7 +336,7 @@ class SvdSuite extends FunSuite:
 
     val originalCopy = original.deepCopy
 
-    val result = svd(original, SVDMode.CompleteSVD)
+    val _ = svd(original, SVDMode.CompleteSVD)
 
     // Original matrix should be unchanged
     assertMatrixEquals(original, originalCopy, epsilon)

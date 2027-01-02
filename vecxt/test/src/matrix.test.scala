@@ -951,9 +951,9 @@ class MatrixExtensionSuite extends FunSuite:
     val mat2 = Matrix.eye[Double](3) +:+ Matrix.eye[Double](3) // addition
     assertVecEquals[Double](mat1.raw, mat2.raw)
 
-    val bah = mat1.hadamard(mat2)
+    val product = mat1.hadamard(mat2)
 
-    assertVecEquals[Double](mat1.raw, mat2.raw)
+    assertVecEquals[Double](product.raw, (Matrix.eye[Double](3) * 4.0).raw)
 
   }
 

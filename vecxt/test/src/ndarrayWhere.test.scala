@@ -112,6 +112,7 @@ class NDArrayWhereSuite extends FunSuite:
   test("where does not compile for arrays of different element types"):
     val mask = NDArray(Array(false, true), Array(2))
     val a = NDArray(Array(1.0, 2.0), Array(2))
+    // `f` and `i` are used only inside `compileErrors`, so the compiler calls them unused.
     val f = NDArray(Array(1.0f, 2.0f), Array(2))
     val i = NDArray(Array(1, 2), Array(2))
     assertEquals(where(mask, a, a).toArray.toSeq, Seq(1.0, 2.0))
