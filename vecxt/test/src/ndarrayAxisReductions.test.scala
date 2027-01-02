@@ -64,10 +64,11 @@ class NDArrayAxisReductionsSuite extends FunSuite:
       case (p, q)                 => p == q
     }
 
-  /** First NaN, else the first element no other beats; 0 for an empty lane. */
+  /** First NaN, else the first element no other beats; -1 for an empty lane. */
   private def arg[A](v: Vector[A])(isNaN: A => Boolean, better: (A, A) => Boolean): Int =
     val nan = v.indexWhere(isNaN)
-    if nan >= 0 then nan
+    if v.isEmpty then -1
+    else if nan >= 0 then nan
     else v.indices.foldLeft(0)((best, i) => if better(v(i), v(best)) then i else best)
     end if
   end arg
@@ -113,6 +114,45 @@ class NDArrayAxisReductionsSuite extends FunSuite:
       check(s"argmax $name", a, axis, a.argmax(axis))(arg(_)(_ => false, _ > _))
       check(s"argmin $name", a, axis, a.argmin(axis))(arg(_)(_ => false, _ < _))
     }
+  }
+
+  test("argmax / argmin along an axis of length 0 are -1") {
+    def is(name: String, got: NDArray[Int], shape: List[Int])(using munit.Location): Unit =
+      assertEquals((got.shape.toList, got.data.toList), (shape, List.fill(shape.product)(-1)), name)
+
+    val i = NDArray(Array.empty[Int], Array(0, 3))
+    val d = NDArray(Array.empty[Double], Array(0, 3))
+    val f = NDArray(Array.empty[Float], Array(0, 3))
+    is("Int argmax", i.argmax(0), List(3))
+    is("Int argmin", i.argmin(0), List(3))
+    is("Double argmax", d.argmax(0), List(3))
+    is("Double argmin", d.argmin(0), List(3))
+    is("Float argmax", f.argmax(0), List(3))
+    is("Float argmin", f.argmin(0), List(3))
+    is("transposed", d.T.argmax(1), List(3))
+    is("one axis", NDArray(Array.empty[Double], Array(0)).argmax(0), Nil)
+    // The other axis has length 3, and there are no lanes along it.
+    is("no lanes", d.argmax(1), List(0))
+  }
+
+  test("Matrix argmax / argmin of an empty row or column are -1") {
+    def is[A](name: String, noRows: Matrix[A], noCols: Matrix[A])(f: (Matrix[A], DimensionExtender) => Matrix[Int])(
+        using munit.Location
+    ): Unit =
+      val cols = f(noRows, Dimension.Cols)
+      assertEquals((cols.shape, cols.raw.toList), ((1, 3), List(-1, -1, -1)), name)
+      val rows = f(noCols, Dimension.Rows)
+      assertEquals((rows.shape, rows.raw.toList), ((3, 1), List(-1, -1, -1)), name)
+      assertEquals(f(noRows, Dimension.Rows).shape, (0, 1), name)
+    end is
+
+    val (d, dT) = (Matrix.zeros[Double]((0, 3)), Matrix.zeros[Double]((3, 0)))
+    val (fl, flT) = (Matrix.zeros[Float]((0, 3)), Matrix.zeros[Float]((3, 0)))
+    is("Double argmax", d, dT)(_.argmax(_))
+    is("Double argmin", d, dT)(_.argmin(_))
+    is("Double argmax, transposed", dT.T, d.T)(_.argmax(_))
+    is("Float argmax", fl, flT)(_.argmax(_))
+    is("Float argmin", fl, flT)(_.argmin(_))
   }
 
   test("NDArray[Boolean] along an axis") {
