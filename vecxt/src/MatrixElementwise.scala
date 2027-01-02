@@ -347,7 +347,8 @@ object DoubleMatrixElementwise:
 
     /** Limits every element to the range `floor` to `ceil`, as a new matrix. NaN stays NaN.
       *
-      * If `floor` is above `ceil`, every other element becomes `ceil`, as in NumPy.
+      * If `floor` is above `ceil`, every other element becomes `ceil`, and if either is NaN, so is every element. Both
+      * are as in NumPy.
       *
       * {{{
       * Matrix.fromRows(Array(-2.0, 0.5, 7.0)).clamp(0.0, 1.0) // => [[0.0, 0.5, 1.0]]
@@ -746,7 +747,7 @@ object DoubleMatrixElementwise:
     /** The position of the largest element in each row or in each column.
       *
       * For a row, it is the column number, and for a column the row number. On a tie it is the first. If there is a
-      * NaN, it is the position of the first NaN. An empty row or column gives 0, which is not a valid position.
+      * NaN, it is the position of the first NaN. An empty row or column gives -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0, 4.0, 0.0), Array(6.0, 0.0, 8.0))
@@ -766,7 +767,7 @@ object DoubleMatrixElementwise:
     /** The position of the smallest element in each row or in each column.
       *
       * For a row, it is the column number, and for a column the row number. On a tie it is the first. If there is a
-      * NaN, it is the position of the first NaN. An empty row or column gives 0, which is not a valid position.
+      * NaN, it is the position of the first NaN. An empty row or column gives -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0, 4.0, 0.0), Array(6.0, 0.0, 8.0))
@@ -1122,7 +1123,8 @@ object FloatMatrixElementwise:
 
     /** Limits every element to the range `floor` to `ceil`, as a new matrix. NaN stays NaN.
       *
-      * If `floor` is above `ceil`, every other element becomes `ceil`, as in NumPy.
+      * If `floor` is above `ceil`, every other element becomes `ceil`, and if either is NaN, so is every element. Both
+      * are as in NumPy.
       *
       * {{{
       * Matrix.fromRows(Array(-2.0f, 0.5f, 7.0f)).clamp(0.0f, 1.0f) // => [[0.0, 0.5, 1.0]]
@@ -1565,7 +1567,7 @@ object FloatMatrixElementwise:
     /** The position of the largest element in each row or in each column.
       *
       * For a row, it is the column number, and for a column the row number. On a tie it is the first. If there is a
-      * NaN, it is the position of the first NaN. An empty row or column gives 0, which is not a valid position.
+      * NaN, it is the position of the first NaN. An empty row or column gives -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0f, 4.0f, 0.0f), Array(6.0f, 0.0f, 8.0f))
@@ -1586,7 +1588,7 @@ object FloatMatrixElementwise:
     /** The position of the smallest element in each row or in each column.
       *
       * For a row, it is the column number, and for a column the row number. On a tie it is the first. If there is a
-      * NaN, it is the position of the first NaN. An empty row or column gives 0, which is not a valid position.
+      * NaN, it is the position of the first NaN. An empty row or column gives -1.
       *
       * {{{
       * val m = Matrix.fromRows(Array(3.0f, 4.0f, 0.0f), Array(6.0f, 0.0f, 8.0f))

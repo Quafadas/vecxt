@@ -449,52 +449,58 @@ object floatarrays:
       vec.`clampFloatOp!`(VectorOperators.GT, ceil)
 
     private inline def `clampFloatOp!`(inline op: VectorOperators.Comparison, inline initial: Float): Unit =
-      var i = 0
-      val vecAcc = FloatVector.broadcast(spf, initial)
-      val n = vec.length
-      val bound = spf.loopBound(n)
+      // A NaN bound gives NaN, as in NumPy. The vector comparison is false for it, so it would ignore the bound.
+      if initial != initial then java.util.Arrays.fill(vec, Float.NaN)
+      else
+        var i = 0
+        val vecAcc = FloatVector.broadcast(spf, initial)
+        val n = vec.length
+        val bound = spf.loopBound(n)
 
-      while i < bound do
-        val values = FloatVector.fromArray(spf, vec, i)
-        val mask = values.compare(op, initial)
-        values.blend(vecAcc, mask).intoArray(vec, i)
-        i += spfl
-      end while
+        while i < bound do
+          val values = FloatVector.fromArray(spf, vec, i)
+          val mask = values.compare(op, initial)
+          values.blend(vecAcc, mask).intoArray(vec, i)
+          i += spfl
+        end while
 
-      while i < n do
-        vec(i) = inline op match
-          case VectorOperators.LT => Math.max(initial, vec(i))
-          case VectorOperators.GT => Math.min(initial, vec(i))
-          case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
-        i += 1
-      end while
-
+        while i < n do
+          vec(i) = inline op match
+            case VectorOperators.LT => Math.max(initial, vec(i))
+            case VectorOperators.GT => Math.min(initial, vec(i))
+            case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
+          i += 1
+        end while
+      end if
     end `clampFloatOp!`
 
     @HotPath
     @AllocFree
     def `clamp!`(floor: Float, ceil: Float): Unit =
-      var i = 0
-      val vecCeil = FloatVector.broadcast(spf, ceil)
-      val vecFloor = FloatVector.broadcast(spf, floor)
+      // A NaN bound gives NaN, as in NumPy. The comparisons below are false for it, so they would ignore that bound.
+      if floor != floor || ceil != ceil then java.util.Arrays.fill(vec, Float.NaN)
+      else
+        var i = 0
+        val vecCeil = FloatVector.broadcast(spf, ceil)
+        val vecFloor = FloatVector.broadcast(spf, floor)
 
-      val bound = spf.loopBound(vec.length)
-      while i < bound do
-        val values = FloatVector.fromArray(spf, vec, i)
-        // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
-        val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
-        // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
-        // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
-        raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
-        i += spfl
-      end while
+        val bound = spf.loopBound(vec.length)
+        while i < bound do
+          val values = FloatVector.fromArray(spf, vec, i)
+          // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
+          val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
+          // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
+          // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
+          raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
+          i += spfl
+        end while
 
-      while i < vec.length do
-        val raised = if vec(i) < floor then floor else vec(i)
-        vec(i) = if raised > ceil then ceil else raised
-        i += 1
-      end while
-
+        while i < vec.length do
+          val raised = if vec(i) < floor then floor else vec(i)
+          vec(i) = if raised > ceil then ceil else raised
+          i += 1
+        end while
+      end if
     end `clamp!`
 
     @Thin
