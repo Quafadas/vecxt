@@ -239,7 +239,8 @@ object MatrixInstance:
       }
     end update
 
-    /** Overwrites a single row or column of `m` from `to`, in place.
+    /** Overwrites a single row or column of `m` from `to`, in place. If anything is wrong with the arguments, it throws
+      * and changes nothing.
       *
       * One selection must be `::`, and the other must select one position. Write that one as `Array(i)`: an `Int` is
       * not accepted here.
@@ -250,14 +251,11 @@ object MatrixInstance:
       * m // => [[1, 2, 3], [40, 50, 60]]
       * m.updateInPlace(::, Array(0), Array(-1, -2))
       * m // => [[-1, 2, 3], [-2, 50, 60]]
+      * m.updateInPlace(Array(1), ::, Array(4, 5)) // throws MatrixDimensionMismatch
       * m.updateInPlace(0 to 1, 0 to 1, Array(0, 0)) // throws UnsupportedOperationException
       * }}}
       *
       * To write a part of a row or column, or several of them, use `m(rows, cols) = values`.
-      *
-      * Caveat: the length of `to` is not checked. Extra elements are ignored. If there are too few, it fails with an
-      * index error after writing the ones it has, except on JS, where reading past the end of an array is undefined
-      * behaviour.
       *
       * Indexes via `m.layout.linearIndex`, so this is correct for any offset/stride — a submatrix view included — not
       * just a dense column-major matrix. Uses a `while` loop rather than `Range#foreach`, since this is an
@@ -265,7 +263,9 @@ object MatrixInstance:
       * not just once.
       *
       * @param to
-      *   the new elements, as many as the row or column has
+      *   the new elements, exactly as many as the row or column has
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if `to` has another length than the row or column
       * @throws java.lang.IndexOutOfBoundsException
       *   if a selected position is outside the matrix
       * @throws java.lang.UnsupportedOperationException
@@ -285,6 +285,8 @@ object MatrixInstance:
       val rows = range(row, m.rows)
       (row, col) match
         case (_: ::.type, _) if cols.length == 1 =>
+          if to.length != m.rows then throw MatrixDimensionMismatch(m.rows, 1, to.length, 1)
+          end if
           var i = 0
           while i < m.rows do
             m.raw(m.layout.linearIndex(i, cols.head)) = to(i)
@@ -292,6 +294,8 @@ object MatrixInstance:
           end while
 
         case (_, _: ::.type) if rows.length == 1 =>
+          if to.length != m.cols then throw MatrixDimensionMismatch(1, m.cols, 1, to.length)
+          end if
           var c = 0
           while c < m.cols do
             m.raw(m.layout.linearIndex(rows.head, c)) = to(c)
@@ -300,7 +304,7 @@ object MatrixInstance:
 
         case _ =>
           throw new UnsupportedOperationException(
-            "Currently only allowed to update a single row or column. Use (0,::) to update the first row"
+            "Currently only allowed to update a single row or column. Use (Array(0), ::) to update the first row"
           )
       end match
     end updateInPlace
