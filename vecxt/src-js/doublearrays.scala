@@ -127,6 +127,16 @@ object doublearrays:
       end while
     end `clampMin!`
 
+    /** Limits each element to a minimum, in place. The same as `clampMin!`.
+      *
+      * {{{
+      * val a = Array(1.0, 8.0, 3.0)
+      * a.`minClamp!`(2.0)
+      * a // => [2.0, 8.0, 3.0]
+      * }}}
+      */
+    def `minClamp!`(min: Double): Unit = vec.`clampMin!`(min)
+
     def maxClamp(max: Double): Array[Double] = clampMax(max)
 
     def minClamp(min: Double): Array[Double] = clampMin(min)
@@ -150,6 +160,16 @@ object doublearrays:
         i += 1
       end while
     end `clampMax!`
+
+    /** Limits each element to a maximum, in place. The same as `clampMax!`.
+      *
+      * {{{
+      * val a = Array(1.0, 8.0, 3.0)
+      * a.`maxClamp!`(5.0)
+      * a // => [1.0, 5.0, 3.0]
+      * }}}
+      */
+    def `maxClamp!`(max: Double): Unit = vec.`clampMax!`(max)
 
     def clamp(min: Double, max: Double): Array[Double] =
       val n = vec.length
@@ -749,13 +769,12 @@ object doublearrays:
       out
     end *
 
-    def /=(d: Double): Array[Double] =
+    def /=(d: Double): Unit =
       var i = 0
       while i < vec.length do
         vec(i) = vec(i) / d
         i = i + 1
       end while
-      vec
     end /=
 
     inline def /=(d: Double, from: Int, len: Int): Unit =

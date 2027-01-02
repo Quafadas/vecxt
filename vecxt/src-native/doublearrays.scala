@@ -146,7 +146,7 @@ object doublearrays:
       res
     end clampMin
 
-    /** Limits each element to a minimum, in place. The JVM has this as `minClamp!` instead.
+    /** Limits each element to a minimum, in place.
       *
       * {{{
       * val a = Array(1.0, 8.0, 3.0)
@@ -161,6 +161,16 @@ object doublearrays:
         i += 1
       end while
     end `clampMin!`
+
+    /** Limits each element to a minimum, in place. The same as `clampMin!`.
+      *
+      * {{{
+      * val a = Array(1.0, 8.0, 3.0)
+      * a.`minClamp!`(2.0)
+      * a // => [2.0, 8.0, 3.0]
+      * }}}
+      */
+    def `minClamp!`(min: Double): Unit = vec.`clampMin!`(min)
 
     /** The same as [[clampMax]].
       *
@@ -198,7 +208,7 @@ object doublearrays:
       res
     end clampMax
 
-    /** Limits each element to a maximum, in place. The JVM has this as `maxClamp!` instead.
+    /** Limits each element to a maximum, in place.
       *
       * {{{
       * val a = Array(1.0, 8.0, 3.0)
@@ -213,6 +223,16 @@ object doublearrays:
         i += 1
       end while
     end `clampMax!`
+
+    /** Limits each element to a maximum, in place. The same as `clampMax!`.
+      *
+      * {{{
+      * val a = Array(1.0, 8.0, 3.0)
+      * a.`maxClamp!`(5.0)
+      * a // => [1.0, 5.0, 3.0]
+      * }}}
+      */
+    def `maxClamp!`(max: Double): Unit = vec.`clampMax!`(max)
 
     /** Limits each element to a range, into a new array. The lower bound comes first.
       *
@@ -1751,9 +1771,6 @@ object doublearrays:
       * a /= 2.0
       * a // => [2.5, 4.0]
       * }}}
-      *
-      * It returns nothing. On the JVM and JS it returns this same array, so code that uses the result does not compile
-      * here.
       */
     def /=(d: Double): Unit =
       var i = 0

@@ -79,6 +79,16 @@ object floatarrays:
       end while
     end `clampMin!`
 
+    /** Limits each element to a minimum, in place. The same as `clampMin!`.
+      *
+      * {{{
+      * val a = Array(1.0f, 8.0f, 3.0f)
+      * a.`minClamp!`(2.0f)
+      * a // => [2.0, 8.0, 3.0]
+      * }}}
+      */
+    def `minClamp!`(min: Float): Unit = vec.`clampMin!`(min)
+
     def maxClamp(max: Float): Array[Float] = clampMax(max)
 
     def minClamp(min: Float): Array[Float] = clampMin(min)
@@ -102,6 +112,16 @@ object floatarrays:
         i += 1
       end while
     end `clampMax!`
+
+    /** Limits each element to a maximum, in place. The same as `clampMax!`.
+      *
+      * {{{
+      * val a = Array(1.0f, 8.0f, 3.0f)
+      * a.`maxClamp!`(5.0f)
+      * a // => [1.0, 5.0, 3.0]
+      * }}}
+      */
+    def `maxClamp!`(max: Float): Unit = vec.`clampMax!`(max)
 
     def clamp(min: Float, max: Float): Array[Float] =
       val n = vec.length
