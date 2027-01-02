@@ -167,6 +167,8 @@ Is not supported in an "implicit" fashion. Look at the methods;
 | Element-wise inequality | `a !:= b` | `a != b` | `a ~= b` |
 | Find indices where true | `idx.indices.filter(idx(_))` | `np.nonzero(a > 0.5)` | `find(a > 0.5)` |
 | Boolean indexing | `a.mask(a > 2.0)` | `a[a > 0.5]` | `a(a > 0.5)` |
+| Update where true (`NDArray`) | `a(a > 0.5) += 1.0` | `a[a > 0.5] += 1` | `a(a > 0.5) = a(a > 0.5) + 1` |
+| Update chosen rows (`Matrix`, `NDArray`) | `m(Array(0, 2), ::) += 1.0` | `a[[0, 2], :] += 1` | `a([1 3], :) = a([1 3], :) + 1` |
 | Count true values | `(a > 2.0).trues` | `np.sum(a > 0.5)` | `sum(a > 0.5)` |
 
 ## Array / Matrix Manipulation

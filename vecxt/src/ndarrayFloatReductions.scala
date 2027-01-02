@@ -85,9 +85,8 @@ object NDArrayFloatReductions:
   /** Sums along `axis`, added up in `Double`, in the column-major order of the result. */
   private[NDArrayFloatReductions] def sumAxisInDouble(a: NDArray[Float], axis: Int): Array[Double] =
     val out = new Array[Double](shapeProduct(removeAxis(a.shape, axis)))
-    // Not `RunReductions.sum`, whose SIMD accumulates in `Float` and so stops growing at a large enough total.
     if NDArrayRuns.adjacentAlong(a, axis) || axis == 0 then
-      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => StridedReductions.sum(a.data, start, len, step))
+      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => RunReductions.sum(a.data, start, len, step))
     else NDArrayRuns.foldAxis(a, axis, out)(_ + _)
     end if
     out
@@ -118,7 +117,7 @@ object NDArrayFloatReductions:
     var r = 0
     while r < out.length do
       val start = NDArrayRuns.runStart(a, axis, r)
-      out(r) = f(StridedReductions.sumSqDev(a.data, start, len, a.strides(axis), centres(r)), len).toFloat
+      out(r) = f(RunReductions.sumSqDev(a.data, start, len, a.strides(axis), centres(r)), len).toFloat
       r += 1
     end while
     mkNDArray(out, outShape, colMajorStrides(outShape), 0)
@@ -147,6 +146,9 @@ object NDArrayFloatReductions:
     val bestVals = new Array[Float](outN)
     java.util.Arrays.fill(bestVals, initial)
     val outIdx = new Array[Int](outN)
+    // There is no position to give. -1, as for `argmax` and `argmin` of a whole array with no elements.
+    if a.shape(axis) == 0 then java.util.Arrays.fill(outIdx, -1)
+    end if
 
     val n = a.numel
     val ndim = a.ndim
@@ -333,7 +335,7 @@ object NDArrayFloatReductions:
       mkNDArray(out, outShape, colMajorStrides(outShape), 0)
     end product
 
-    /** Argmax along axis `axis`. Returns NDArray[Int] of indices. */
+    /** Argmax along axis `axis`. Returns NDArray[Int] of indices. If `axis` has length 0, each is -1. */
     @targetName("ndFloatArgmaxAxis")
     def argmax(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -341,7 +343,7 @@ object NDArrayFloatReductions:
       argReduceAxis(a, axis, Float.NegativeInfinity, (x, best) => best == best && !(x <= best))
     end argmax
 
-    /** Argmin along axis `axis`. Returns NDArray[Int] of indices. */
+    /** Argmin along axis `axis`. Returns NDArray[Int] of indices. If `axis` has length 0, each is -1. */
     @targetName("ndFloatArgminAxis")
     def argmin(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")

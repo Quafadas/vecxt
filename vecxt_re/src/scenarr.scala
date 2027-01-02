@@ -793,10 +793,10 @@ object Scenarr:
       else
         val perm = sortPermutation(scenario.iterations, scenario.days)
         Scenarr(
-          scenario.iterations.select(perm),
-          scenario.days.select(perm),
-          scenario.amounts.select(perm),
-          scenario.ids.select(perm),
+          scenario.iterations.gather(perm),
+          scenario.days.gather(perm),
+          scenario.amounts.gather(perm),
+          scenario.ids.gather(perm),
           scenario.numberIterations,
           scenario.threshold,
           scenario.day1,

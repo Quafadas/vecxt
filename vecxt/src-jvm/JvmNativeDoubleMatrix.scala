@@ -1,5 +1,8 @@
 package vecxt
 
+/** Empty on the JVM. It is here so that `vecxt.all` can export the same names on every platform; the operations are in
+  * [[JvmDoubleMatrix]].
+  */
 object JvmNativeDoubleMatrix:
   // extension (m: Matrix[Double])
 
@@ -11,6 +14,9 @@ object JvmNativeDoubleMatrix:
   // end extension
 end JvmNativeDoubleMatrix
 
+/** Empty on the JVM. It is here so that `vecxt.all` can export the same names on every platform; the operations are in
+  * [[JvmDoubleMatrix]].
+  */
 object JsDoubleMatrix:
 
 end JsDoubleMatrix

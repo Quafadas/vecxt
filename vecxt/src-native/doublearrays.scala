@@ -5,7 +5,6 @@ import scala.scalanative.unsafe.*
 
 import org.ekrich.blas.unsafe.*
 
-import vecxt.BooleanArrays.trues
 import vecxt.matrix.Matrix
 
 /** Operations on `Array[Double]`, used through `import vecxt.all.*`.
@@ -24,8 +23,7 @@ import vecxt.matrix.Matrix
   * comparisons, such as `>=` and `=:=`, are the exception: they return a mask. Two arrays must have the same length, or
   * most operations throw a `VectorDimensionMismatch`.
   *
-  * This is the Scala Native implementation, which uses the system BLAS for some operations. Some of those currently
-  * throw for an empty array, as noted on each.
+  * This is the Scala Native implementation, which uses the system BLAS for some operations.
   */
 object doublearrays:
 
@@ -35,23 +33,23 @@ object doublearrays:
     * linspace(0.0, 1.0, 5) // => [0.0, 0.25, 0.5, 0.75, 1.0]
     * linspace(3.0, 1.0, 3) // => [3.0, 2.0, 1.0]
     * linspace(0.0, 1.0).length // => 100
-    * linspace(1.0, 5.0, 1)(0).isNaN // => true
+    * linspace(1.0, 5.0, 1) // => [1.0]
     * }}}
     *
-    * Caveats: the last element is computed as `a + increment * (length - 1)`, so rounding can leave it slightly
-    * different from `b`. If `length` is 1, the only element is currently NaN. The JVM returns `b` and `a` exactly in
-    * these cases.
-    *
-    * {{{
-    * linspace(0.0, 1.0, 50).last == 1.0 // => false
-    * }}}
+    * The first element is exactly `a` and the last exactly `b`, whatever the rounding in between. If `length` is 1, the
+    * only element is `a`.
     *
     * @param length
     *   the number of values, not the step between them. Zero or less gives an empty array.
     */
   def linspace(a: Double, b: Double, length: Int = 100): Array[Double] =
     val increment = (b - a) / (length - 1)
-    Array.tabulate[Double](length)(i => a + increment * i)
+    Array.tabulate[Double](length) { i =>
+      // Both ends exactly: the last is not subject to rounding, and `increment` is not finite if `length` is 1.
+      if i == 0 then a
+      else if i == length - 1 then b
+      else a + increment * i
+    }
   end linspace
 
   extension (d: Double)
@@ -819,7 +817,7 @@ object doublearrays:
       * Array(0.0, 2.0, 3.0).productExceptSelf // => [6.0, 0.0, 0.0]
       * }}}
       *
-      * It takes linear time. An empty array currently throws an `ArrayIndexOutOfBoundsException`.
+      * It takes linear time. An empty array gives an empty array.
       */
     def productExceptSelf: Array[Double] =
       val n = vec.length
@@ -827,8 +825,10 @@ object doublearrays:
       val right = Array.ofDim[Double](n)
       val result = Array.ofDim[Double](n)
 
-      left(0) = 1.0
-      right(n - 1) = 1.0
+      if n > 0 then
+        left(0) = 1.0
+        right(n - 1) = 1.0
+      end if
 
       var i = 1
       while i < n do
@@ -863,22 +863,28 @@ object doublearrays:
       * It subtracts the largest element before taking exponentials: `max(x) + log(sum(exp(x_i - max(x))))`. An empty
       * array gives negative infinity.
       *
-      * Caveat: the result is currently NaN if an element is positive infinity, or if every element is negative
-      * infinity. They should give positive and negative infinity.
+      * The result is positive infinity if any element is, negative infinity if every element is, and NaN if any element
+      * is NaN.
       *
       * {{{
-      * Array(Double.PositiveInfinity, 1.0).logSumExp.isNaN // => true
+      * Array(Double.PositiveInfinity, 1.0).logSumExp // => Infinity
+      * Array(Double.NegativeInfinity, Double.NegativeInfinity).logSumExp // => -Infinity
+      * Array(Double.PositiveInfinity, Double.NaN).logSumExp.isNaN // => true
       * }}}
       */
     def logSumExp: Double =
       val maxVal = vec.max
-      var sumExp = 0.0
-      var i = 0
-      while i < vec.length do
-        sumExp += Math.exp(vec(i) - maxVal)
-        i += 1
-      end while
-      maxVal + Math.log(sumExp)
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if maxVal.isInfinite then maxVal
+      else
+        var sumExp = 0.0
+        var i = 0
+        while i < vec.length do
+          sumExp += Math.exp(vec(i) - maxVal)
+          i += 1
+        end while
+        maxVal + Math.log(sumExp)
+      end if
     end logSumExp
 
     /** Multiplies two arrays, element by element, into a new array.
@@ -961,10 +967,10 @@ object doublearrays:
       * m.shape // => (2, 3)
       * }}}
       */
-    def outer(other: Array[Double])(using ClassTag[Double]): Matrix[Double] =
+    def outer(other: Array[Double]): Matrix[Double] =
       val n = vec.length
       val m = other.length
-      val out: Array[Double] = Array.ofDim[Double](n * m)
+      val out = new Array[Double](n * m)
 
       var i = 0
       while i < n do
@@ -1092,23 +1098,31 @@ object doublearrays:
       *
       * {{{
       * Array(true, true, false) && Array(true, false, false) // => [true, false, false]
+      * Array(true, true, false) && Array(true) // throws VectorDimensionMismatch
       * }}}
       *
-      * Caveat: the lengths are not checked. The extra elements of a longer `thatIdx` are ignored, and a shorter one
-      * throws an `ArrayIndexOutOfBoundsException`.
+      * @throws vecxt.VectorDimensionMismatch
+      *   if the masks differ in length
       */
-    def &&(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.and(vec, thatIdx)
+    def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
+      BooleanWords.and(vec, thatIdx)
+    end &&
 
     /** Whether either of the two masks is true at each position, as a new mask.
       *
       * {{{
       * Array(true, true, false) || Array(true, false, false) // => [true, true, false]
+      * Array(true, true, false) || Array(true) // throws VectorDimensionMismatch
       * }}}
       *
-      * Caveat: the lengths are not checked. The extra elements of a longer `thatIdx` are ignored, and a shorter one
-      * throws an `ArrayIndexOutOfBoundsException`.
+      * @throws vecxt.VectorDimensionMismatch
+      *   if the masks differ in length
       */
-    def ||(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.or(vec, thatIdx)
+    def ||(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
+      BooleanWords.or(vec, thatIdx)
+    end ||
 
     // def copy: Array[Boolean] =
     //   val copyOfThisVector: Array[Boolean] = new Array[Boolean](vec.length)
@@ -1121,67 +1135,7 @@ object doublearrays:
     // end copy
   end extension
 
-  extension [A: ClassTag](vec: Array[A])
-
-    /** The elements at which the mask is true, in order, for an array of any type.
-      *
-      * {{{
-      * Array("a", "b", "c")(Array(true, false, true)) // => [a, c]
-      * }}}
-      *
-      * Caveat: the lengths are currently not checked. A shorter mask leaves out the remaining elements, and a longer
-      * one throws an `ArrayIndexOutOfBoundsException` if it is true beyond the end. `a.mask(index)` checks, and works
-      * on every platform.
-      *
-      * {{{
-      * Array(1.0, 2.0, 3.0)(Array(true, false)) // => [1.0]
-      * Array(1.0, 2.0, 3.0).mask(Array(true, false)) // throws VectorDimensionMismatch
-      * }}}
-      */
-    def apply(index: Array[Boolean]): Array[A] =
-      val truely = index.trues
-      val newVec = Array.ofDim[A](truely)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
-  end extension
-
   extension (vec: Array[Double])
-
-    /** The elements at which the mask is true, in order.
-      *
-      * {{{
-      * val a = Array(1.0, 2.0, 3.0)
-      * a(Array(true, false, true)) // => [1.0, 3.0]
-      * a(a > 1.0) // => [2.0, 3.0]
-      * }}}
-      *
-      * Caveat: the lengths are currently not checked, as they are on JS. A shorter mask leaves out the remaining
-      * elements, and a longer one throws an `ArrayIndexOutOfBoundsException` if it is true beyond the end. Use
-      * `a.mask(index)`, which checks, and which also works on every platform.
-      *
-      * {{{
-      * Array(1.0, 2.0, 3.0)(Array(true, false)) // => [1.0]
-      * }}}
-      */
-    def apply(index: Array[Boolean]) =
-      val trues = index.trues
-      val newVec = new Array[Double](trues)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
 
     /** The same as [[min]].
       *
@@ -1252,11 +1206,12 @@ object doublearrays:
       * a.increments.cumsum // => [1.0, 4.0, 9.0]
       * }}}
       *
-      * An empty array currently throws an `ArrayIndexOutOfBoundsException`.
+      * An empty array gives an empty array.
       */
     def increments: Array[Double] =
       val out = new Array[Double](vec.length)
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       var i = 1
       while i < vec.length do
         out(i) = vec(i) - vec(i - 1)
@@ -1527,18 +1482,11 @@ object doublearrays:
         "norm(from, len) is JVM-only (vecxt.jvm doublearrays). Use the whole-array norm, or slice the array first."
       )
 
-    /** The dot product: the sum of the products of matching elements.
+    /** The dot product: the sum of the products of matching elements. Zero for empty arrays.
       *
       * {{{
       * Array(1.0, 2.0, 3.0).dot(Array(4.0, 5.0, 6.0)) // => 32.0
       * Array(1.0, 2.0).dot(Array(1.0)) // throws VectorDimensionMismatch
-      * }}}
-      *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS give zero.
-      *
-      * {{{
-      * Array.empty[Double].dot(Array.empty[Double]) // throws ArrayIndexOutOfBoundsException
       * }}}
       *
       * @throws vecxt.VectorDimensionMismatch
@@ -1546,7 +1494,9 @@ object doublearrays:
       */
     def dot(v1: Array[Double]): Double =
       dimCheck(vec, v1)
-      blas.cblas_ddot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      // An empty array has no element 0 to point at.
+      if vec.length == 0 then 0.0 else blas.cblas_ddot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      end if
     end dot
 
     /** Subtracts an array, element by element, into a new array.
@@ -1555,9 +1505,6 @@ object doublearrays:
       * Array(5.0, 8.0) - Array(1.0, 2.0) // => [4.0, 6.0]
       * Array(5.0, 8.0) - Array(1.0) // throws VectorDimensionMismatch
       * }}}
-      *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
       *
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
@@ -1576,15 +1523,13 @@ object doublearrays:
       * a // => [4.0, 6.0]
       * }}}
       *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
-      *
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
       */
     def -=(vec2: Array[Double]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_daxpy(vec.length, -1.0, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_daxpy(vec.length, -1.0, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end -=
 
     /** Adds two arrays, element by element, into a new array.
@@ -1595,9 +1540,6 @@ object doublearrays:
       * }}}
       *
       * This is arithmetic, not concatenation, which is `++`.
-      *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
       *
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
@@ -1616,15 +1558,13 @@ object doublearrays:
       * a // => [6.0, 10.0]
       * }}}
       *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
-      *
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
       */
     def +=(vec2: Array[Double]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_daxpy(vec.length, 1.0, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_daxpy(vec.length, 1.0, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end +=
 
     /** Adds a scalar to each element, into a new array. The same as `+`.
@@ -1661,9 +1601,6 @@ object doublearrays:
       * Array(5.0, 8.0).add(Array(1.0, 2.0)) // => [6.0, 10.0]
       * }}}
       *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
-      *
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
       */
@@ -1676,9 +1613,6 @@ object doublearrays:
       * a.multInPlace(2.0)
       * a // => [10.0, 16.0]
       * }}}
-      *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
       */
     def multInPlace(d: Double): Unit = vec *= d
 
@@ -1780,12 +1714,9 @@ object doublearrays:
       * a *= 2.0
       * a // => [10.0, 16.0]
       * }}}
-      *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
       */
     def *=(d: Double): Unit =
-      blas.cblas_dscal(vec.length, d, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_dscal(vec.length, d, vec.at(0), 1)
     end *=
 
     /** Exists only on the JVM: here, a call does not compile. Loop over the indices instead.
@@ -1806,9 +1737,6 @@ object doublearrays:
       * {{{
       * Array(5.0, 8.0) * 2.0 // => [10.0, 16.0]
       * }}}
-      *
-      * Caveat: on Scala Native this currently throws an `ArrayIndexOutOfBoundsException` for an empty array. The JVM
-      * and JS accept one.
       */
     def *(d: Double): Array[Double] =
       val out = vec.clone
@@ -1875,20 +1803,27 @@ object doublearrays:
       *
       * {{{
       * Array(1.0, 2.0, 3.0).covariance(Array(2.0, 4.0, 6.0)) // => 2.0
+      * Array(1.0, 2.0, 3.0).covariance(Array(2.0, 4.0)) // throws VectorDimensionMismatch
       * }}}
       *
-      * Caveats: [[variance]] divides by `n` by default, so `a.covariance(a)` equals `a.variance(VarianceMode.Sample)`
-      * and not `a.variance`. The lengths are currently not checked: extra elements of a longer `thatVector` still
-      * change its mean, so the result is wrong, and a shorter one throws an `IndexOutOfBoundsException`.
+      * Fewer than two elements give NaN.
+      *
+      * Caveat: [[variance]] divides by `n` by default, so `a.covariance(a)` equals `a.variance(VarianceMode.Sample)`
+      * and not `a.variance`.
       *
       * {{{
       * val a = Array(1.0, 2.0, 3.0)
       * a.covariance(a) // => 1.0
       * a.variance == a.covariance(a) // => false
       * }}}
+      *
+      * @throws vecxt.VectorDimensionMismatch
+      *   if the arrays differ in length
       */
     def covariance(thatVector: Array[Double]): Double =
-      JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)
+      dimCheck(vec, thatVector)
+      val cv = JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean)
+      cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)
     end covariance
 
     // def max: Double = vec(blas.cblas_idamax(vec.length, vec.at(0), 1)) // No JS version

@@ -174,6 +174,19 @@ class MatrixExtensionSuite extends FunSuite:
     assertMatrixEquals(view.mean(Cols), Matrix[Double](Array(2.5, 3.5, 4.5), (1, 3)))
   }
 
+  test("mean along dimension of a matrix with no elements") {
+    // One NaN for each empty row or column, and an empty matrix if there are no rows or columns to report on.
+    for (rows, cols) <- List((0, 3), (3, 0), (0, 0)) do
+      val m = Matrix[Double](Array.empty[Double], rows, cols)
+      for (dim, shape) <- List(Rows -> (rows, 1), Cols -> (1, cols)) do
+        val mean = m.mean(dim)
+        assertEquals(mean.shape, shape, s"$rows x $cols, $dim")
+        assertEquals(mean.raw.length, shape._1 * shape._2, s"$rows x $cols, $dim")
+        assert(mean.raw.forall(_.isNaN), s"$rows x $cols, $dim")
+      end for
+    end for
+  }
+
   test("mean along dimension agrees with overall mean") {
     val mat1 = Matrix[Double](Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), (3, 2))
     assertEqualsDouble(mat1.mean(Rows).mean, mat1.mean, 1e-12)
@@ -324,7 +337,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("log! on submatrix (non-contiguous layout) mutates underlying array in place") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`log!`
     assertEqualsDouble(sub(0, 0), Math.log(3.0), 1e-10)
     assertEqualsDouble(sub(1, 0), Math.log(4.0), 1e-10)
@@ -393,7 +406,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("sqrt! on submatrix (non-contiguous layout) does not mutate elements outside the view") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`sqrt!`
     assertEqualsDouble(sub(0, 0), Math.sqrt(3.0), 1e-10)
     assertEqualsDouble(sub(2, 1), Math.sqrt(8.0), 1e-10)
@@ -426,7 +439,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("sin! on submatrix (non-contiguous layout) does not mutate elements outside the view") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`sin!`
     assertEqualsDouble(sub(0, 0), Math.sin(3.0), 1e-10)
     assertEqualsDouble(sub(2, 1), Math.sin(8.0), 1e-10)
@@ -452,7 +465,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("cos! on submatrix (non-contiguous layout) does not mutate elements outside the view") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val sub = base(::, Array(1, 2))
+    val sub = base(::, 1 to 2)
     sub.`cos!`
     assertEqualsDouble(sub(0, 0), Math.cos(3.0), 1e-10)
     assertEqualsDouble(sub(2, 1), Math.cos(8.0), 1e-10)
@@ -475,7 +488,7 @@ class MatrixExtensionSuite extends FunSuite:
 
   test("*= on submatrix mutates underlying array in place") {
     val base = Matrix[Double](Array.tabulate[Double](9)(_.toDouble), 3, 3)
-    val s = base(::, Array(1, 2))
+    val s = base(::, 1 to 2)
     s *= 3.0
     assertEqualsDouble(s(0, 0), 9.0, 1e-10)
     assertEqualsDouble(s(1, 0), 12.0, 1e-10)
@@ -951,10 +964,51 @@ class MatrixExtensionSuite extends FunSuite:
     val mat2 = Matrix.eye[Double](3) +:+ Matrix.eye[Double](3) // addition
     assertVecEquals[Double](mat1.raw, mat2.raw)
 
-    val bah = mat1.hadamard(mat2)
+    val product = mat1.hadamard(mat2)
 
-    assertVecEquals[Double](mat1.raw, mat2.raw)
+    assertVecEquals[Double](product.raw, (Matrix.eye[Double](3) * 4.0).raw)
 
+  }
+
+  test("dimensions whose product overflows an Int fail to build") {
+    val empty = Array.empty[Double]
+    val one = Array(1.0)
+    // In Int arithmetic the products wrap to 0 and to 1, the lengths of these arrays.
+    intercept[InvalidMatrix](Matrix(empty, 65536, 65536))
+    intercept[InvalidMatrix](Matrix(empty, (65536, 65536)))
+    intercept[InvalidMatrix](Matrix((65536, 65536), empty))
+    intercept[InvalidMatrix](Matrix(one, 641, 6700417))
+    intercept[InvalidMatrix](Matrix(Array.empty[Int], 65536, 65536))
+    intercept[InvalidMatrix](dimMatDInstantiateCheck(empty, (65536, 65536)))
+    intercept[InvalidMatrix](dimMatDInstantiateCheck(one, (641, 6700417)))
+    intercept[InvalidMatrix](Matrix.zeros[Double]((65536, 65536)))
+  }
+
+  test("an empty matrix may have one large dimension") {
+    assertEquals(Matrix(Array.empty[Double], 0, Int.MaxValue).numel, 0)
+    assertEquals(Matrix(Array.empty[Double], Int.MaxValue, 0).numel, 0)
+  }
+
+  test("the dimension exceptions report shapes as (rows, cols)") {
+    val a = Matrix.zeros[Double]((2, 3))
+    val b = Matrix.zeros[Double]((4, 5))
+
+    def check(ex: MatrixDimensionMismatch) =
+      assertEquals((ex.aRows, ex.aCols, ex.bRows, ex.bCols), (2, 3, 4, 5))
+      assertEquals(ex.getMessage, "Matrix dimensions do not match. Matrix A : (2, 3), Matrix B : (4, 5)")
+    end check
+
+    check(intercept[MatrixDimensionMismatch](a @@ b))
+    check(intercept[MatrixDimensionMismatch](a +:+ b))
+    check(intercept[MatrixDimensionMismatch](a.horzcat(b)))
+    check(intercept[MatrixDimensionMismatch](a.vertcat(b)))
+
+    val ex = intercept[InvalidMatrix](Matrix(Array(1.0, 2.0, 3.0, 4.0), 2, 3))
+    assertEquals((ex.rows, ex.cols, ex.data), (2, 3, 4))
+    assertEquals(
+      ex.getMessage,
+      "Matrix dimensions do not match. Matrix A : (2, 3), is provided with data of length 4"
+    )
   }
 
   test("invalid matrix fails to build") {
@@ -1238,6 +1292,51 @@ class MatrixExtensionSuite extends FunSuite:
     assertEquals(ex.j, 0)
     assertEqualsDouble(ex.valueIJ, mat(1, 0), 0.0, "valueIJ should match mat(1,0)")
     assertEqualsDouble(ex.valueJI, mat(0, 1), 0.0, "valueJI should match mat(0,1)")
+  }
+
+  // Scaling by a power of two is exact, so the verdict must be the same at every scale.
+  for scale <- Seq(math.pow(2, -60), math.pow(2, -20), 1.0, math.pow(2, 20), math.pow(2, 60)) do
+    def scaled(a: Double, b: Double, c: Double, d: Double) =
+      Matrix.fromRows[Double](Array(a * scale, b * scale), Array(c * scale, d * scale))
+    def scaledF(a: Double, b: Double, c: Double, d: Double) =
+      Matrix.fromRows[Float](
+        Array((a * scale).toFloat, (b * scale).toFloat),
+        Array((c * scale).toFloat, (d * scale).toFloat)
+      )
+
+    test(s"symmetricMatCheck allows rounding at scale $scale") {
+      symmetricMatCheck(scaled(1.0, 0.5, 0.5 + 1e-9, 1.0))
+      symmetricMatCheck(scaledF(1.0, 0.5, 0.5 + 1e-6, 1.0))
+      // noise around zero, as in the covariance of uncorrelated variables
+      symmetricMatCheck(scaled(1.0, 1e-17, -1e-17, 1.0))
+      symmetricMatCheck(scaledF(1.0, 1e-8, -1e-8, 1.0))
+    }
+
+    test(s"symmetricMatCheck reports a real asymmetry at scale $scale") {
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaled(1.0, 0.1, -0.1, 1.0)))
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaled(1.0, 0.5, 0.5 + 1e-6, 1.0)))
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaledF(1.0, 0.1, -0.1, 1.0)))
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(scaledF(1.0, 0.5, 0.5 + 1e-4, 1.0)))
+    }
+  end for
+
+  test("symmetricMatCheck does not depend on the units of each variable") {
+    // variances of 1e12 and 1e-12: the covariance is on the scale of 1
+    symmetricMatCheck(Matrix.fromRows[Double](Array(1e12, 0.5), Array(0.5 + 1e-9, 1e-12)))
+    intercept[MatrixNotSymmetricException](
+      symmetricMatCheck(Matrix.fromRows[Double](Array(1e12, 0.5), Array(0.4, 1e-12)))
+    )
+  }
+
+  test("symmetricMatCheck reports an off-diagonal NaN, or infinity on one side") {
+    val nan = Double.NaN
+    val inf = Double.PositiveInfinity
+    for (b, c) <- Seq((nan, nan), (nan, 1.0), (1.0, nan), (inf, 1.0), (1.0, inf), (inf, -inf)) do
+      intercept[MatrixNotSymmetricException](symmetricMatCheck(Matrix.fromRows[Double](Array(1.0, b), Array(c, 1.0))))
+      intercept[MatrixNotSymmetricException](
+        symmetricMatCheck(Matrix.fromRows[Float](Array(1.0f, b.toFloat), Array(c.toFloat, 1.0f)))
+      )
+    end for
   }
 
   test("map rows") {
