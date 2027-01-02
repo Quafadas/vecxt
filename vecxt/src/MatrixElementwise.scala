@@ -42,8 +42,8 @@ end MatrixForwarding
   *     with the operands.
   *   - One that ends in `!`, or is an assignment such as `+=`, changes the matrix in place. On a view it writes to the
   *     matrix that the view came from. The operands may overlap, so `m += m.T` is safe.
-  *   - In place on a view that repeats elements (a stride of 0), an element is changed once, however often it is
-  *     repeated.
+  *   - A view that repeats elements (a stride of 0 along an axis longer than 1) cannot be changed in place: that throws
+  *     [[UnsupportedLayoutException]]. Take a `deepCopy` first.
   *   - Two matrices must have the same shape. Nothing is broadcast.
   *   - A reduction over `Dimension.Rows` gives one result per row, and over `Dimension.Cols` one per column. A plain
   *     number is instead the axis that is removed, as in NumPy: 0 gives one result per column.
@@ -347,8 +347,7 @@ object DoubleMatrixElementwise:
 
     /** Limits every element to the range `floor` to `ceil`, as a new matrix. NaN stays NaN.
       *
-      * Caveat: It does not check that `ceil` is at least `floor`. If they are the wrong way round, the result differs
-      * between platforms.
+      * If `floor` is above `ceil`, every other element becomes `ceil`, as in NumPy.
       *
       * {{{
       * Matrix.fromRows(Array(-2.0, 0.5, 7.0)).clamp(0.0, 1.0) // => [[0.0, 0.5, 1.0]]
@@ -390,8 +389,7 @@ object DoubleMatrixElementwise:
 
     /** Element-wise quotient, as a new matrix. The same as `/:/`. This is not the matrix inverse.
       *
-      * Dividing by zero gives an infinity, or NaN for zero by zero. Caveat: it currently throws [[InvalidMatrix]] if
-      * the matrices have no elements.
+      * Dividing by zero gives an infinity, or NaN for zero by zero.
       *
       * {{{
       * val a = Matrix.fromRows(Array(1.0, 5.0), Array(3.0, 4.0))
@@ -404,8 +402,7 @@ object DoubleMatrixElementwise:
       */
     def /(other: Matrix[Double]): Matrix[Double] = DoubleMatrix./:/(m)(other)
 
-    /** Adds `other` to this matrix, element by element, in place. Caveat: on Native, this currently throws
-      * `ArrayIndexOutOfBoundsException` if the matrices have no elements.
+    /** Adds `other` to this matrix, element by element, in place.
       *
       * {{{
       * val a = Matrix.fromRows(Array(1.0, 5.0), Array(3.0, 4.0))
@@ -425,8 +422,7 @@ object DoubleMatrixElementwise:
       end if
     end +=
 
-    /** Subtracts `other` from this matrix, element by element, in place. Caveat: on Native, this currently throws
-      * `ArrayIndexOutOfBoundsException` if the matrices have no elements.
+    /** Subtracts `other` from this matrix, element by element, in place.
       *
       * {{{
       * val a = Matrix.fromRows(Array(1.0, 5.0), Array(3.0, 4.0))
@@ -797,8 +793,8 @@ end DoubleMatrixElementwise
   *     with the operands.
   *   - One that ends in `!`, or is an assignment such as `+=`, changes the matrix in place. On a view it writes to the
   *     matrix that the view came from. The operands may overlap, so `m += m.T` is safe.
-  *   - In place on a view that repeats elements (a stride of 0), an element is changed once, however often it is
-  *     repeated.
+  *   - A view that repeats elements (a stride of 0 along an axis longer than 1) cannot be changed in place: that throws
+  *     [[UnsupportedLayoutException]]. Take a `deepCopy` first.
   *   - Two matrices must have the same shape. Nothing is broadcast.
   *   - A reduction over `Dimension.Rows` gives one result per row, and over `Dimension.Cols` one per column. A plain
   *     number is instead the axis that is removed, as in NumPy: 0 gives one result per column.
@@ -1126,8 +1122,7 @@ object FloatMatrixElementwise:
 
     /** Limits every element to the range `floor` to `ceil`, as a new matrix. NaN stays NaN.
       *
-      * Caveat: It does not check that `ceil` is at least `floor`. If they are the wrong way round, the result differs
-      * between platforms.
+      * If `floor` is above `ceil`, every other element becomes `ceil`, as in NumPy.
       *
       * {{{
       * Matrix.fromRows(Array(-2.0f, 0.5f, 7.0f)).clamp(0.0f, 1.0f) // => [[0.0, 0.5, 1.0]]
@@ -1172,8 +1167,7 @@ object FloatMatrixElementwise:
 
     /** Element-wise quotient, as a new matrix. The same as `/:/`. This is not the matrix inverse.
       *
-      * Dividing by zero gives an infinity, or NaN for zero by zero. Caveat: it currently throws [[InvalidMatrix]] if
-      * the matrices have no elements.
+      * Dividing by zero gives an infinity, or NaN for zero by zero.
       *
       * {{{
       * val a = Matrix.fromRows(Array(1.0f, 5.0f), Array(3.0f, 4.0f))
@@ -1187,8 +1181,7 @@ object FloatMatrixElementwise:
     @targetName("floatMatrixDivMatrix")
     def /(other: Matrix[Float]): Matrix[Float] = FloatMatrix./:/(m)(other)
 
-    /** Adds `other` to this matrix, element by element, in place. Caveat: on Native, this currently throws
-      * `ArrayIndexOutOfBoundsException` if the matrices have no elements.
+    /** Adds `other` to this matrix, element by element, in place.
       *
       * {{{
       * val a = Matrix.fromRows(Array(1.0f, 5.0f), Array(3.0f, 4.0f))
@@ -1209,8 +1202,7 @@ object FloatMatrixElementwise:
       end if
     end +=
 
-    /** Subtracts `other` from this matrix, element by element, in place. Caveat: on Native, this currently throws
-      * `ArrayIndexOutOfBoundsException` if the matrices have no elements.
+    /** Subtracts `other` from this matrix, element by element, in place.
       *
       * {{{
       * val a = Matrix.fromRows(Array(1.0f, 5.0f), Array(3.0f, 4.0f))
