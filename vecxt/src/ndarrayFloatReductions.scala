@@ -85,9 +85,8 @@ object NDArrayFloatReductions:
   /** Sums along `axis`, added up in `Double`, in the column-major order of the result. */
   private[NDArrayFloatReductions] def sumAxisInDouble(a: NDArray[Float], axis: Int): Array[Double] =
     val out = new Array[Double](shapeProduct(removeAxis(a.shape, axis)))
-    // Not `RunReductions.sum`, whose SIMD accumulates in `Float` and so stops growing at a large enough total.
     if NDArrayRuns.adjacentAlong(a, axis) || axis == 0 then
-      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => StridedReductions.sum(a.data, start, len, step))
+      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => RunReductions.sum(a.data, start, len, step))
     else NDArrayRuns.foldAxis(a, axis, out)(_ + _)
     end if
     out
@@ -118,7 +117,7 @@ object NDArrayFloatReductions:
     var r = 0
     while r < out.length do
       val start = NDArrayRuns.runStart(a, axis, r)
-      out(r) = f(StridedReductions.sumSqDev(a.data, start, len, a.strides(axis), centres(r)), len).toFloat
+      out(r) = f(RunReductions.sumSqDev(a.data, start, len, a.strides(axis), centres(r)), len).toFloat
       r += 1
     end while
     mkNDArray(out, outShape, colMajorStrides(outShape), 0)
