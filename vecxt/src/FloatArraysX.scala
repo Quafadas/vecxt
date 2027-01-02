@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** Selecting, sorting and removing duplicates for `Array[Float]`, as extension methods. The code is the same on every
   * platform, and `import vecxt.all.*` brings it into scope. Every method returns a new array.
   */
@@ -21,6 +23,7 @@ object FloatArraysX:
       * @param indices
       *   positions in this array, counted from 0
       */
+    @HotPath
     def gather(indices: Array[Int]): Array[Float] =
       val len = indices.length
       val out = Array.ofDim[Float](len)

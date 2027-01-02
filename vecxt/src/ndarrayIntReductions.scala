@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 
 import vecxt.ndarray.*
@@ -166,6 +168,7 @@ object NDArrayIntReductions:
       * NDArray.fromArray(Array(Int.MaxValue, 1)).sum // => -2147483648
       * }}}
       */
+    @HotPath
     @targetName("ndIntSum")
     def sum: Int =
       reduceRuns(a, 0, RunReductions.sum, _ + _)
@@ -179,6 +182,7 @@ object NDArrayIntReductions:
       * NDArray.fromArray(Array(Int.MaxValue, Int.MaxValue)).mean == Int.MaxValue // => true
       * }}}
       */
+    @HotPath
     @targetName("ndIntMean")
     def mean: Double =
       // Added up in `Double`, because the sum of a few large elements does not fit in an `Int`.
@@ -196,6 +200,7 @@ object NDArrayIntReductions:
       * NDArray.empty[Int]().min == Int.MaxValue // => true
       * }}}
       */
+    @HotPath
     @targetName("ndIntMin")
     def min: Int =
       reduceRuns(a, Int.MaxValue, RunReductions.min, Math.min(_, _))
@@ -209,6 +214,7 @@ object NDArrayIntReductions:
       * NDArray.empty[Int]().max == Int.MinValue // => true
       * }}}
       */
+    @HotPath
     @targetName("ndIntMax")
     def max: Int =
       reduceRuns(a, Int.MinValue, RunReductions.max, Math.max(_, _))
@@ -219,6 +225,7 @@ object NDArrayIntReductions:
       * NDArray(Array(1, 2, 3, 4), Array(2, 2)).product // => 24
       * }}}
       */
+    @HotPath
     @targetName("ndIntProduct")
     def product: Int =
       reduceRuns(a, 1, RunReductions.product, _ * _)
@@ -237,6 +244,7 @@ object NDArrayIntReductions:
       *
       * If there are no elements this is -1.
       */
+    @HotPath
     @targetName("ndIntArgmax")
     def argmax: Int =
       if a.isColMajor then
@@ -271,6 +279,7 @@ object NDArrayIntReductions:
       *
       * If there are no elements this is -1.
       */
+    @HotPath
     @targetName("ndIntArgmin")
     def argmin: Int =
       if a.isColMajor then
@@ -333,6 +342,7 @@ object NDArrayIntReductions:
       * @throws vecxt.InvalidNDArray
       *   if there is no such axis
       */
+    @HotPath
     @targetName("ndIntMeanAxis")
     def mean(axis: Int): NDArray[Double] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")

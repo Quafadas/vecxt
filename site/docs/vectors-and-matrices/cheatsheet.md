@@ -60,6 +60,10 @@ import vecxt.all.{*, given}
 | Clip/clamp values | `vec.clamp(min, max)` or `m.clamp(min, max)` | `np.clip(a, min, max)` | `max(min, min(a, max))` |
 
 
+### `Matrix[Int]`
+
+`+`, `-`, `*`, `+=`, `-=`, `*=`, unary `-` and the matrix product `@@` work on a `Matrix[Int]` too. `*` is element-wise, and overflow wraps. `m / 2.0` gives a `Matrix[Double]` and `m / 2.0f` a `Matrix[Float]`; there is no integer division of matrices. The comparisons with a number, and `sum`, `product`, `max` and `min`, whole or along a dimension, work as for `Double`.
+
 ## Matrix Operations
 
 | Operation | vecxt | NumPy | MATLAB |
@@ -101,6 +105,11 @@ These take a `Matrix[Double]` or a `Matrix[Float]`, which uses the single precis
 | Variance, standard deviation (population) | `m.variance`, `m.std` or `vec.variance`, `vec.std` | `a.var()`, `a.std()` | `var(a(:),1)`, `std(a(:),1)` |
 | Argmax | `vec.argmax` or `m.argmax` | `a.argmax()` | `[~,idx]=max(a(:))` |
 | Argmin | `vec.argmin` or `m.argmin` | `a.argmin()` | `[~,idx]=min(a(:))` |
+| Cumulative sum | `vec.cumsum` | `np.cumsum(a)` | `cumsum(a)` |
+| Covariance (sample) | `vec.covariance(vec2)` | `np.cov(a, b)[0, 1]` | `cov(a,b)` (off-diagonal) |
+| Pearson correlation | `vec.pearsonCorrelationCoefficient(vec2)` | `np.corrcoef(a, b)[0, 1]` | `corr(a,b)` |
+| Spearman correlation | `vec.spearmansRankCorrelation(vec2)` | `scipy.stats.spearmanr(a, b)` | `corr(a,b,'Type','Spearman')` |
+| Ranks (ties averaged) | `vec.elementRanks` | `scipy.stats.rankdata(a)` | `tiedrank(a)` |
 | Argsort | `vec.argsort` | `a.argsort()` | `[~,idx]=sort(a(:))` |
 
 `mean`, `product`, `variance`, `std`, `norm`, `argmax` and `argmin` take a dimension too.
@@ -169,6 +178,8 @@ Is not supported in an "implicit" fashion. Look at the methods;
 | Boolean indexing | `a.mask(a > 2.0)` | `a[a > 0.5]` | `a(a > 0.5)` |
 | Update where true (`NDArray`) | `a(a > 0.5) += 1.0` | `a[a > 0.5] += 1` | `a(a > 0.5) = a(a > 0.5) + 1` |
 | Update chosen rows (`Matrix`, `NDArray`) | `m(Array(0, 2), ::) += 1.0` | `a[[0, 2], :] += 1` | `a([1 3], :) = a([1 3], :) + 1` |
+| Any, all | `mask.any`, `mask.allTrue` | `np.any(mask)`, `np.all(mask)` | `any(mask(:))`, `all(mask(:))` |
+| Choose by a condition (`NDArray`) | `where(a > 2.0, a, 0.0)` | `np.where(a > 2, a, 0)` | N/A |
 | Count true values | `(a > 2.0).trues` | `np.sum(a > 0.5)` | `sum(a > 0.5)` |
 
 ## Array / Matrix Manipulation
@@ -182,6 +193,8 @@ Is not supported in an "implicit" fashion. Look at the methods;
 | Sort | `vec.sorted` | `np.sort(a)` | `sort(a)` |
 | Horizontal concatenation | `m.horzcat(n)` | `np.hstack([a, b])` or `np.concatenate([a,b], axis=1)` | `horzcat(a,b)` or `[a b]` |
 | Vertical concatenation | `m.vertcat(n)` | `np.vstack([a, b])` or `np.concatenate([a,b], axis=0)` | `vertcat(a,b)` or `[a; b]` |
+| Select by index (vector) | `vec.gather(Array(2, 0))` | `a[[2, 0]]` | `a([3 1])` |
+| View as an `NDArray`, and back | `m.toNDArray`, `arr.toMatrix` | N/A | N/A |
 | Repeat array | `Array.tabulate(vec.length * n)(i => vec(i % vec.length))` | `np.tile(a, n)` | `repmat(a, 1, n)` |
 
 
@@ -193,6 +206,7 @@ Is not supported in an "implicit" fashion. Look at the methods;
 | Copy assignment (view vs copy) | `val b = a` (reference) | `b = a` (reference) | `b = a` (copy) |
 | Linspace | `linspace(1,3,4)` | `np.linspace(1, 3, 4)` | `linspace(1,3,4)` |
 | Increments (diff) | `vec.increments` (keeps the first element) | `np.diff(a, prepend=0)` | `diff([0 a])` |
+| Multiply, then add | `vec.fma(2.0, 1.0)` | `a * 2 + 1` | `a * 2 + 1` |
 | Log-sum-exp | `vec.logSumExp` | `scipy.special.logsumexp(a)` | N/A |
 | Product except self| `vec.productExceptSelf` | `np.prod(a) / a` | `prod(a) ./ a` |
 

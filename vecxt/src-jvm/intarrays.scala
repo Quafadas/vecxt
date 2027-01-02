@@ -571,6 +571,7 @@ object intarrays:
       * them into `Double` lanes. That loop was bound by the scalar copy, not the FMA, and the buffer made every call
       * allocate. This one allocates nothing and breaks the FMA dependency chain.
       */
+    @HotPath
     def meanAndVarianceTwoPass(mode: VarianceMode): MeanAndVariance =
       val μ = vec.mean
       val n = vec.length
@@ -743,6 +744,7 @@ object intarrays:
       * Array(1, 0, -1) / 0.0 // => [Infinity, NaN, -Infinity]
       * }}}
       */
+    @HotPath
     @targetName("divideByDoubleScalar")
     def /(scalar: Double): Array[Double] =
       val result = new Array[Double](vec.length)
@@ -789,6 +791,7 @@ object intarrays:
       * (Array(16777217) / 1.0)(0).toInt // => 16777217
       * }}}
       */
+    @HotPath
     def /(scalar: Float): Array[Float] =
       val result = new Array[Float](vec.length)
       val scalarFloatVec = FloatVector.broadcast(spf, scalar)
@@ -830,6 +833,7 @@ object intarrays:
       * (Array(16777217) * 1f)(0).toInt // => 16777216
       * }}}
       */
+    @HotPath
     def *(scalar: Float): Array[Float] =
       val result = new Array[Float](vec.length)
       val scalarFloatVec = FloatVector.broadcast(spf, scalar)

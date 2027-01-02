@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** Selecting, sorting and de-duplicating `Array[Double]`, used through `import vecxt.all.*`.
   *
   * These are the operations with one implementation for every platform. Arithmetic, comparisons and statistics are in
@@ -23,6 +25,7 @@ object DoubleArraysX:
       * @param indicies
       *   the positions to read, counting from 0. To select with a mask, use `mask`.
       */
+    @HotPath
     def gather(indicies: Array[Int]): Array[Double] =
       val len = indicies.length
       val out = Array.ofDim[Double](len)

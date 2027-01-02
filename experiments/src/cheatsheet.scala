@@ -55,6 +55,63 @@ object CheatsheetTest:
     matrixInt()
     matrixBoolean()
 
+    doubleArrayArithmetic()
+    doubleArrayMaths()
+    doubleArrayInPlace()
+    doubleArrayComparisons()
+    doubleArrayStatistics()
+    floatArrayArithmetic()
+    floatArrayMaths()
+    floatArrayInPlace()
+    floatArrayComparisons()
+    floatArrayStatistics()
+    ndArrayDoubleArithmetic()
+    ndArrayDoubleMaths()
+    ndArrayDoubleMathsOfViews()
+    ndArrayDoubleInPlace()
+    ndArrayDoubleComparisons()
+    ndArrayDoubleWholeReductions()
+    ndArrayDoubleAxisReductions()
+    ndArrayFloatArithmetic()
+    ndArrayFloatMaths()
+    ndArrayFloatMathsOfViews()
+    ndArrayFloatInPlace()
+    ndArrayFloatComparisons()
+    ndArrayFloatWholeReductions()
+    ndArrayFloatAxisReductions()
+    ndArrayIntArithmetic()
+    ndArrayIntInPlace()
+    ndArrayIntComparisons()
+    ndArrayIntReductions()
+    ndArrayBooleanOps()
+    ndArrayWhere()
+    ndArrayWhereNumbers()
+    ndArrayMasks()
+    ndArrayShapes()
+    ndArrayElements()
+    ndArrayConstruction()
+    ndArrayBroadcast()
+    matrixDoubleArithmetic()
+    matrixDoubleInPlace()
+    matrixDoubleMaths()
+    matrixDoubleComparisons()
+    matrixDoubleReductions()
+    matrixDoubleLinearAlgebra()
+    matrixFloatArithmetic()
+    matrixFloatInPlace()
+    matrixFloatMaths()
+    matrixFloatComparisons()
+    matrixFloatReductions()
+    matrixFloatLinearAlgebra()
+    matrixIntArithmetic()
+    matrixIntInPlace()
+    matrixIntReductions()
+    matrixIntMatmul()
+    matrixBooleanOps()
+    matrixBuilding()
+    intArrayOps()
+    longAndBooleanArrays()
+
     println("\n=== All implemented operations tested successfully! ===")
   end testCheatsheet
 
@@ -461,7 +518,7 @@ object CheatsheetTest:
     println("\n--- Matrix[Int] ---")
     val im1 = Matrix(Array(1, 2, 3, 4), 2, 2)
     val im2 = Matrix(Array(5, 6, 7, 8), 2, 2)
-    // println(s"matmul shape: ${im1.matmul(im2).shape}")
+    println(s"matmul shape: ${(im1 @@ im2).shape}")
     println(s"divide to Double shape: ${(im1 / 2.0).shape}")
     println(s"divide to Float shape: ${(im1 / 2.0f).shape}")
     println(s"sum along rows shape: ${im1.sum(Dimension.Rows).shape}")
@@ -479,5 +536,1110 @@ object CheatsheetTest:
     println(s"transpose: ${bm.transpose.printMat}")
     println(s"masked float matrix: ${(fm1 *:* bm).printMat}")
   end matrixBoolean
+
+  // ─── Operation by operation ────────────────────────────────────────────────
+  //
+  // One line for each operation, labelled with its own source.
+
+  private def doubleArrayArithmetic(): Unit =
+    val a = Array(1.0, 2.0, 3.0, 4.0)
+    val b = Array(2.0, 2.0, 1.0, 5.0)
+    show("a * b", a * b)
+    show("a / b", a / b)
+    show("a + 1.0", a + 1.0)
+    show("a - 1.0", a - 1.0)
+    show("-a", -a)
+    show("a.abs", a.abs)
+    show("a.maximum(b)", a.maximum(b))
+    show("a.minimum(b)", a.minimum(b))
+    show("a.clamp(1.5, 3.0)", a.clamp(1.5, 3.0))
+    show("a.clampMin(2.0)", a.clampMin(2.0))
+    show("a.clampMax(2.0)", a.clampMax(2.0))
+    show("a.fma(2.0, 1.0)", a.fma(2.0, 1.0))
+    show("a.cumsum", a.cumsum)
+    show("a.increments", a.increments)
+    show("a.productExceptSelf", a.productExceptSelf)
+    show("a.outer(b)", a.outer(b))
+    show("a.gather(Array(2, 0))", a.gather(Array(2, 0)))
+    show("a.unique", a.unique)
+    show("a.argsort", a.argsort)
+    show("a.elementRanks", a.elementRanks)
+  end doubleArrayArithmetic
+
+  private def doubleArrayMaths(): Unit =
+    val a = Array(1.0, 2.0, 3.0, 4.0)
+    val unit = Array(0.1, 0.5, 0.9)
+    show("a.exp", a.exp)
+    show("a.expm1", a.expm1)
+    show("a.log", a.log)
+    show("a.log10", a.log10)
+    show("a.log1p", a.log1p)
+    show("a.sqrt", a.sqrt)
+    show("a.cbrt", a.cbrt)
+    show("a.sin", a.sin)
+    show("a.cos", a.cos)
+    show("a.tan", a.tan)
+    show("unit.asin", unit.asin)
+    show("unit.acos", unit.acos)
+    show("a.atan", a.atan)
+    show("a.sinh", a.sinh)
+    show("a.cosh", a.cosh)
+    show("a.tanh", a.tanh)
+    show("a.sigmoid", a.sigmoid)
+  end doubleArrayMaths
+
+  /** These change `a` and return nothing, so there is one array and one line to print at the end. */
+  private def doubleArrayInPlace(): Unit =
+    val a = Array(1.0, 2.0, 3.0, 4.0)
+    val b = Array(2.0, 2.0, 1.0, 5.0)
+    a += b
+    a -= b
+    a *= b
+    a /= b
+    a += 1.0
+    a -= 1.0
+    a *= 2.0
+    a /= 2.0
+    a.`fma!`(2.0, 1.0)
+    a.`clamp!`(0.5, 9.0)
+    a.`-!`
+    a.`abs!`
+    a.`sqrt!`
+    a.`exp!`
+    a.`log!`
+    a.`sin!`
+    a.`cos!`
+    a.`tanh!`
+    a.`sigmoid!`
+    a.`cumsum!`
+    a.`**!`(2.0)
+    show("a", a)
+  end doubleArrayInPlace
+
+  private def doubleArrayComparisons(): Unit =
+    val a = Array(1.0, 2.0, 3.0, 4.0)
+    val b = Array(2.0, 2.0, 1.0, 5.0)
+    show("a < b", a < b)
+    show("a < 2.0", a < 2.0)
+    show("a <= b", a <= b)
+    show("a <= 2.0", a <= 2.0)
+    show("a > b", a > b)
+    show("a > 2.0", a > 2.0)
+    show("a >= b", a >= b)
+    show("a >= 2.0", a >= 2.0)
+    show("a =:= b", a =:= b)
+    show("a =:= 2.0", a =:= 2.0)
+    show("a !:= b", a !:= b)
+    show("a !:= 2.0", a !:= 2.0)
+    show("a.mask(a > 1.0)", a.mask(a > 1.0))
+  end doubleArrayComparisons
+
+  private def doubleArrayStatistics(): Unit =
+    val a = Array(1.0, 2.0, 3.0, 4.0)
+    val b = Array(2.0, 2.0, 1.0, 5.0)
+    show("a.sum", a.sum)
+    show("a.product", a.product)
+    show("a.mean", a.mean)
+    show("a.variance", a.variance)
+    show("a.variance(VarianceMode.Sample)", a.variance(VarianceMode.Sample))
+    show("a.std", a.std)
+    show("a.std(VarianceMode.Sample)", a.std(VarianceMode.Sample))
+    show("a.meanAndVariance", a.meanAndVariance)
+    show("a.max", a.max)
+    show("a.min", a.min)
+    show("a.argmax", a.argmax)
+    show("a.argmin", a.argmin)
+    show("a.norm", a.norm)
+    show("a.dot(b)", a.dot(b))
+    show("a.logSumExp", a.logSumExp)
+    show("a.covariance(b)", a.covariance(b))
+    show("a.pearsonCorrelationCoefficient(b)", a.pearsonCorrelationCoefficient(b))
+    show("a.spearmansRankCorrelation(b)", a.spearmansRankCorrelation(b))
+  end doubleArrayStatistics
+
+  private def floatArrayArithmetic(): Unit =
+    val a = Array(1.0f, 2.0f, 3.0f, 4.0f)
+    val b = Array(2.0f, 2.0f, 1.0f, 5.0f)
+    show("a * b", a * b)
+    show("a / b", a / b)
+    show("a + 1.0f", a + 1.0f)
+    show("a - 1.0f", a - 1.0f)
+    show("-a", -a)
+    show("a.abs", a.abs)
+    show("a.maximum(b)", a.maximum(b))
+    show("a.minimum(b)", a.minimum(b))
+    show("a.clamp(1.5f, 3.0f)", a.clamp(1.5f, 3.0f))
+    show("a.clampMin(2.0f)", a.clampMin(2.0f))
+    show("a.clampMax(2.0f)", a.clampMax(2.0f))
+    show("a.fma(2.0f, 1.0f)", a.fma(2.0f, 1.0f))
+    show("a.cumsum", a.cumsum)
+    show("a.increments", a.increments)
+    show("a.productExceptSelf", a.productExceptSelf)
+    show("a.outer(b)", a.outer(b))
+    show("a.gather(Array(2, 0))", a.gather(Array(2, 0)))
+    show("a.unique", a.unique)
+    show("a.argsort", a.argsort)
+    show("a.elementRanks", a.elementRanks)
+  end floatArrayArithmetic
+
+  private def floatArrayMaths(): Unit =
+    val a = Array(1.0f, 2.0f, 3.0f, 4.0f)
+    val unit = Array(0.1f, 0.5f, 0.9f)
+    show("a.exp", a.exp)
+    show("a.expm1", a.expm1)
+    show("a.log", a.log)
+    show("a.log10", a.log10)
+    show("a.log1p", a.log1p)
+    show("a.sqrt", a.sqrt)
+    show("a.cbrt", a.cbrt)
+    show("a.sin", a.sin)
+    show("a.cos", a.cos)
+    show("a.tan", a.tan)
+    show("unit.asin", unit.asin)
+    show("unit.acos", unit.acos)
+    show("a.atan", a.atan)
+    show("a.sinh", a.sinh)
+    show("a.cosh", a.cosh)
+    show("a.tanh", a.tanh)
+    show("a.sigmoid", a.sigmoid)
+  end floatArrayMaths
+
+  /** These change `a` and return nothing, so there is one array and one line to print at the end. */
+  private def floatArrayInPlace(): Unit =
+    val a = Array(1.0f, 2.0f, 3.0f, 4.0f)
+    val b = Array(2.0f, 2.0f, 1.0f, 5.0f)
+    a += b
+    a -= b
+    a *= b
+    a /= b
+    a += 1.0f
+    a -= 1.0f
+    a *= 2.0f
+    a /= 2.0f
+    a.`fma!`(2.0f, 1.0f)
+    a.`clamp!`(0.5f, 9.0f)
+    a.`-!`
+    a.`abs!`
+    a.`sqrt!`
+    a.`exp!`
+    a.`log!`
+    a.`sin!`
+    a.`cos!`
+    a.`tanh!`
+    a.`sigmoid!`
+    a.`cumsum!`
+    a.`**!`(2.0f)
+    show("a", a)
+  end floatArrayInPlace
+
+  private def floatArrayComparisons(): Unit =
+    val a = Array(1.0f, 2.0f, 3.0f, 4.0f)
+    val b = Array(2.0f, 2.0f, 1.0f, 5.0f)
+    show("a < b", a < b)
+    show("a < 2.0f", a < 2.0f)
+    show("a <= b", a <= b)
+    show("a <= 2.0f", a <= 2.0f)
+    show("a > b", a > b)
+    show("a > 2.0f", a > 2.0f)
+    show("a >= b", a >= b)
+    show("a >= 2.0f", a >= 2.0f)
+    show("a =:= b", a =:= b)
+    show("a =:= 2.0f", a =:= 2.0f)
+    show("a !:= b", a !:= b)
+    show("a !:= 2.0f", a !:= 2.0f)
+    show("a.mask(a > 1.0f)", a.mask(a > 1.0f))
+  end floatArrayComparisons
+
+  private def floatArrayStatistics(): Unit =
+    val a = Array(1.0f, 2.0f, 3.0f, 4.0f)
+    val b = Array(2.0f, 2.0f, 1.0f, 5.0f)
+    show("a.sum", a.sum)
+    show("a.product", a.product)
+    show("a.mean", a.mean)
+    show("a.variance", a.variance)
+    show("a.variance(VarianceMode.Sample)", a.variance(VarianceMode.Sample))
+    show("a.std", a.std)
+    show("a.std(VarianceMode.Sample)", a.std(VarianceMode.Sample))
+    show("a.meanAndVariance", a.meanAndVariance)
+    show("a.max", a.max)
+    show("a.min", a.min)
+    show("a.argmax", a.argmax)
+    show("a.argmin", a.argmin)
+    show("a.norm", a.norm)
+    show("a.dot(b)", a.dot(b))
+    show("a.logSumExp", a.logSumExp)
+    show("a.covariance(b)", a.covariance(b))
+    show("a.pearsonCorrelationCoefficient(b)", a.pearsonCorrelationCoefficient(b))
+    show("a.spearmansRankCorrelation(b)", a.spearmansRankCorrelation(b))
+  end floatArrayStatistics
+
+  /** `view` has other strides than a dense array, so it takes the run kernels. */
+  private def ndArrayDoubleArithmetic(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val b = NDArray(Array(2.0, 3.0, 2.0, 6.0, 1.0, 5.0), Array(2, 3))
+    val view = a.T
+    show("a + b", a + b)
+    show("a - b", a - b)
+    show("a * b", a * b)
+    show("a / b", a / b)
+    show("a + 2.0", a + 2.0)
+    show("2.0 + a", 2.0 + a)
+    show("a - 2.0", a - 2.0)
+    show("2.0 - a", 2.0 - a)
+    show("a * 2.0", a * 2.0)
+    show("2.0 * a", 2.0 * a)
+    show("a / 2.0", a / 2.0)
+    show("2.0 / a", 2.0 / a)
+    show("view + b.T.deepCopy", view + b.T.deepCopy)
+    show("view - b.T.deepCopy", view - b.T.deepCopy)
+    show("view * b.T.deepCopy", view * b.T.deepCopy)
+    show("view / b.T.deepCopy", view / b.T.deepCopy)
+    show("view + 2.0", view + 2.0)
+    show("view - 2.0", view - 2.0)
+    show("view * 2.0", view * 2.0)
+    show("view / 2.0", view / 2.0)
+    show("-a", -a)
+    show("a.abs", a.abs)
+    show("a ** 2.0", a ** 2.0)
+    show("a.maximum(b)", a.maximum(b))
+    show("a.minimum(b)", a.minimum(b))
+    show("a.clamp(2.0, 4.0)", a.clamp(2.0, 4.0))
+  end ndArrayDoubleArithmetic
+
+  private def ndArrayDoubleMaths(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val unit = NDArray(Array(0.1, 0.5, 0.9), Array(3))
+    show("a.exp", a.exp)
+    show("a.expm1", a.expm1)
+    show("a.log", a.log)
+    show("a.log10", a.log10)
+    show("a.log1p", a.log1p)
+    show("a.sqrt", a.sqrt)
+    show("a.cbrt", a.cbrt)
+    show("a.sin", a.sin)
+    show("a.cos", a.cos)
+    show("a.tan", a.tan)
+    show("unit.asin", unit.asin)
+    show("unit.acos", unit.acos)
+    show("a.atan", a.atan)
+    show("a.sinh", a.sinh)
+    show("a.cosh", a.cosh)
+    show("a.tanh", a.tanh)
+    show("a.sigmoid", a.sigmoid)
+  end ndArrayDoubleMaths
+
+  private def ndArrayDoubleMathsOfViews(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val view = a.T
+    val unit = NDArray(Array(0.1, 0.5, 0.9, 0.3), Array(2, 2)).T
+    show("view.exp", view.exp)
+    show("view.expm1", view.expm1)
+    show("view.log", view.log)
+    show("view.log10", view.log10)
+    show("view.log1p", view.log1p)
+    show("view.sqrt", view.sqrt)
+    show("view.cbrt", view.cbrt)
+    show("view.sin", view.sin)
+    show("view.cos", view.cos)
+    show("view.tan", view.tan)
+    show("unit.asin", unit.asin)
+    show("unit.acos", unit.acos)
+    show("view.atan", view.atan)
+    show("view.sinh", view.sinh)
+    show("view.cosh", view.cosh)
+    show("view.tanh", view.tanh)
+    show("view.sigmoid", view.sigmoid)
+    show("-view", -view)
+    show("view.abs", view.abs)
+  end ndArrayDoubleMathsOfViews
+
+  private def ndArrayDoubleInPlace(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val b = NDArray(Array(2.0, 3.0, 2.0, 6.0, 1.0, 5.0), Array(2, 3))
+    a += b
+    a -= b
+    a *= b
+    a /= b
+    a += 1.0
+    a -= 1.0
+    a *= 2.0
+    a /= 2.0
+    a.`abs!`
+    a.`sqrt!`
+    a.`log1p!`
+    a.`expm1!`
+    a.`log!`
+    a.`exp!`
+    a.`sin!`
+    a.`cos!`
+    a.`tanh!`
+    a.`sigmoid!`
+    a.`clamp!`(0.1, 0.9)
+    show("a", a)
+  end ndArrayDoubleInPlace
+
+  private def ndArrayDoubleComparisons(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val b = NDArray(Array(2.0, 3.0, 2.0, 6.0, 1.0, 5.0), Array(2, 3))
+    val view = a.T
+    show("a < b", a < b)
+    show("a < 2.0", a < 2.0)
+    show("view < b.T.deepCopy", view < b.T.deepCopy)
+    show("view < 2.0", view < 2.0)
+    show("a <= b", a <= b)
+    show("a <= 2.0", a <= 2.0)
+    show("view <= b.T.deepCopy", view <= b.T.deepCopy)
+    show("view <= 2.0", view <= 2.0)
+    show("a > b", a > b)
+    show("a > 2.0", a > 2.0)
+    show("view > b.T.deepCopy", view > b.T.deepCopy)
+    show("view > 2.0", view > 2.0)
+    show("a >= b", a >= b)
+    show("a >= 2.0", a >= 2.0)
+    show("view >= b.T.deepCopy", view >= b.T.deepCopy)
+    show("view >= 2.0", view >= 2.0)
+    show("a =:= b", a =:= b)
+    show("a =:= 2.0", a =:= 2.0)
+    show("view =:= b.T.deepCopy", view =:= b.T.deepCopy)
+    show("view =:= 2.0", view =:= 2.0)
+    show("a !:= b", a !:= b)
+    show("a !:= 2.0", a !:= 2.0)
+    show("view !:= b.T.deepCopy", view !:= b.T.deepCopy)
+    show("view !:= 2.0", view !:= 2.0)
+  end ndArrayDoubleComparisons
+
+  private def ndArrayDoubleWholeReductions(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val x = NDArray(Array(1.0, 2.0, 3.0), Array(3))
+    show("a.sum", a.sum)
+    show("a.mean", a.mean)
+    show("a.min", a.min)
+    show("a.max", a.max)
+    show("a.product", a.product)
+    show("a.variance", a.variance)
+    show("a.std", a.std)
+    show("a.norm", a.norm)
+    show("a.argmax", a.argmax)
+    show("a.argmin", a.argmin)
+    show("x.dot(x)", x.dot(x))
+    show("(a.T @@ a)", (a.T @@ a))
+  end ndArrayDoubleWholeReductions
+
+  private def ndArrayDoubleAxisReductions(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    show("a.sum(0)", a.sum(0))
+    show("a.mean(0)", a.mean(0))
+    show("a.min(0)", a.min(0))
+    show("a.max(0)", a.max(0))
+    show("a.product(0)", a.product(0))
+    show("a.variance(0)", a.variance(0))
+    show("a.std(0)", a.std(0))
+    show("a.norm(0)", a.norm(0))
+    show("a.argmax(0)", a.argmax(0))
+    show("a.argmin(0)", a.argmin(0))
+    show("a.sum(1)", a.sum(1))
+  end ndArrayDoubleAxisReductions
+
+  /** `view` has other strides than a dense array, so it takes the run kernels. */
+  private def ndArrayFloatArithmetic(): Unit =
+    val a = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    val b = NDArray(Array(2.0f, 3.0f, 2.0f, 6.0f, 1.0f, 5.0f), Array(2, 3))
+    val view = a.T
+    show("a + b", a + b)
+    show("a - b", a - b)
+    show("a * b", a * b)
+    show("a / b", a / b)
+    show("a + 2.0f", a + 2.0f)
+    show("2.0f + a", 2.0f + a)
+    show("a - 2.0f", a - 2.0f)
+    show("2.0f - a", 2.0f - a)
+    show("a * 2.0f", a * 2.0f)
+    show("2.0f * a", 2.0f * a)
+    show("a / 2.0f", a / 2.0f)
+    show("2.0f / a", 2.0f / a)
+    show("view + b.T.deepCopy", view + b.T.deepCopy)
+    show("view - b.T.deepCopy", view - b.T.deepCopy)
+    show("view * b.T.deepCopy", view * b.T.deepCopy)
+    show("view / b.T.deepCopy", view / b.T.deepCopy)
+    show("view + 2.0f", view + 2.0f)
+    show("view - 2.0f", view - 2.0f)
+    show("view * 2.0f", view * 2.0f)
+    show("view / 2.0f", view / 2.0f)
+    show("-a", -a)
+    show("a.abs", a.abs)
+    show("a ** 2.0f", a ** 2.0f)
+    show("a.maximum(b)", a.maximum(b))
+    show("a.minimum(b)", a.minimum(b))
+    show("a.clamp(2.0f, 4.0f)", a.clamp(2.0f, 4.0f))
+  end ndArrayFloatArithmetic
+
+  private def ndArrayFloatMaths(): Unit =
+    val a = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    val unit = NDArray(Array(0.1f, 0.5f, 0.9f), Array(3))
+    show("a.exp", a.exp)
+    show("a.expm1", a.expm1)
+    show("a.log", a.log)
+    show("a.log10", a.log10)
+    show("a.log1p", a.log1p)
+    show("a.sqrt", a.sqrt)
+    show("a.cbrt", a.cbrt)
+    show("a.sin", a.sin)
+    show("a.cos", a.cos)
+    show("a.tan", a.tan)
+    show("unit.asin", unit.asin)
+    show("unit.acos", unit.acos)
+    show("a.atan", a.atan)
+    show("a.sinh", a.sinh)
+    show("a.cosh", a.cosh)
+    show("a.tanh", a.tanh)
+    show("a.sigmoid", a.sigmoid)
+  end ndArrayFloatMaths
+
+  private def ndArrayFloatMathsOfViews(): Unit =
+    val a = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    val view = a.T
+    val unit = NDArray(Array(0.1f, 0.5f, 0.9f, 0.3f), Array(2, 2)).T
+    show("view.exp", view.exp)
+    show("view.expm1", view.expm1)
+    show("view.log", view.log)
+    show("view.log10", view.log10)
+    show("view.log1p", view.log1p)
+    show("view.sqrt", view.sqrt)
+    show("view.cbrt", view.cbrt)
+    show("view.sin", view.sin)
+    show("view.cos", view.cos)
+    show("view.tan", view.tan)
+    show("unit.asin", unit.asin)
+    show("unit.acos", unit.acos)
+    show("view.atan", view.atan)
+    show("view.sinh", view.sinh)
+    show("view.cosh", view.cosh)
+    show("view.tanh", view.tanh)
+    show("view.sigmoid", view.sigmoid)
+    show("-view", -view)
+    show("view.abs", view.abs)
+  end ndArrayFloatMathsOfViews
+
+  private def ndArrayFloatInPlace(): Unit =
+    val a = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    val b = NDArray(Array(2.0f, 3.0f, 2.0f, 6.0f, 1.0f, 5.0f), Array(2, 3))
+    a += b
+    a -= b
+    a *= b
+    a /= b
+    a += 1.0f
+    a -= 1.0f
+    a *= 2.0f
+    a /= 2.0f
+    a.`abs!`
+    a.`sqrt!`
+    a.`log1p!`
+    a.`expm1!`
+    a.`log!`
+    a.`exp!`
+    a.`sin!`
+    a.`cos!`
+    a.`tanh!`
+    a.`sigmoid!`
+    a.`clamp!`(0.1f, 0.9f)
+    show("a", a)
+  end ndArrayFloatInPlace
+
+  private def ndArrayFloatComparisons(): Unit =
+    val a = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    val b = NDArray(Array(2.0f, 3.0f, 2.0f, 6.0f, 1.0f, 5.0f), Array(2, 3))
+    val view = a.T
+    show("a < b", a < b)
+    show("a < 2.0f", a < 2.0f)
+    show("view < b.T.deepCopy", view < b.T.deepCopy)
+    show("view < 2.0f", view < 2.0f)
+    show("a <= b", a <= b)
+    show("a <= 2.0f", a <= 2.0f)
+    show("view <= b.T.deepCopy", view <= b.T.deepCopy)
+    show("view <= 2.0f", view <= 2.0f)
+    show("a > b", a > b)
+    show("a > 2.0f", a > 2.0f)
+    show("view > b.T.deepCopy", view > b.T.deepCopy)
+    show("view > 2.0f", view > 2.0f)
+    show("a >= b", a >= b)
+    show("a >= 2.0f", a >= 2.0f)
+    show("view >= b.T.deepCopy", view >= b.T.deepCopy)
+    show("view >= 2.0f", view >= 2.0f)
+    show("a =:= b", a =:= b)
+    show("a =:= 2.0f", a =:= 2.0f)
+    show("view =:= b.T.deepCopy", view =:= b.T.deepCopy)
+    show("view =:= 2.0f", view =:= 2.0f)
+    show("a !:= b", a !:= b)
+    show("a !:= 2.0f", a !:= 2.0f)
+    show("view !:= b.T.deepCopy", view !:= b.T.deepCopy)
+    show("view !:= 2.0f", view !:= 2.0f)
+  end ndArrayFloatComparisons
+
+  private def ndArrayFloatWholeReductions(): Unit =
+    val a = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    val x = NDArray(Array(1.0f, 2.0f, 3.0f), Array(3))
+    show("a.sum", a.sum)
+    show("a.mean", a.mean)
+    show("a.min", a.min)
+    show("a.max", a.max)
+    show("a.product", a.product)
+    show("a.variance", a.variance)
+    show("a.std", a.std)
+    show("a.norm", a.norm)
+    show("a.argmax", a.argmax)
+    show("a.argmin", a.argmin)
+    show("x.dot(x)", x.dot(x))
+    show("(a.T @@ a)", (a.T @@ a))
+  end ndArrayFloatWholeReductions
+
+  private def ndArrayFloatAxisReductions(): Unit =
+    val a = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    show("a.sum(0)", a.sum(0))
+    show("a.mean(0)", a.mean(0))
+    show("a.min(0)", a.min(0))
+    show("a.max(0)", a.max(0))
+    show("a.product(0)", a.product(0))
+    show("a.variance(0)", a.variance(0))
+    show("a.std(0)", a.std(0))
+    show("a.norm(0)", a.norm(0))
+    show("a.argmax(0)", a.argmax(0))
+    show("a.argmin(0)", a.argmin(0))
+    show("a.sum(1)", a.sum(1))
+  end ndArrayFloatAxisReductions
+
+  /** `/` rounds towards zero, and all of these wrap on overflow. */
+  private def ndArrayIntArithmetic(): Unit =
+    val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+    val b = NDArray(Array(2, 3, 2, 6, 1, 5), Array(2, 3))
+    val view = a.T
+    show("a + b", a + b)
+    show("a - b", a - b)
+    show("a * b", a * b)
+    show("a / b", a / b)
+    show("a % b", a % b)
+    show("a + 2", a + 2)
+    show("a - 2", a - 2)
+    show("a * 2", a * 2)
+    show("a / 2", a / 2)
+    show("a % 2", a % 2)
+    show("12 + a", 12 + a)
+    show("12 - a", 12 - a)
+    show("12 * a", 12 * a)
+    show("12 / a", 12 / a)
+    show("view + b.T.deepCopy", view + b.T.deepCopy)
+    show("view - b.T.deepCopy", view - b.T.deepCopy)
+    show("view * b.T.deepCopy", view * b.T.deepCopy)
+    show("view / b.T.deepCopy", view / b.T.deepCopy)
+    show("view % b.T.deepCopy", view % b.T.deepCopy)
+    show("view + 2", view + 2)
+    show("view - 2", view - 2)
+    show("view * 2", view * 2)
+    show("view / 2", view / 2)
+    show("view % 2", view % 2)
+    show("a.neg", a.neg)
+    show("a.abs", a.abs)
+    show("view.neg", view.neg)
+    show("view.abs", view.abs)
+  end ndArrayIntArithmetic
+
+  private def ndArrayIntInPlace(): Unit =
+    val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+    val b = NDArray(Array(2, 3, 2, 6, 1, 5), Array(2, 3))
+    a += b
+    a -= b
+    a *= b
+    a += 1
+    a -= 1
+    a *= 2
+    a += b.T.deepCopy.T
+    show("a", a)
+  end ndArrayIntInPlace
+
+  private def ndArrayIntComparisons(): Unit =
+    val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+    val b = NDArray(Array(2, 3, 2, 6, 1, 5), Array(2, 3))
+    val view = a.T
+    show("a < b", a < b)
+    show("a < 2", a < 2)
+    show("view < b.T.deepCopy", view < b.T.deepCopy)
+    show("view < 2", view < 2)
+    show("a <= b", a <= b)
+    show("a <= 2", a <= 2)
+    show("view <= b.T.deepCopy", view <= b.T.deepCopy)
+    show("view <= 2", view <= 2)
+    show("a > b", a > b)
+    show("a > 2", a > 2)
+    show("view > b.T.deepCopy", view > b.T.deepCopy)
+    show("view > 2", view > 2)
+    show("a >= b", a >= b)
+    show("a >= 2", a >= 2)
+    show("view >= b.T.deepCopy", view >= b.T.deepCopy)
+    show("view >= 2", view >= 2)
+    show("a =:= b", a =:= b)
+    show("a =:= 2", a =:= 2)
+    show("view =:= b.T.deepCopy", view =:= b.T.deepCopy)
+    show("view =:= 2", view =:= 2)
+    show("a !:= b", a !:= b)
+    show("a !:= 2", a !:= 2)
+    show("view !:= b.T.deepCopy", view !:= b.T.deepCopy)
+    show("view !:= 2", view !:= 2)
+  end ndArrayIntComparisons
+
+  private def ndArrayIntReductions(): Unit =
+    val a = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+    show("a.sum", a.sum)
+    show("a.mean", a.mean)
+    show("a.min", a.min)
+    show("a.max", a.max)
+    show("a.product", a.product)
+    show("a.argmax", a.argmax)
+    show("a.argmin", a.argmin)
+    show("a.sum(0)", a.sum(0))
+    show("a.mean(0)", a.mean(0))
+    show("a.min(0)", a.min(0))
+    show("a.max(0)", a.max(0))
+    show("a.product(0)", a.product(0))
+    show("a.argmax(0)", a.argmax(0))
+    show("a.argmin(0)", a.argmin(0))
+  end ndArrayIntReductions
+
+  private def ndArrayBooleanOps(): Unit =
+    val p = NDArray(Array(true, false, true, false), Array(2, 2))
+    val q = NDArray(Array(true, true, false, false), Array(2, 2))
+    show("p && q", p && q)
+    show("p || q", p || q)
+    show("p.T && q", p.T && q)
+    show("p.T || q", p.T || q)
+    show("p.not", p.not)
+    show("p.T.not", p.T.not)
+    show("p.any", p.any)
+    show("p.all", p.all)
+    show("p.countTrue", p.countTrue)
+    show("p.any(0)", p.any(0))
+    show("p.all(0)", p.all(0))
+    show("p.countTrue(0)", p.countTrue(0))
+    p.`not!`
+    show("p", p)
+  end ndArrayBooleanOps
+
+  /** The forms that take a number are `inline`, so a call is the only way the audit sees them. */
+  private def ndArrayWhere(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val i = NDArray(Array(1, 4, 2, 5, 3, 6), Array(2, 3))
+    val f = NDArray(Array(1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f), Array(2, 3))
+    show("where(a > 2.0, a, -a)", where(a > 2.0, a, -a))
+    show("where(a > 2.0, 0.0, a)", where(a > 2.0, 0.0, a))
+    show("where(i > 2, i, i.neg)", where(i > 2, i, i.neg))
+    show("where(f > 2.0f, f, -f)", where(f > 2.0f, f, -f))
+  end ndArrayWhere
+
+  private def ndArrayWhereNumbers(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    show("where(a > 2.0, a, 0.0)", where(a > 2.0, a, 0.0))
+    show("where(a > 2.0, 1.0, -1.0)", where(a > 2.0, 1.0, -1.0))
+  end ndArrayWhereNumbers
+
+  private def ndArrayMasks(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    show("a(a > 2.0)", a(a > 2.0))
+    a(a > 5.0) = 0.0
+    a(a > 4.0) = NDArray(Array(9.0), Array(1))
+    a(a > 2.0) += 1.0
+    show("a", a)
+  end ndArrayMasks
+
+  private def ndArrayShapes(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    show("a.T", a.T)
+    show("a.transpose(Array(1, 0))", a.transpose(Array(1, 0)))
+    show("a.reshape(Array(3, 2))", a.reshape(Array(3, 2)))
+    show("a.flatten", a.flatten)
+    show("a.unsqueeze(0)", a.unsqueeze(0))
+    show("a.unsqueeze(0).squeeze", a.unsqueeze(0).squeeze)
+    show("a.unsqueeze(0).squeeze(0)", a.unsqueeze(0).squeeze(0))
+    show("a.expandDims(1)", a.expandDims(1))
+    show("a.slice(1, 0, 2)", a.slice(1, 0, 2))
+    show("a(::, 1 until 3)", a(::, 1 until 3))
+    show("a(0 to 0, ::)", a(0 to 0, ::))
+    show("a(Array(1, 0), ::)", a(Array(1, 0), ::))
+    show("a.toMatrix", a.toMatrix)
+    show("a.deepCopy", a.deepCopy)
+    show("a.layout", a.layout)
+    show(
+      "NDArray(Array(1.0, 2.0), Array(2)).gather(Array(1, 1))",
+      NDArray(Array(1.0, 2.0), Array(2)).gather(Array(1, 1))
+    )
+  end ndArrayShapes
+
+  private def ndArrayElements(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    show("a(1, 2)", a(1, 2))
+    show("a.at(Array(1, 2))", a.at(Array(1, 2)))
+    a(0, 1) = 7.0
+    a.setAt(Array(1, 1), 8.0)
+    a(Array(0), ::) = NDArray(Array(1.0, 2.0, 3.0), Array(1, 3))
+    show("a", a)
+  end ndArrayElements
+
+  private def ndArrayConstruction(): Unit =
+    show("NDArray.zeros[Double](Array(2, 2))", NDArray.zeros[Double](Array(2, 2)))
+    show("NDArray.ones[Int](Array(2, 2))", NDArray.ones[Int](Array(2, 2)))
+    show("NDArray.fill(Array(2, 2), 7.0)", NDArray.fill(Array(2, 2), 7.0))
+    show("NDArray.fromArray(Array(1.0, 2.0))", NDArray.fromArray(Array(1.0, 2.0)))
+    show("NDArray.scalar(3.0)", NDArray.scalar(3.0))
+  end ndArrayConstruction
+
+  private def ndArrayBroadcast(): Unit =
+    val a = NDArray(Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), Array(2, 3))
+    val perColumn = NDArray(Array(10.0, 20.0, 30.0), Array(3))
+    show("a + perColumn.broadcastTo(a.shape)", a + perColumn.broadcastTo(a.shape))
+    show("broadcastShape(Array(2, 3), Array(3))", broadcastShape(Array(2, 3), Array(3)))
+    show("broadcastPair(a, perColumn)._2", broadcastPair(a, perColumn)._2)
+  end ndArrayBroadcast
+
+  private def matrixDoubleArithmetic(): Unit =
+    val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
+    val n = Matrix.fromRows(Array(2.0, 1.0), Array(1.0, 3.0))
+    show("m + n", m + n)
+    show("m - n", m - n)
+    show("m * n", m * n)
+    show("m / n", m / n)
+    show("m +:+ n", m +:+ n)
+    show("m -:- n", m -:- n)
+    show("m.hadamard(n)", m.hadamard(n))
+    show("m /:/ n", m /:/ n)
+    show("m + 2.0", m + 2.0)
+    show("m - 2.0", m - 2.0)
+    show("m * 2.0", m * 2.0)
+    show("m / 2.0", m / 2.0)
+    show("2.0 * m", 2.0 * m)
+    show("-m", -m)
+    show("m.abs", m.abs)
+    show("m ** 2.0", m ** 2.0)
+    show("m.maximum(n)", m.maximum(n))
+    show("m.minimum(n)", m.minimum(n))
+    show("m.clamp(2.0, 3.0)", m.clamp(2.0, 3.0))
+  end matrixDoubleArithmetic
+
+  private def matrixDoubleInPlace(): Unit =
+    val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
+    val n = Matrix.fromRows(Array(2.0, 1.0), Array(1.0, 3.0))
+    m += n
+    m -= n
+    m *= n
+    m /= n
+    m += 2.0
+    m -= 2.0
+    m *= 2.0
+    m /= 2.0
+    m += Array(1.0, 2.0)
+    m.`abs!`
+    m.`sqrt!`
+    m.`exp!`
+    m.`log!`
+    m.`sin!`
+    m.`cos!`
+    show("m", m)
+  end matrixDoubleInPlace
+
+  private def matrixDoubleMaths(): Unit =
+    val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
+    show("m.exp", m.exp)
+    show("m.log", m.log)
+    show("m.sqrt", m.sqrt)
+    show("m.sin", m.sin)
+    show("m.cos", m.cos)
+    show("m.tan", m.tan)
+    show("m.tanh", m.tanh)
+    show("m.sigmoid", m.sigmoid)
+  end matrixDoubleMaths
+
+  private def matrixDoubleComparisons(): Unit =
+    val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
+    val n = Matrix.fromRows(Array(2.0, 1.0), Array(1.0, 3.0))
+    show("m < 2.0", m < 2.0)
+    show("m <= 2.0", m <= 2.0)
+    show("m > 2.0", m > 2.0)
+    show("m >= 2.0", m >= 2.0)
+    show("m > n", m > n)
+    show("m =:= n", m =:= n)
+    show("m *:* (m > 2.0)", m *:* (m > 2.0))
+  end matrixDoubleComparisons
+
+  private def matrixDoubleReductions(): Unit =
+    val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
+    show("m.sum", m.sum)
+    show("m.mean", m.mean)
+    show("m.max", m.max)
+    show("m.min", m.min)
+    show("m.product", m.product)
+    show("m.variance", m.variance)
+    show("m.std", m.std)
+    show("m.norm", m.norm)
+    show("m.argmax", m.argmax)
+    show("m.argmin", m.argmin)
+    show("m.trace", m.trace)
+    show("m.sum(0)", m.sum(0))
+    show("m.mean(0)", m.mean(0))
+    show("m.max(0)", m.max(0))
+    show("m.min(0)", m.min(0))
+    show("m.product(0)", m.product(0))
+    show("m.variance(0)", m.variance(0))
+    show("m.std(0)", m.std(0))
+    show("m.norm(0)", m.norm(0))
+    show("m.argmax(0)", m.argmax(0))
+    show("m.argmin(0)", m.argmin(0))
+  end matrixDoubleReductions
+
+  private def matrixDoubleLinearAlgebra(): Unit =
+    val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
+    val n = Matrix.fromRows(Array(2.0, 1.0), Array(1.0, 3.0))
+    val v = Array(1.0, 2.0)
+    show("m @@ n", m @@ n)
+    show("m * v", m * v)
+    show("m.det", m.det)
+    show("m.inv", m.inv)
+    show("solve(m, n)", solve(m, n))
+    show("solve(m, v)", solve(m, v))
+    show("pinv(m)", pinv(m))
+    show("rank(m)", rank(m))
+    show("eig(m)", eig(m))
+    show("cholesky(n)", cholesky(n))
+    show("lu(m)", lu(m))
+    show("qr(m)", qr(m))
+    show("svd(m)", svd(m))
+  end matrixDoubleLinearAlgebra
+
+  private def matrixFloatArithmetic(): Unit =
+    val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
+    val n = Matrix.fromRows(Array(2.0f, 1.0f), Array(1.0f, 3.0f))
+    show("m + n", m + n)
+    show("m - n", m - n)
+    show("m * n", m * n)
+    show("m / n", m / n)
+    show("m +:+ n", m +:+ n)
+    show("m -:- n", m -:- n)
+    show("m.hadamard(n)", m.hadamard(n))
+    show("m /:/ n", m /:/ n)
+    show("m + 2.0f", m + 2.0f)
+    show("m - 2.0f", m - 2.0f)
+    show("m * 2.0f", m * 2.0f)
+    show("m / 2.0f", m / 2.0f)
+    show("2.0f * m", 2.0f * m)
+    show("-m", -m)
+    show("m.abs", m.abs)
+    show("m ** 2.0f", m ** 2.0f)
+    show("m.maximum(n)", m.maximum(n))
+    show("m.minimum(n)", m.minimum(n))
+    show("m.clamp(2.0f, 3.0f)", m.clamp(2.0f, 3.0f))
+  end matrixFloatArithmetic
+
+  private def matrixFloatInPlace(): Unit =
+    val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
+    val n = Matrix.fromRows(Array(2.0f, 1.0f), Array(1.0f, 3.0f))
+    m += n
+    m -= n
+    m *= n
+    m /= n
+    m += 2.0f
+    m -= 2.0f
+    m *= 2.0f
+    m /= 2.0f
+    m += Array(1.0f, 2.0f)
+    m.`abs!`
+    m.`sqrt!`
+    m.`exp!`
+    m.`log!`
+    m.`sin!`
+    m.`cos!`
+    show("m", m)
+  end matrixFloatInPlace
+
+  private def matrixFloatMaths(): Unit =
+    val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
+    show("m.exp", m.exp)
+    show("m.log", m.log)
+    show("m.sqrt", m.sqrt)
+    show("m.sin", m.sin)
+    show("m.cos", m.cos)
+    show("m.tan", m.tan)
+    show("m.tanh", m.tanh)
+    show("m.sigmoid", m.sigmoid)
+  end matrixFloatMaths
+
+  private def matrixFloatComparisons(): Unit =
+    val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
+    val n = Matrix.fromRows(Array(2.0f, 1.0f), Array(1.0f, 3.0f))
+    show("m < 2.0f", m < 2.0f)
+    show("m <= 2.0f", m <= 2.0f)
+    show("m > 2.0f", m > 2.0f)
+    show("m >= 2.0f", m >= 2.0f)
+    show("m > n", m > n)
+    show("m =:= n", m =:= n)
+    show("m *:* (m > 2.0f)", m *:* (m > 2.0f))
+  end matrixFloatComparisons
+
+  private def matrixFloatReductions(): Unit =
+    val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
+    show("m.sum", m.sum)
+    show("m.mean", m.mean)
+    show("m.max", m.max)
+    show("m.min", m.min)
+    show("m.product", m.product)
+    show("m.variance", m.variance)
+    show("m.std", m.std)
+    show("m.norm", m.norm)
+    show("m.argmax", m.argmax)
+    show("m.argmin", m.argmin)
+    show("m.trace", m.trace)
+    show("m.sum(0)", m.sum(0))
+    show("m.mean(0)", m.mean(0))
+    show("m.max(0)", m.max(0))
+    show("m.min(0)", m.min(0))
+    show("m.product(0)", m.product(0))
+    show("m.variance(0)", m.variance(0))
+    show("m.std(0)", m.std(0))
+    show("m.norm(0)", m.norm(0))
+    show("m.argmax(0)", m.argmax(0))
+    show("m.argmin(0)", m.argmin(0))
+  end matrixFloatReductions
+
+  private def matrixFloatLinearAlgebra(): Unit =
+    val m = Matrix.fromRows(Array(1.0f, 2.0f), Array(3.0f, 4.0f))
+    val n = Matrix.fromRows(Array(2.0f, 1.0f), Array(1.0f, 3.0f))
+    val v = Array(1.0f, 2.0f)
+    show("m @@ n", m @@ n)
+    show("m * v", m * v)
+    show("m.det", m.det)
+    show("m.inv", m.inv)
+    show("solve(m, n)", solve(m, n))
+    show("solve(m, v)", solve(m, v))
+    show("pinv(m)", pinv(m))
+    show("rank(m)", rank(m))
+    show("eig(m)", eig(m))
+    show("cholesky(n)", cholesky(n))
+    show("lu(m)", lu(m))
+    show("qr(m)", qr(m))
+    show("svd(m)", svd(m))
+  end matrixFloatLinearAlgebra
+
+  private def matrixIntArithmetic(): Unit =
+    val m = Matrix.fromRows(Array(1, 2), Array(3, 4))
+    val n = Matrix.fromRows(Array(2, 1), Array(1, 3))
+    show("m + n", m + n)
+    show("m - n", m - n)
+    show("m * n", m * n)
+    show("m +:+ n", m +:+ n)
+    show("m -:- n", m -:- n)
+    show("m.hadamard(n)", m.hadamard(n))
+    show("m + 2", m + 2)
+    show("m - 2", m - 2)
+    show("m * 2", m * 2)
+    show("2 + m", 2 + m)
+    show("2 - m", 2 - m)
+    show("2 * m", 2 * m)
+    show("-m", -m)
+    show("m @@ n", m @@ n)
+    show("m.T @@ n", m.T @@ n)
+    show("m *:* (m > 2)", m *:* (m > 2))
+  end matrixIntArithmetic
+
+  private def matrixIntInPlace(): Unit =
+    val m = Matrix.fromRows(Array(1, 2), Array(3, 4))
+    val n = Matrix.fromRows(Array(2, 1), Array(1, 3))
+    val c = Matrix.zeros[Int]((2, 2))
+    m += n
+    m -= n
+    m *= n
+    m += 1
+    m -= 1
+    m *= 2
+    m.`matmulInPlace!`(n, c, 1, 0)
+    show("c", c)
+  end matrixIntInPlace
+
+  private def matrixIntReductions(): Unit =
+    val m = Matrix.fromRows(Array(1, 2), Array(3, 4))
+    show("m < 2", m < 2)
+    show("m <= 2", m <= 2)
+    show("m > 2", m > 2)
+    show("m >= 2", m >= 2)
+    show("m.sum", m.sum)
+    show("m.max", m.max)
+    show("m.min", m.min)
+    show("m.product", m.product)
+    show("m.sum(0)", m.sum(0))
+    show("m.max(0)", m.max(0))
+    show("m.min(0)", m.min(0))
+    show("m.product(0)", m.product(0))
+  end matrixIntReductions
+
+  /** Large enough for the packed SIMD kernel: small products take a plain loop. */
+  private def matrixIntMatmul(): Unit =
+    val m = Matrix.randInt(12, 12)
+    show("m @@ m", m @@ m)
+  end matrixIntMatmul
+
+  private def matrixBooleanOps(): Unit =
+    val p = Matrix.fromRows(Array(true, false), Array(true, false))
+    val q = Matrix.fromRows(Array(true, true), Array(false, false))
+    show("p && q", p && q)
+    show("p || q", p || q)
+    show("p.not", p.not)
+    show("p.any", p.any)
+    show("p.allTrue", p.allTrue)
+    show("p.trues", p.trues)
+    p.`not!`
+    show("p", p)
+  end matrixBooleanOps
+
+  private def matrixBuilding(): Unit =
+    val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
+    show("Matrix.fromColumns(Array(1.0, 2.0), Array(3.0, 4.0))", Matrix.fromColumns(Array(1.0, 2.0), Array(3.0, 4.0)))
+    show("Matrix.createDiagonal(Array(1.0, 2.0))", Matrix.createDiagonal(Array(1.0, 2.0)))
+    show("m.horzcat(m)", m.horzcat(m))
+    show("m.vertcat(m)", m.vertcat(m))
+    show("Matrix.tile(m, 2, 2)", Matrix.tile(m, 2, 2))
+    show("m.toNDArray", m.toNDArray)
+    show("m.deepCopy", m.deepCopy)
+    show("m.diag", m.diag)
+    show("m(Array(1, 0), ::)", m(Array(1, 0), ::))
+    show("linspace(1, 3, 5)", linspace(1, 3, 5))
+  end matrixBuilding
+
+  private def intArrayOps(): Unit =
+    val a = Array(1, 2, 3, 4)
+    val b = Array(2, 2, 1, 5)
+    show("a < 2", a < 2)
+    show("a <= 2", a <= 2)
+    show("a > 2", a > 2)
+    show("a >= 2", a >= 2)
+    show("a =:= 2", a =:= 2)
+    show("a !:= 2", a !:= 2)
+    show("a.gather(Array(2, 0))", a.gather(Array(2, 0)))
+    show("a.mask(a > 1)", a.mask(a > 1))
+    show("a.contiguous", a.contiguous)
+    a += b
+    a -= b
+    a -= 1
+    show("a", a)
+  end intArrayOps
+
+  private def longAndBooleanArrays(): Unit =
+    val l = Array(1L, 2L, 3L)
+    val p = Array(true, false, true)
+    show("l.sumSIMD", l.sumSIMD)
+    p.`not!`
+    show("p", p)
+  end longAndBooleanArrays
+
+  /** Prints one result. Not `inline`, and it takes `Any`, so that a line above costs little more than the operation. */
+  private def show(operation: String, result: Any): Unit =
+    val text = result match
+      case a: NDArray[?] => s"${scala.runtime.ScalaRunTime.stringOf(a.data)}, shape ${a.shape.mkString("x")}"
+      case m: Matrix[?]  => s"${scala.runtime.ScalaRunTime.stringOf(m.raw)}, shape ${m.shape}"
+      case other         => scala.runtime.ScalaRunTime.stringOf(other)
+    println(s"$operation = $text")
+  end show
 
 end CheatsheetTest

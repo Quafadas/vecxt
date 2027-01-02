@@ -56,6 +56,7 @@ object doublearrays:
   end linspace
 
   extension (d: Double)
+    @HotPath
     def /(arr: Array[Double]) =
       val out = new Array[Double](arr.length)
       val bound = spd.loopBound(arr.length)
@@ -75,6 +76,7 @@ object doublearrays:
     @Thin
     def +(arr: Array[Double]): Array[Double] = arr.+(d)
 
+    @HotPath
     def -(arr: Array[Double]): Array[Double] =
       val out = new Array[Double](arr.length)
       var i = 0
@@ -332,6 +334,7 @@ object doublearrays:
       else if power != 1.0 then powInPlace(power)
     end `**!`
 
+    @HotPath
     private def squareInPlace: Unit =
       var i = 0
       val bound = spd.loopBound(vec.length)
@@ -346,6 +349,7 @@ object doublearrays:
       end while
     end squareInPlace
 
+    @HotPath
     private def cubeInPlace: Unit =
       var i = 0
       val bound = spd.loopBound(vec.length)
@@ -360,6 +364,7 @@ object doublearrays:
       end while
     end cubeInPlace
 
+    @HotPath
     private def powInPlace(power: Double): Unit =
       var i = 0
       val bp = DoubleVector.broadcast(spd, power)
@@ -481,6 +486,7 @@ object doublearrays:
 
     def elementRanks: Array[Double] = ElementRanks(vec)
 
+    @HotPath
     def outer(other: Array[Double]): Matrix[Double] =
       val n = vec.length
       val m = other.length
@@ -770,6 +776,7 @@ object doublearrays:
       * @return
       *   An array where each element is the product of all the elements of `nums` except the element at the same index.
       */
+    @HotPath
     def productExceptSelf: Array[Double] =
       val n = vec.length
       val leftProducts = new Array[Double](n)
@@ -854,9 +861,13 @@ object doublearrays:
 
     // Not `inline`: the compile-time constant is the operator, which `reduceOp` takes inline; these two need not copy
     // the whole loop into every caller.
+    @AllocFree
+    @HotPath
     def maxSIMD: Double =
       reduceOp(VectorOperators.MAX, Double.NegativeInfinity)
 
+    @AllocFree
+    @HotPath
     def minSIMD: Double =
       reduceOp(VectorOperators.MIN, Double.PositiveInfinity)
 
@@ -1002,6 +1013,7 @@ object doublearrays:
       *
       * logSumExp(x) = max(x) + log(sum(exp(x_i - max(x)))) for i = 1 to n
       */
+    @HotPath
     def logSumExp: Double =
       val maxVal = vec.max
       var sumExpVec = DoubleVector.zero(spd)
@@ -1098,6 +1110,7 @@ object doublearrays:
     @Thin
     def add(d: Array[Double]): Array[Double] = vec + d
 
+    @HotPath
     def +(d: Double): Array[Double] =
       val out = new Array[Double](vec.length)
       val inc = DoubleVector.broadcast(spd, d)
@@ -1165,6 +1178,7 @@ object doublearrays:
       end while
     end +=
 
+    @HotPath
     def -(d: Double): Array[Double] =
       val out = new Array[Double](vec.length)
       val inc = DoubleVector.broadcast(spd, d)
@@ -1289,6 +1303,7 @@ object doublearrays:
     @Thin
     def multInPlace(d: Double, from: Int, len: Int): Unit = vec.*=(d, from, len)
 
+    @HotPath
     def *(d: Array[Double]): Array[Double] =
       dimCheck(vec, d)
       val out = new Array[Double](vec.length)
@@ -1335,6 +1350,7 @@ object doublearrays:
       end while
     end *=
 
+    @HotPath
     def /(d: Array[Double]): Array[Double] =
       dimCheck(vec, d)
       val out = new Array[Double](vec.length)

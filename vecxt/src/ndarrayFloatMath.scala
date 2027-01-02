@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 
 import vecxt.NDArrayElementwise.*
@@ -45,14 +47,23 @@ object NDArrayFloatMath:
   export vecxt.NDArrayFloatMathGuards.*
 
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
+  @HotPath
   private def tanView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.tan(x).toFloat)
+  @HotPath
   private def asinView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.asin(x).toFloat)
+  @HotPath
   private def acosView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.acos(x).toFloat)
+  @HotPath
   private def sinhView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.sinh(x).toFloat)
+  @HotPath
   private def coshView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.cosh(x).toFloat)
+  @HotPath
   private def cbrtView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.cbrt(x).toFloat)
+  @HotPath
   private def expm1View(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.expm1(x).toFloat)
+  @HotPath
   private def log10View(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.log10(x).toFloat)
+  @HotPath
   private def log1pView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.log1p(x).toFloat)
   private def maximumViews(a: NDArray[Float], b: NDArray[Float]): NDArray[Float] =
     zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(Math.max(_, _)))
@@ -96,6 +107,7 @@ object NDArrayFloatMath:
       * NDArray(Array(0.0f, 0.5f), Array(2)).tan.toArray.map(x => (x * 1000).round) // => [0, 546]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatTan")
     def tan: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.tan(a.data), a.shape, a.strides, 0)
@@ -109,6 +121,7 @@ object NDArrayFloatMath:
       * NDArray(Array(2.0f), Array(1)).asin // => [NaN]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatAsin")
     def asin: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.asin(a.data), a.shape, a.strides, 0)
@@ -122,6 +135,7 @@ object NDArrayFloatMath:
       * NDArray(Array(2.0f), Array(1)).acos // => [NaN]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatAcos")
     def acos: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.acos(a.data), a.shape, a.strides, 0)
@@ -134,6 +148,7 @@ object NDArrayFloatMath:
       * NDArray(Array(0.0f, 1.0f), Array(2)).sinh.toArray.map(x => (x * 1000).round) // => [0, 1175]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatSinh")
     def sinh: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.sinh(a.data), a.shape, a.strides, 0)
@@ -146,6 +161,7 @@ object NDArrayFloatMath:
       * NDArray(Array(0.0f, 1.0f), Array(2)).cosh.toArray.map(x => (x * 1000).round) // => [1000, 1543]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatCosh")
     def cosh: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.cosh(a.data), a.shape, a.strides, 0)
@@ -158,6 +174,7 @@ object NDArrayFloatMath:
       * NDArray(Array(8.0f, -27.0f), Array(2)).cbrt.toArray.map(x => (x * 1000).round) // => [2000, -3000]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatCbrt")
     def cbrt: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.cbrt(a.data), a.shape, a.strides, 0)
@@ -172,6 +189,7 @@ object NDArrayFloatMath:
       * (a.exp - 1.0f).toArray // => [0.0]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatExpm1")
     def expm1: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.expm1(a.data), a.shape, a.strides, 0)
@@ -186,6 +204,7 @@ object NDArrayFloatMath:
       * NDArray(Array(0.0f, -1.0f), Array(2)).log10 // => [-Infinity, NaN]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatLog10")
     def log10: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.log10(a.data), a.shape, a.strides, 0)
@@ -200,6 +219,7 @@ object NDArrayFloatMath:
       * NDArray(Array(-1.0f, -2.0f), Array(2)).log1p // => [-Infinity, NaN]
       * }}}
       */
+    @HotPath
     @targetName("ndFloatLog1p")
     def log1p: NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.log1p(a.data), a.shape, a.strides, 0)
@@ -215,6 +235,7 @@ object NDArrayFloatMath:
       * NaN stays NaN. If `floor` is above `ceil`, every other element becomes `ceil`, and if either is NaN, so is every
       * element. Both are as in NumPy.
       */
+    @HotPath
     @targetName("ndFloatClamp")
     def clamp(floor: Float, ceil: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.clamp(a.data)(floor, ceil), a.shape, a.strides, 0)

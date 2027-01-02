@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 /** Operations on two arrays of `Double` or `Float`, element by element, and the sigmoid. They are the same on every
   * platform.
   *
@@ -144,6 +146,7 @@ object ArrayElementwise:
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
       */
+    @HotPath
     def maximum(other: Array[Double]): Array[Double] =
       dimCheck(vec, other)
       val out = new Array[Double](vec.length)
@@ -167,6 +170,7 @@ object ArrayElementwise:
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
       */
+    @HotPath
     def minimum(other: Array[Double]): Array[Double] =
       dimCheck(vec, other)
       val out = new Array[Double](vec.length)
@@ -350,6 +354,7 @@ object ArrayElementwise:
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
       */
+    @HotPath
     def maximum(other: Array[Float]): Array[Float] =
       dimCheck(vec, other)
       val out = new Array[Float](vec.length)
@@ -373,6 +378,7 @@ object ArrayElementwise:
       * @throws vecxt.VectorDimensionMismatch
       *   if the arrays differ in length
       */
+    @HotPath
     def minimum(other: Array[Float]): Array[Float] =
       dimCheck(vec, other)
       val out = new Array[Float](vec.length)

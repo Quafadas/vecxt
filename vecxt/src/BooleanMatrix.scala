@@ -1,5 +1,6 @@
 package vecxt
 
+import vecxt.annotations.HotPath
 import vecxt.matrix.*
 
 /** Logical operations on `Matrix[Boolean]`, mirroring [[BooleanArrays]].
@@ -32,6 +33,7 @@ object BooleanMatrix:
       * a(::, 0 to 0).allTrue // => true
       * }}}
       */
+    @HotPath
     def allTrue: Boolean =
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.allTrue(m.raw)
       else
@@ -57,6 +59,7 @@ object BooleanMatrix:
       * a(1, 2 to 2).any // => false
       * }}}
       */
+    @HotPath
     def any: Boolean =
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.any(m.raw)
       else
@@ -82,6 +85,7 @@ object BooleanMatrix:
       * a(0, ::).trues // => 2
       * }}}
       */
+    @HotPath
     def trues: Int =
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.trues(m.raw)
       else
@@ -100,6 +104,7 @@ object BooleanMatrix:
       * a.not // => [[false, true, false], [false, false, true]]
       * }}}
       */
+    @HotPath
     def not: Matrix[Boolean] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Boolean](BooleanArrays.not(m.raw), m.layout)
       else
@@ -127,6 +132,7 @@ object BooleanMatrix:
       * repeated.`not!` // throws UnsupportedLayoutException
       * }}}
       */
+    @HotPath
     def `not!`: Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then BooleanArrays.`not!`(m.raw)

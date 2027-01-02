@@ -1,6 +1,7 @@
 package vecxt
 
 import vecxt.NDArrayElementwise.*
+import vecxt.annotations.HotPath
 import vecxt.broadcast.*
 import vecxt.ndarray.*
 import vecxt.ndarrayOps.deepCopy
@@ -43,17 +44,29 @@ object NDArrayDoubleMath:
   export vecxt.NDArrayDoubleMathGuards.*
 
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
+  @HotPath
   private def sinView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.sin(x))
+  @HotPath
   private def cosView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.cos(x))
+  @HotPath
   private def tanView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.tan(x))
+  @HotPath
   private def asinView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.asin(x))
+  @HotPath
   private def acosView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.acos(x))
+  @HotPath
   private def atanView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.atan(x))
+  @HotPath
   private def sinhView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.sinh(x))
+  @HotPath
   private def coshView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.cosh(x))
+  @HotPath
   private def cbrtView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.cbrt(x))
+  @HotPath
   private def expm1View(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.expm1(x))
+  @HotPath
   private def log10View(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.log10(x))
+  @HotPath
   private def log1pView(a: NDArray[Double]): NDArray[Double] = map(a)(x => Math.log1p(x))
   private def maximumViews(a: NDArray[Double], b: NDArray[Double]): NDArray[Double] =
     zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(Math.max(_, _)))
@@ -96,6 +109,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(0.0, 0.5), Array(2)).sin.toArray.map(x => (x * 1000).round) // => [0, 479]
       * }}}
       */
+    @HotPath
     def sin: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.sin(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.sin
@@ -107,6 +121,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(0.0, 0.5), Array(2)).cos.toArray.map(x => (x * 1000).round) // => [1000, 878]
       * }}}
       */
+    @HotPath
     def cos: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.cos(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.cos
@@ -118,6 +133,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(0.0, 0.5), Array(2)).tan.toArray.map(x => (x * 1000).round) // => [0, 546]
       * }}}
       */
+    @HotPath
     def tan: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.tan(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.tan
@@ -130,6 +146,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(2.0), Array(1)).asin // => [NaN]
       * }}}
       */
+    @HotPath
     def asin: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.asin(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.asin
@@ -142,6 +159,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(2.0), Array(1)).acos // => [NaN]
       * }}}
       */
+    @HotPath
     def acos: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.acos(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.acos
@@ -153,6 +171,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(0.0, 1.0, -1.0), Array(3)).atan.toArray.map(x => (x * 1000).round) // => [0, 785, -785]
       * }}}
       */
+    @HotPath
     def atan: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.atan(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.atan
@@ -164,6 +183,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(0.0, 1.0), Array(2)).sinh.toArray.map(x => (x * 1000).round) // => [0, 1175]
       * }}}
       */
+    @HotPath
     def sinh: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.sinh(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.sinh
@@ -175,6 +195,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(0.0, 1.0), Array(2)).cosh.toArray.map(x => (x * 1000).round) // => [1000, 1543]
       * }}}
       */
+    @HotPath
     def cosh: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.cosh(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.cosh
@@ -186,6 +207,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(8.0, -27.0), Array(2)).cbrt.toArray.map(x => (x * 1000).round) // => [2000, -3000]
       * }}}
       */
+    @HotPath
     def cbrt: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.cbrt(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.cbrt
@@ -199,6 +221,7 @@ object NDArrayDoubleMath:
       * (((a.exp - 1.0) / a - 1.0).abs < 1e-9) // => [false]
       * }}}
       */
+    @HotPath
     def expm1: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.expm1(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.expm1
@@ -212,6 +235,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(0.0, -1.0), Array(2)).log10 // => [-Infinity, NaN]
       * }}}
       */
+    @HotPath
     def log10: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.log10(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.log10
@@ -225,6 +249,7 @@ object NDArrayDoubleMath:
       * NDArray(Array(-1.0, -2.0), Array(2)).log1p // => [-Infinity, NaN]
       * }}}
       */
+    @HotPath
     def log1p: NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.log1p(a.data), a.shape, a.strides, 0)
       else if worthCopying(a) then a.deepCopy.log1p
@@ -239,6 +264,7 @@ object NDArrayDoubleMath:
       * NaN stays NaN. If `floor` is above `ceil`, every other element becomes `ceil`, and if either is NaN, so is every
       * element. Both are as in NumPy.
       */
+    @HotPath
     def clamp(floor: Double, ceil: Double): NDArray[Double] =
       if a.isContiguous then mkNDArray(vecxt.doublearrays.clamp(a.data)(floor, ceil), a.shape, a.strides, 0)
       else a.deepCopy.clamp(floor, ceil)
@@ -362,6 +388,7 @@ object NDArrayDoubleMath:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
+    @HotPath
     def `tanh!`: Unit =
       checkContiguous(a)
       // Deliberately scalar: see `tanh` in `NDArrayDoubleOps`.

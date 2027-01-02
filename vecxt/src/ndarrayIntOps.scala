@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 
 import vecxt.NDArrayElementwise.*
@@ -13,68 +15,95 @@ object NDArrayIntOps:
   //
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
 
+  @HotPath
   private def addViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
     zip(a, b)(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
     zip(a, b)(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def multiplyViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
     zip(a, b)(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def divideViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
     zip(a, b)(ElementwiseRuns.divide(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def remainderViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Int] =
     zip(a, b)(ElementwiseRuns.remainder(_, _, _, _, _, _, _, _, _))
 
+  @HotPath
   private def greaterViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.greater(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def greaterOrEqualViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.greaterOrEqual(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def equalViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.equal(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def notEqualViews(a: NDArray[Int], b: NDArray[Int]): NDArray[Boolean] =
     zip(a, b)(ElementwiseRuns.notEqual(_, _, _, _, _, _, _, _, _))
 
   // A view and a number.
 
+  @HotPath
   private def addNumber(a: NDArray[Int], s: Int): NDArray[Int] =
     zipNumber(a, Array(s))(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractNumber(a: NDArray[Int], s: Int): NDArray[Int] =
     zipNumber(a, Array(s))(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def multiplyNumber(a: NDArray[Int], s: Int): NDArray[Int] =
     zipNumber(a, Array(s))(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def divideNumber(a: NDArray[Int], s: Int): NDArray[Int] =
     zipNumber(a, Array(s))(ElementwiseRuns.divide(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def remainderNumber(a: NDArray[Int], s: Int): NDArray[Int] =
     zipNumber(a, Array(s))(ElementwiseRuns.remainder(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractFromNumber(s: Int, a: NDArray[Int]): NDArray[Int] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.subtract(y, py, sy, x, px, sx, out, po, len)
   )
+  @HotPath
   private def divideFromNumber(s: Int, a: NDArray[Int]): NDArray[Int] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.divide(y, py, sy, x, px, sx, out, po, len)
   )
 
+  @HotPath
   private def greaterNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.greater(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def greaterOrEqualNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.greaterOrEqual(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def equalNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.equal(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def notEqualNumber(a: NDArray[Int], s: Int): NDArray[Boolean] =
     zipNumber(a, Array(s))(ElementwiseRuns.notEqual(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def lessNumber(a: NDArray[Int], s: Int): NDArray[Boolean] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.greater(y, py, sy, x, px, sx, out, po, len)
   )
+  @HotPath
   private def lessOrEqualNumber(a: NDArray[Int], s: Int): NDArray[Boolean] = zipNumber(a, Array(s))(
     (x, px, sx, y, py, sy, out, po, len) => ElementwiseRuns.greaterOrEqual(y, py, sy, x, px, sx, out, po, len)
   )
 
+  @HotPath
   private def addInPlace(a: NDArray[Int], b: NDArray[Int]): Unit =
     zipInPlace(a, b)(ElementwiseRuns.add(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def subtractInPlace(a: NDArray[Int], b: NDArray[Int]): Unit =
     zipInPlace(a, b)(ElementwiseRuns.subtract(_, _, _, _, _, _, _, _, _))
+  @HotPath
   private def multiplyInPlace(a: NDArray[Int], b: NDArray[Int]): Unit =
     zipInPlace(a, b)(ElementwiseRuns.multiply(_, _, _, _, _, _, _, _, _))
 
+  @HotPath
   private def negateView(a: NDArray[Int]): NDArray[Int] = map(a)(x => -x)
+  @HotPath
   private def absView(a: NDArray[Int]): NDArray[Int] = map(a)(x => if x < 0 then -x else x)
 
   // ── Flat-array loop helpers (col-major fast path) ────────────────────────
@@ -142,6 +171,7 @@ object NDArrayIntOps:
     // ── Binary ops (same shape required) ──────────────────────────────────
 
     /** Element-wise addition. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntAdd")
     def +(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
@@ -157,6 +187,7 @@ object NDArrayIntOps:
     end +
 
     /** Element-wise subtraction. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntSub")
     def -(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
@@ -172,6 +203,7 @@ object NDArrayIntOps:
     end -
 
     /** Element-wise multiplication. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntMul")
     def *(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
@@ -187,6 +219,7 @@ object NDArrayIntOps:
     end *
 
     /** Element-wise integer division. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntDiv")
     def /(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
@@ -202,6 +235,7 @@ object NDArrayIntOps:
     end /
 
     /** Element-wise modulo. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntMod")
     def %(b: NDArray[Int]): NDArray[Int] =
       if !sameShape(a.shape, b.shape) then
@@ -219,26 +253,31 @@ object NDArrayIntOps:
     // ── Scalar binary ops ──────────────────────────────────────────────────
 
     /** Add scalar `s` to every element. */
+    @HotPath
     def +(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ + s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else addNumber(a, s)
 
     /** Subtract scalar `s` from every element. */
+    @HotPath
     def -(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ - s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else subtractNumber(a, s)
 
     /** Multiply every element by scalar `s`. */
+    @HotPath
     def *(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ * s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else multiplyNumber(a, s)
 
     /** Divide every element by scalar `s` (integer division). */
+    @HotPath
     def /(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ / s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else divideNumber(a, s)
 
     /** Modulo every element by scalar `s`. */
+    @HotPath
     def %(s: Int): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, _ % s), a.shape.clone(), colMajorStrides(a.shape), 0)
       else remainderNumber(a, s)
@@ -246,12 +285,14 @@ object NDArrayIntOps:
     // ── Unary ops ──────────────────────────────────────────────────────────
 
     /** Element-wise negation. */
+    @HotPath
     @targetName("ndIntNeg")
     def neg: NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => -x), a.shape.clone(), colMajorStrides(a.shape), 0)
       else negateView(a)
 
     /** Element-wise absolute value. */
+    @HotPath
     @targetName("ndIntAbs")
     def abs: NDArray[Int] =
       if a.isColMajor then
@@ -261,6 +302,7 @@ object NDArrayIntOps:
     // ── In-place binary ops ────────────────────────────────────────────────
 
     /** In-place element-wise addition. `a` must be contiguous; operands must have the same shape. */
+    @HotPath
     @targetName("ndIntAddAssign")
     def +=(b: NDArray[Int]): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
@@ -283,6 +325,7 @@ object NDArrayIntOps:
     end +=
 
     /** In-place element-wise subtraction. `a` must be contiguous; operands must have the same shape. */
+    @HotPath
     @targetName("ndIntSubAssign")
     def -=(b: NDArray[Int]): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
@@ -305,6 +348,7 @@ object NDArrayIntOps:
     end -=
 
     /** In-place element-wise multiplication. `a` must be contiguous; operands must have the same shape. */
+    @HotPath
     @targetName("ndIntMulAssign")
     def *=(b: NDArray[Int]): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
@@ -329,6 +373,7 @@ object NDArrayIntOps:
     // ── In-place scalar ops ────────────────────────────────────────────────
 
     /** Add scalar `s` to every element in place. `a` must be contiguous. */
+    @HotPath
     def +=(s: Int): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -340,6 +385,7 @@ object NDArrayIntOps:
     end +=
 
     /** Subtract scalar `s` from every element in place. `a` must be contiguous. */
+    @HotPath
     def -=(s: Int): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -351,6 +397,7 @@ object NDArrayIntOps:
     end -=
 
     /** Multiply every element by scalar `s` in place. `a` must be contiguous. */
+    @HotPath
     def *=(s: Int): Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -364,6 +411,7 @@ object NDArrayIntOps:
     // ── Comparison ops (array vs array) ───────────────────────────────────
 
     /** Element-wise greater-than. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntGt")
     def >(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
@@ -379,6 +427,7 @@ object NDArrayIntOps:
     end >
 
     /** Element-wise less-than. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntLt")
     def <(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
@@ -394,6 +443,7 @@ object NDArrayIntOps:
     end <
 
     /** Element-wise greater-than-or-equal. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntGe")
     def >=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
@@ -409,6 +459,7 @@ object NDArrayIntOps:
     end >=
 
     /** Element-wise less-than-or-equal. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntLe")
     def <=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
@@ -424,6 +475,7 @@ object NDArrayIntOps:
     end <=
 
     /** Element-wise equality. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntEq")
     def =:=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
@@ -439,6 +491,7 @@ object NDArrayIntOps:
     end =:=
 
     /** Element-wise inequality. Operands must have the same shape. */
+    @HotPath
     @targetName("ndIntNe")
     def !:=(b: NDArray[Int]): NDArray[Boolean] =
       if !sameShape(a.shape, b.shape) then
@@ -456,31 +509,37 @@ object NDArrayIntOps:
     // ── Comparison ops (array vs scalar) ──────────────────────────────────
 
     /** Element-wise greater-than scalar. */
+    @HotPath
     def >(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ > _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else greaterNumber(a, s)
 
     /** Element-wise less-than scalar. */
+    @HotPath
     def <(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ < _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else lessNumber(a, s)
 
     /** Element-wise greater-than-or-equal scalar. */
+    @HotPath
     def >=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ >= _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else greaterOrEqualNumber(a, s)
 
     /** Element-wise less-than-or-equal scalar. */
+    @HotPath
     def <=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ <= _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else lessOrEqualNumber(a, s)
 
     /** Element-wise equality with scalar. */
+    @HotPath
     def =:=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ == _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else equalNumber(a, s)
 
     /** Element-wise inequality with scalar. */
+    @HotPath
     def !:=(s: Int): NDArray[Boolean] =
       if a.isColMajor then mkNDArray(flatScalarCompare(a.data, s, _ != _), a.shape.clone(), colMajorStrides(a.shape), 0)
       else notEqualNumber(a, s)
@@ -496,6 +555,7 @@ object NDArrayIntOps:
     def +(a: NDArray[Int]): NDArray[Int] = a + s
 
     /** Scalar - NDArray[Int]: `s - arr(i)` for each element. */
+    @HotPath
     @targetName("intMinusNDArray")
     def -(a: NDArray[Int]): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => s - x), a.shape.clone(), colMajorStrides(a.shape), 0)
@@ -506,6 +566,7 @@ object NDArrayIntOps:
     def *(a: NDArray[Int]): NDArray[Int] = a * s
 
     /** Scalar / NDArray[Int]: `s / arr(i)` for each element. */
+    @HotPath
     @targetName("intDivNDArray")
     def /(a: NDArray[Int]): NDArray[Int] =
       if a.isColMajor then mkNDArray(flatUnaryOp(a.data, x => s / x), a.shape.clone(), colMajorStrides(a.shape), 0)

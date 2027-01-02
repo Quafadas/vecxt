@@ -1,5 +1,8 @@
 package vecxt
 
+import vecxt.annotations.AllocFree
+import vecxt.annotations.HotPath
+
 import jdk.incubator.vector.DoubleVector
 import jdk.incubator.vector.FloatVector
 import jdk.incubator.vector.IntVector
@@ -57,6 +60,7 @@ private[vecxt] object ElementwiseRuns:
   end vectorsDouble
 
   /** `x + y` for one run of `Double`. */
+  @AllocFree
   def add(
       x: Array[Double],
       px: Int,
@@ -73,6 +77,7 @@ private[vecxt] object ElementwiseRuns:
   end add
 
   /** `x - y` for one run of `Double`. */
+  @AllocFree
   def subtract(
       x: Array[Double],
       px: Int,
@@ -89,6 +94,7 @@ private[vecxt] object ElementwiseRuns:
   end subtract
 
   /** `x * y` for one run of `Double`. */
+  @AllocFree
   def multiply(
       x: Array[Double],
       px: Int,
@@ -105,6 +111,7 @@ private[vecxt] object ElementwiseRuns:
   end multiply
 
   /** `x / y` for one run of `Double`. Dividing by zero gives an infinity or NaN. */
+  @AllocFree
   def divide(
       x: Array[Double],
       px: Int,
@@ -121,6 +128,7 @@ private[vecxt] object ElementwiseRuns:
   end divide
 
   /** `x > y` for one run of `Double`. False if either is NaN. */
+  @AllocFree
   def greater(
       x: Array[Double],
       px: Int,
@@ -138,6 +146,7 @@ private[vecxt] object ElementwiseRuns:
   end greater
 
   /** `x >= y` for one run of `Double`. False if either is NaN. */
+  @AllocFree
   def greaterOrEqual(
       x: Array[Double],
       px: Int,
@@ -155,6 +164,7 @@ private[vecxt] object ElementwiseRuns:
   end greaterOrEqual
 
   /** `x == y` for one run of `Double`. False if either is NaN, and true of 0.0 and -0.0. */
+  @AllocFree
   def equal(
       x: Array[Double],
       px: Int,
@@ -172,6 +182,7 @@ private[vecxt] object ElementwiseRuns:
   end equal
 
   /** `x != y` for one run of `Double`. True if either is NaN, and false of 0.0 and -0.0. */
+  @AllocFree
   def notEqual(
       x: Array[Double],
       px: Int,
@@ -223,6 +234,7 @@ private[vecxt] object ElementwiseRuns:
   end vectorsFloat
 
   /** `x + y` for one run of `Float`. */
+  @AllocFree
   def add(
       x: Array[Float],
       px: Int,
@@ -239,6 +251,7 @@ private[vecxt] object ElementwiseRuns:
   end add
 
   /** `x - y` for one run of `Float`. */
+  @AllocFree
   def subtract(
       x: Array[Float],
       px: Int,
@@ -255,6 +268,7 @@ private[vecxt] object ElementwiseRuns:
   end subtract
 
   /** `x * y` for one run of `Float`. */
+  @AllocFree
   def multiply(
       x: Array[Float],
       px: Int,
@@ -271,6 +285,7 @@ private[vecxt] object ElementwiseRuns:
   end multiply
 
   /** `x / y` for one run of `Float`. Dividing by zero gives an infinity or NaN. */
+  @AllocFree
   def divide(
       x: Array[Float],
       px: Int,
@@ -287,6 +302,7 @@ private[vecxt] object ElementwiseRuns:
   end divide
 
   /** `x > y` for one run of `Float`. False if either is NaN. */
+  @AllocFree
   def greater(
       x: Array[Float],
       px: Int,
@@ -304,6 +320,7 @@ private[vecxt] object ElementwiseRuns:
   end greater
 
   /** `x >= y` for one run of `Float`. False if either is NaN. */
+  @AllocFree
   def greaterOrEqual(
       x: Array[Float],
       px: Int,
@@ -321,6 +338,7 @@ private[vecxt] object ElementwiseRuns:
   end greaterOrEqual
 
   /** `x == y` for one run of `Float`. False if either is NaN, and true of 0.0 and -0.0. */
+  @AllocFree
   def equal(
       x: Array[Float],
       px: Int,
@@ -338,6 +356,7 @@ private[vecxt] object ElementwiseRuns:
   end equal
 
   /** `x != y` for one run of `Float`. True if either is NaN, and false of 0.0 and -0.0. */
+  @AllocFree
   def notEqual(
       x: Array[Float],
       px: Int,
@@ -389,12 +408,14 @@ private[vecxt] object ElementwiseRuns:
   end vectorsInt
 
   /** `x + y` for one run of `Int`. Wraps on overflow. */
+  @AllocFree
   def add(x: Array[Int], px: Int, sx: Int, y: Array[Int], py: Int, sy: Int, out: Array[Int], po: Int, len: Int): Unit =
     val done = vectorsInt(x, px, sx, y, py, sy, po, len)((a, b, at) => a.add(b).intoArray(out, at))
     run(x, px, sx, y, py, sy, out, po, done, len)(_ + _)
   end add
 
   /** `x - y` for one run of `Int`. Wraps on overflow. */
+  @AllocFree
   def subtract(
       x: Array[Int],
       px: Int,
@@ -411,6 +432,7 @@ private[vecxt] object ElementwiseRuns:
   end subtract
 
   /** `x * y` for one run of `Int`. Wraps on overflow. */
+  @AllocFree
   def multiply(
       x: Array[Int],
       px: Int,
@@ -432,6 +454,8 @@ private[vecxt] object ElementwiseRuns:
     * @throws java.lang.ArithmeticException
     *   if an element of `y` is zero. The results before it have then been written to `out`.
     */
+  @AllocFree
+  @HotPath
   def divide(
       x: Array[Int],
       px: Int,
@@ -450,6 +474,8 @@ private[vecxt] object ElementwiseRuns:
     * @throws java.lang.ArithmeticException
     *   if an element of `y` is zero. The results before it have then been written to `out`.
     */
+  @AllocFree
+  @HotPath
   def remainder(
       x: Array[Int],
       px: Int,
@@ -464,6 +490,7 @@ private[vecxt] object ElementwiseRuns:
     run(x, px, sx, y, py, sy, out, po, 0, len)(_ % _)
 
   /** `x > y` for one run of `Int`. */
+  @AllocFree
   def greater(
       x: Array[Int],
       px: Int,
@@ -481,6 +508,7 @@ private[vecxt] object ElementwiseRuns:
   end greater
 
   /** `x >= y` for one run of `Int`. */
+  @AllocFree
   def greaterOrEqual(
       x: Array[Int],
       px: Int,
@@ -498,6 +526,7 @@ private[vecxt] object ElementwiseRuns:
   end greaterOrEqual
 
   /** `x == y` for one run of `Int`. */
+  @AllocFree
   def equal(
       x: Array[Int],
       px: Int,
@@ -515,6 +544,7 @@ private[vecxt] object ElementwiseRuns:
   end equal
 
   /** `x != y` for one run of `Int`. */
+  @AllocFree
   def notEqual(
       x: Array[Int],
       px: Int,

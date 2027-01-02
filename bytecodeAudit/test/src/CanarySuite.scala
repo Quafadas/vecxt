@@ -243,7 +243,11 @@ class CanarySuite extends munit.FunSuite:
         s"emitted, so without A1 the annotation is enforced by nothing. Findings:\n${fs.map(_.line).mkString("\n")}"
     )
     assert(
-      !fs.exists(f => f.method.contains("wellBehavedKernel") || f.method.contains("fatForwarder")),
+      !fs.exists(f =>
+        f.method.contains("wellBehavedKernel") || f.method.contains("renamedKernel") || f.method.contains(
+          "fatForwarder"
+        )
+      ),
       s"A1 reported an annotation that did reach bytecode:\n${fs.map(_.line).mkString("\n")}"
     )
   }
@@ -255,6 +259,7 @@ class CanarySuite extends munit.FunSuite:
       Seq(
         ("AllocFree", "wellBehavedKernel", false),
         ("HotPath", "inlinedKernel", true),
+        ("HotPath", "renamedKernel", false),
         ("HotPath", "wellBehavedKernel", false),
         ("Thin", "fatForwarder", false),
         ("Thin", "loopingForwarder", false),

@@ -1,6 +1,7 @@
 package vecxt
 
 import vecxt.NDArrayElementwise.*
+import vecxt.annotations.HotPath
 import vecxt.broadcast.*
 import vecxt.ndarray.*
 
@@ -40,6 +41,7 @@ object NDArrayBooleanOps:
   private def orValue(a: NDArray[Boolean], s: Boolean): NDArray[Boolean] =
     zipNumber(a, Array(s))((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(_ | _))
 
+  @HotPath
   private def notView(a: NDArray[Boolean]): NDArray[Boolean] = map(a)(x => !x)
 
   /** Folds the elements along `axis` with `f`, starting from `initial`. `axis` must be valid, and `f` must not depend
@@ -100,6 +102,7 @@ object NDArrayBooleanOps:
   end reduceAxisBool
 
   /** The number of true elements along `axis`, which must be valid. */
+  @HotPath
   private[NDArrayBooleanOps] def countTrueAxis(
       a: NDArray[Boolean],
       axis: Int
@@ -159,6 +162,7 @@ object NDArrayBooleanOps:
   // ── Flat-array loop helpers (col-major fast path) ────────────────────────
 
   /** The opposite of each element, in a new array. */
+  @HotPath
   private def flatUnaryNot(data: Array[Boolean]): Array[Boolean] =
     val n = data.length
     val out = new Array[Boolean](n)
@@ -264,6 +268,7 @@ object NDArrayBooleanOps:
       * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous
       */
+    @HotPath
     def `not!`: Unit =
       if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
@@ -284,6 +289,7 @@ object NDArrayBooleanOps:
       * (a > 6).any // => false
       * }}}
       */
+    @HotPath
     def any: Boolean =
       var found = false
       NDArrayRuns.foreachRun(a) { (start, len, step) =>
@@ -301,6 +307,7 @@ object NDArrayBooleanOps:
       * (a > 1).all // => false
       * }}}
       */
+    @HotPath
     def all: Boolean =
       var found = false
       NDArrayRuns.foreachRun(a) { (start, len, step) =>
@@ -317,6 +324,7 @@ object NDArrayBooleanOps:
       * (a > 2).countTrue // => 4
       * }}}
       */
+    @HotPath
     def countTrue: Int =
       var count = 0
       NDArrayRuns.foreachRun(a)((start, len, step) => count += RunReductions.countTrue(a.data, start, len, step))

@@ -3,6 +3,9 @@ package vecxt
 import scala.util.control.Breaks.break
 import scala.util.control.Breaks.breakable
 
+import vecxt.annotations.AllocFree
+import vecxt.annotations.HotPath
+
 import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.VectorMask
 
@@ -32,6 +35,7 @@ object BooleanArrays:
       * Array.empty[Boolean].allTrue // => true
       * }}}
       */
+    @HotPath
     def allTrue: Boolean =
       var out = true
       var i = 0
@@ -65,6 +69,7 @@ object BooleanArrays:
       * Array.empty[Boolean].any // => false
       * }}}
       */
+    @HotPath
     def any: Boolean =
       var out = false
       var i = 0
@@ -96,6 +101,8 @@ object BooleanArrays:
       * Array(true, false, true).trues // => 2
       * }}}
       */
+    @AllocFree
+    @HotPath
     def trues: Int =
       var i = 0
       var sum = 0
@@ -122,6 +129,7 @@ object BooleanArrays:
       * Array(false, false) && Array(true) // throws VectorDimensionMismatch
       * }}}
       */
+    @HotPath
     def &&(thatIdx: Array[Boolean]): Array[Boolean] =
       dimCheckLen(vec, thatIdx.length)
       val result: Array[Boolean] = new Array[Boolean](vec.length)
@@ -163,6 +171,8 @@ object BooleanArrays:
       * m // => [false, true, false]
       * }}}
       */
+    @AllocFree
+    @HotPath
     def `not!`: Unit =
       var i = 0
 
@@ -190,6 +200,7 @@ object BooleanArrays:
       * Array(true, true) || Array(true) // throws VectorDimensionMismatch
       * }}}
       */
+    @HotPath
     def ||(thatIdx: Array[Boolean]): Array[Boolean] =
       dimCheckLen(vec, thatIdx.length)
       val result: Array[Boolean] = new Array[Boolean](vec.length)

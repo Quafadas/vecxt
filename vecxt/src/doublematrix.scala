@@ -2,6 +2,7 @@ package vecxt
 
 import vecxt.MatrixInstance.*
 import vecxt.all.`matmulInPlace!`
+import vecxt.annotations.HotPath
 import vecxt.dimensionExtender.DimensionExtender.*
 import vecxt.doublearrays.*
 import vecxt.matrix.*
@@ -132,6 +133,7 @@ object DoubleMatrix:
       * m // => [[11.0, 12.0, 13.0], [14.0, 15.0, 16.0]]
       * }}}
       */
+    @HotPath
     def +=(m: Matrix[Double]): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.+=(m.raw)(d)
@@ -152,6 +154,7 @@ object DoubleMatrix:
       * m // => [[9.0, 8.0, 7.0], [6.0, 5.0, 4.0]]
       * }}}
       */
+    @HotPath
     def -=(m: Matrix[Double]): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
@@ -176,6 +179,7 @@ object DoubleMatrix:
       * m // => [[8.0, 4.0], [2.0, 1.0]]
       * }}}
       */
+    @HotPath
     def /=(m: Matrix[Double]): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
@@ -250,6 +254,7 @@ object DoubleMatrix:
       * m // => [[2.0, 4.0, 6.0], [8.0, 10.0, 12.0]]
       * }}}
       */
+    @HotPath
     def *=(d: Double): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then m.raw.multInPlace(d)
@@ -274,6 +279,7 @@ object DoubleMatrix:
       * m // => [[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]]
       * }}}
       */
+    @HotPath
     def -=(d: Double): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.-=(m.raw)(d)
@@ -293,6 +299,7 @@ object DoubleMatrix:
       * m // => [[0.5, 1.0, 1.5], [2.0, 2.5, 3.0]]
       * }}}
       */
+    @HotPath
     def /=(d: Double): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays./=(m.raw)(d)
@@ -639,6 +646,7 @@ object DoubleMatrix:
       * -m ** 2.0 // => [[1.0, 4.0], [9.0, 16.0]]
       * }}}
       */
+    @HotPath
     def unary_- : Matrix[Double] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.doublearrays.unary_-(m.raw), m.layout)
       else
@@ -657,6 +665,7 @@ object DoubleMatrix:
       * m // => [[1.0, 1.0]]
       * }}}
       */
+    @HotPath
     def `exp!`: Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`exp!`(m.raw)
@@ -677,6 +686,7 @@ object DoubleMatrix:
       * m // => [[0.0, -Infinity]]
       * }}}
       */
+    @HotPath
     def `log!`: Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`log!`(m.raw)
@@ -695,6 +705,7 @@ object DoubleMatrix:
       * Matrix.fromRows(Array(0.0, 1000.0)).exp // => [[1.0, Infinity]]
       * }}}
       */
+    @HotPath
     def exp: Matrix[Double] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.exp(m.raw), m.layout)
       else
@@ -712,6 +723,7 @@ object DoubleMatrix:
       * Matrix.fromRows(Array(1.0, 0.0, -1.0)).log // => [[0.0, -Infinity, NaN]]
       * }}}
       */
+    @HotPath
     def log: Matrix[Double] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.log(m.raw), m.layout)
       else
@@ -731,6 +743,7 @@ object DoubleMatrix:
       * m // => [[2.0, 3.0]]
       * }}}
       */
+    @HotPath
     def `sqrt!`: Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`sqrt!`(m.raw)
@@ -749,6 +762,7 @@ object DoubleMatrix:
       * Matrix.fromRows(Array(4.0, 9.0, -1.0)).sqrt // => [[2.0, 3.0, NaN]]
       * }}}
       */
+    @HotPath
     def sqrt: Matrix[Double] =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.sqrt(m.raw), m.layout)
       else
@@ -765,6 +779,7 @@ object DoubleMatrix:
       * Matrix.fromRows(Array(0.0, math.Pi / 2)).sin // => [[0.0, 1.0]]
       * }}}
       */
+    @HotPath
     def sin =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.sin(m.raw), m.layout)
       else
@@ -783,6 +798,7 @@ object DoubleMatrix:
       * m // => [[0.0, 1.0]]
       * }}}
       */
+    @HotPath
     def `sin!` =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`sin!`(m.raw)
@@ -800,6 +816,7 @@ object DoubleMatrix:
       * Matrix.fromRows(Array(0.0, math.Pi)).cos // => [[1.0, -1.0]]
       * }}}
       */
+    @HotPath
     def cos =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.cos(m.raw), m.layout)
       else
@@ -818,6 +835,7 @@ object DoubleMatrix:
       * m // => [[1.0, -1.0]]
       * }}}
       */
+    @HotPath
     def `cos!`: Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`cos!`(m.raw)
@@ -838,6 +856,7 @@ object DoubleMatrix:
       * math.abs(t(0, 1) - 1.0) < 1e-12 // => true
       * }}}
       */
+    @HotPath
     def tan =
       if m.hasSimpleContiguousMemoryLayout then Matrix[Double](vecxt.all.tan(m.raw), m.layout)
       else
@@ -856,6 +875,7 @@ object DoubleMatrix:
       * math.abs(m(0, 1) - 1.0) < 1e-12 // => true
       * }}}
       */
+    @HotPath
     def `tan!` =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`tan!`(m.raw)
@@ -875,6 +895,7 @@ object DoubleMatrix:
       * m(::, 0 to 1).mean // => 3.0
       * }}}
       */
+    @HotPath
     def mean: Double =
       if m.hasSimpleContiguousMemoryLayout then m.sumSIMD / (m.rows * m.cols)
       else
@@ -1103,6 +1124,7 @@ object DoubleMatrix:
       * @throws java.lang.IllegalArgumentException
       *   if the matrix is not square
       */
+    @HotPath
     def trace =
       if m.shape(0) != m.shape(1) then throw new IllegalArgumentException("Matrix must be square")
       end if
@@ -1128,6 +1150,7 @@ object DoubleMatrix:
       * m.sumSIMD // => 21.0
       * }}}
       */
+    @HotPath
     def sumSIMD: Double =
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.sum(m.raw)
       else
@@ -1150,6 +1173,7 @@ object DoubleMatrix:
       * Matrix.fromRows(Array(1.0, 2.0), Array(2.0, 4.0)).norm // => 5.0
       * }}}
       */
+    @HotPath
     def norm: Double =
       if m.hasSimpleContiguousMemoryLayout then vecxt.all.norm(m.raw)
       else

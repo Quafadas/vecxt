@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.HotPath
+
 import scala.annotation.targetName
 import scala.reflect.ClassTag
 
@@ -817,6 +819,7 @@ object JvmFloatMatrix:
       * m // => [[2.0, 4.0], [6.0, 8.0]]
       * }}}
       */
+    @HotPath
     def *=(d: Float): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then floatarrays.*=(m.raw)(d)
@@ -1132,6 +1135,7 @@ object JvmFloatMatrix:
       * @throws vecxt.UnsupportedLayoutException
       *   if `m` is a broadcast matrix, whose elements share storage
       */
+    @HotPath
     def -=(m: Matrix[Float]): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
@@ -1159,6 +1163,7 @@ object JvmFloatMatrix:
       * @throws vecxt.UnsupportedLayoutException
       *   if `m` is a broadcast matrix, whose elements share storage
       */
+    @HotPath
     def /=(m: Matrix[Float]): Unit =
       inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then

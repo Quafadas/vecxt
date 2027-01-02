@@ -1,5 +1,7 @@
 package vecxt
 
+import vecxt.annotations.AllocFree
+
 import jdk.incubator.vector.DoubleVector
 import jdk.incubator.vector.FloatVector
 import jdk.incubator.vector.IntVector
@@ -37,6 +39,7 @@ private[vecxt] object WhereRuns:
   /** `if c then x else y` for one run of `Double`. `out` may be `x` or `y`, if each element is written where it was
     * read.
     */
+  @AllocFree
   def select(
       c: Array[Boolean],
       pc: Int,
@@ -104,6 +107,7 @@ private[vecxt] object WhereRuns:
   /** `if c then x else y` for one run of `Float`. `out` may be `x` or `y`, if each element is written where it was
     * read.
     */
+  @AllocFree
   def select(
       c: Array[Boolean],
       pc: Int,
@@ -170,6 +174,7 @@ private[vecxt] object WhereRuns:
 
   /** `if c then x else y` for one run of `Int`. `out` may be `x` or `y`, if each element is written where it was read.
     */
+  @AllocFree
   def select(
       c: Array[Boolean],
       pc: Int,

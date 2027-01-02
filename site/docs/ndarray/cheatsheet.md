@@ -109,6 +109,19 @@ Slices, transposes and permutations return zero-copy views sharing the backing a
 
 **Shape requirement:** Binary ops require **same shape**. Use `broadcastTo` or `broadcastPair` to align shapes first.
 
+### Element types
+
+`+`, `-`, `*`, `/`, `abs`, the comparisons and the reductions work on `NDArray[Double]`, `NDArray[Float]` and `NDArray[Int]`. Both operands must have the same element type.
+
+| Operation | vecxt | NumPy | MATLAB |
+|-----------|-------|-------|--------|
+| Power (`Double`, `Float`) | `a ** 2.0` | `a ** 2` | `a .^ 2` |
+| Integer division (`Int`) | `i / 2` | `np.trunc(i / 2)` | `idivide(i, int32(2))` |
+| Remainder (`Int`) | `i % 3` | `np.fmod(i, 3)` | `rem(i, 3)` |
+| Negation (`Int`) | `i.neg` | `-i` | `-i` |
+
+For `Int`, `/` rounds towards zero, `%` has the sign of the left operand, dividing by zero throws, and overflow wraps. The functions in the next section, apart from negation and `abs`, need `Double` or `Float`.
+
 ## Unary Operations
 
 | Operation | vecxt | NumPy | MATLAB |
@@ -154,6 +167,29 @@ Comparison ops return `NDArray[Boolean]` of the same shape.
 | Not equal | `a !:= 2.0` | `a != 2.0` | `a ~= 2` |
 | Greater than (array) | `a > b` | `a > b` | `a > b` |
 | Equal (array) | `a =:= b` | `a == b` | `a == b` |
+
+## Logical Operations (`NDArray[Boolean]`)
+
+| Operation | vecxt | NumPy | MATLAB |
+|-----------|-------|-------|--------|
+| And, or | `p && q`, `p \|\| q` | `p & q`, `p \| q` | `p & q`, `p \| q` |
+| Not | `p.not`, in place ``p.`not!` `` | `~p` | `~p` |
+| Any, all | `p.any`, `p.all` | `p.any()`, `p.all()` | `any(p(:))`, `all(p(:))` |
+| Any, all along an axis | `p.any(axis)`, `p.all(axis)` | `p.any(axis)`, `p.all(axis)` | `any(p, axis+1)`, `all(p, axis+1)` |
+| Count true values | `p.countTrue`, `p.countTrue(axis)` | `np.count_nonzero(p)`, `np.count_nonzero(p, axis)` | `nnz(p)`, `sum(p, axis+1)` |
+
+## Selecting by a Condition
+
+| Operation | vecxt | NumPy | MATLAB |
+|-----------|-------|-------|--------|
+| Choose between two arrays | `where(a > 2.0, a, b)` | `np.where(a > 2, a, b)` | N/A |
+| Choose between an array and a number | `where(a > 2.0, a, 0.0)` or `where(a > 2.0, 0.0, a)` | `np.where(a > 2, a, 0)` | N/A |
+| Choose between two numbers | `where(a > 2.0, 1.0, -1.0)` | `np.where(a > 2, 1, -1)` | N/A |
+| Select where true | `a(a > 2.0)` | `a[a > 2]` | `a(a > 2)` |
+| Set where true | `a(a > 2.0) = 0.0` | `a[a > 2] = 0` | `a(a > 2) = 0` |
+| Change where true | `a(a > 2.0) += 1.0` | `a[a > 2] += 1` | `a(a > 2) = a(a > 2) + 1` |
+
+`where` does not broadcast: the arrays must have the same shape as the condition. A number must have the element type of the array, so write `0.0` for an `NDArray[Double]`. `a(mask)` returns its elements in column-major order.
 
 ## Reductions
 
