@@ -30,8 +30,7 @@ object NativeFloatMatrix:
       * a @@ a // throws MatrixDimensionMismatch
       * }}}
       *
-      * Caveat: an operand with no rows or no columns currently throws `ArrayIndexOutOfBoundsException`, where JS
-      * returns the empty or zero product.
+      * If `m.cols` is 0, there is nothing to add up, and the result is `m.rows` by `b.cols` zeros.
       *
       * @param b
       *   a matrix with `m.cols` rows
@@ -85,7 +84,8 @@ object NativeFloatMatrix:
       * }}}
       *
       * `c` must not share its array with `m` or `b`: the result is then wrong, and differs between platforms. With
-      * `beta == 0.0f`, the old values of `c` are not read, so they may be NaN.
+      * `beta == 0.0f`, the old values of `c` are not read, so they may be NaN. If `m` or `b` has no elements, or
+      * `alpha == 0.0f`, only `beta * c` is left. A NaN in `m` or `b` then does not reach `c`.
       *
       * @param c
       *   the destination, which must be `m.rows` by `b.cols` and dense column-major. A matrix from `Matrix.zeros` is.
@@ -168,7 +168,8 @@ object NativeFloatMatrix:
       * }}}
       *
       * Despite the name, this changes `y` and not `m`. `y` must not be the same array as `vec` or `m.raw`. With
-      * `beta == 0.0f`, the old values of `y` are not read, so they may be NaN.
+      * `beta == 0.0f`, the old values of `y` are not read, so they may be NaN. With `alpha == 0.0f`, `m` and `vec` are
+      * not read, whatever the layout, so a NaN in them does not reach `y`.
       *
       * @param vec
       *   the vector to multiply by; must have length `m.cols`
@@ -258,6 +259,8 @@ object NativeFloatMatrix:
       * val m = Matrix.fromRows(Array(1.0f, 2.0f, 3.0f), Array(4.0f, 5.0f, 6.0f))
       * m.*(Array(1.0f, 0.0f, 1.0f), 0.5f) // => [2.0, 5.0]
       * }}}
+      *
+      * With `alpha == 0.0f` the result is all zeros, even if `m` or `vec` contains NaN.
       *
       * @throws java.lang.IllegalArgumentException
       *   if `vec.length` is not `m.cols`
