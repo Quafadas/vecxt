@@ -51,73 +51,65 @@ object intarrays:
     // `FreqInlineSize`. No `@AllocFree` — every one of them returns a fresh `Array[Boolean]`.
     /** Whether each pair of matching elements are equal.
       *
-      * The lengths are not checked: extra elements of a longer `num` are ignored, and a shorter one throws an
-      * `IndexOutOfBoundsException` on the JVM and Native, and is undefined behaviour on JS.
-      *
       * {{{
       * Array(1, 5, 9) =:= Array(4, 5, 6) // => [false, true, false]
-      * Array(1, 5) =:= Array(1, 5, 6) // => [true, true]
+      * Array(1, 5) =:= Array(1, 5, 6) // throws VectorDimensionMismatch
       * }}}
       */
     @HotPath
     def =:=(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.EQ, num)
 
-    /** Whether each pair of matching elements differ. On the JVM only. It has the lowest precedence of any operator, so
-      * put it in brackets before combining it.
-      *
-      * As with `=:=`, the lengths are not checked.
+    /** Whether each pair of matching elements differ. It has the lowest precedence of any operator, so put it in
+      * brackets before combining it.
       *
       * {{{
       * Array(1, 5, 9) !:= Array(4, 5, 6) // => [true, false, true]
+      * Array(1, 5) !:= Array(1, 5, 6) // throws VectorDimensionMismatch
       * }}}
       */
     @HotPath
     def !:=(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.NE, num)
 
-    /** Whether each element is less than the matching element of `num`. On the JVM only.
-      *
-      * As with `=:=`, the lengths are not checked.
+    /** Whether each element is less than the matching element of `num`.
       *
       * {{{
       * Array(1, 5, 9) < Array(4, 5, 6) // => [true, false, false]
+      * Array(1, 5) < Array(1, 5, 6) // throws VectorDimensionMismatch
       * }}}
       */
     @HotPath
     def <(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.LT, num)
 
-    /** Whether each element is at most the matching element of `num`. On the JVM only.
-      *
-      * As with `=:=`, the lengths are not checked.
+    /** Whether each element is at most the matching element of `num`.
       *
       * {{{
       * Array(1, 5, 9) <= Array(4, 5, 6) // => [true, true, false]
+      * Array(1, 5) <= Array(1, 5, 6) // throws VectorDimensionMismatch
       * }}}
       */
     @HotPath
     def <=(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.LE, num)
 
-    /** Whether each element is greater than the matching element of `num`. On the JVM only.
-      *
-      * As with `=:=`, the lengths are not checked.
+    /** Whether each element is greater than the matching element of `num`.
       *
       * {{{
       * Array(1, 5, 9) > Array(4, 5, 6) // => [false, false, true]
+      * Array(1, 5) > Array(1, 5, 6) // throws VectorDimensionMismatch
       * }}}
       */
     @HotPath
     def >(num: Array[Int]): Array[Boolean] =
       logicalIdx(VectorOperators.GT, num)
 
-    /** Whether each element is at least the matching element of `num`. On the JVM only.
-      *
-      * As with `=:=`, the lengths are not checked.
+    /** Whether each element is at least the matching element of `num`.
       *
       * {{{
       * Array(1, 5, 9) >= Array(4, 5, 6) // => [false, true, true]
+      * Array(1, 5) >= Array(1, 5, 6) // throws VectorDimensionMismatch
       * }}}
       */
     @HotPath
@@ -126,7 +118,7 @@ object intarrays:
 
     // The named aliases are `@Thin` rather than `@HotPath`: now that the operator forms above are emitted, each of
     // these is one real call and carries no loop of its own.
-    /** The same as `>=`, by name. On the JVM only.
+    /** The same as `>=`, by name.
       *
       * {{{
       * Array(1, 5, 9).gte(Array(4, 5, 6)) // => [false, true, true]
@@ -135,7 +127,7 @@ object intarrays:
     @Thin
     def gte(num: Array[Int]): Array[Boolean] = >=(num)
 
-    /** The operator for less than or equal, by name. On the JVM only.
+    /** The operator for less than or equal, by name.
       *
       * {{{
       * Array(1, 5, 9).lte(Array(4, 5, 6)) // => [true, true, false]
@@ -144,7 +136,7 @@ object intarrays:
     @Thin
     def lte(num: Array[Int]): Array[Boolean] = <=(num)
 
-    /** The operator for less than, by name. On the JVM only.
+    /** The operator for less than, by name.
       *
       * {{{
       * Array(1, 5, 9).lt(Array(4, 5, 6)) // => [true, false, false]
@@ -153,7 +145,7 @@ object intarrays:
     @Thin
     def lt(num: Array[Int]): Array[Boolean] = <(num)
 
-    /** The same as `>`, by name. On the JVM only.
+    /** The same as `>`, by name.
       *
       * {{{
       * Array(1, 5, 9).gt(Array(4, 5, 6)) // => [false, false, true]
@@ -173,7 +165,9 @@ object intarrays:
       * @param op
       *   one of `EQ`, `NE`, `LT`, `LE`, `GT` and `GE`, written out at the call. Anything else does not compile.
       * @param vec2
-      *   must be at least as long as this array, which is not checked
+      *   must be the same length as this array
+      * @throws VectorDimensionMismatch
+      *   if the lengths differ
       */
     inline def logicalIdx(
         inline op: VectorOperators.Comparison,
@@ -238,8 +232,8 @@ object intarrays:
     def =:=(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.EQ, num)
 
-    /** Whether each element differs from `num`. On the JVM only. It has the lowest precedence of any operator, so put
-      * it in brackets before combining it.
+    /** Whether each element differs from `num`. It has the lowest precedence of any operator, so put it in brackets
+      * before combining it.
       *
       * {{{
       * Array(1, 5, 9) !:= 5 // => [true, false, true]
@@ -291,7 +285,7 @@ object intarrays:
     def >=(num: Int): Array[Boolean] =
       logicalIdx(VectorOperators.GE, num)
 
-    /** The same as `>=`, by name. On the JVM only.
+    /** The same as `>=`, by name.
       *
       * {{{
       * Array(1, 5, 9).gte(5) // => [false, true, true]
@@ -300,7 +294,7 @@ object intarrays:
     @Thin
     def gte(num: Int): Array[Boolean] = >=(num)
 
-    /** The operator for less than or equal, by name. On the JVM only.
+    /** The operator for less than or equal, by name.
       *
       * {{{
       * Array(1, 5, 9).lte(5) // => [true, true, false]
@@ -309,7 +303,7 @@ object intarrays:
     @Thin
     def lte(num: Int): Array[Boolean] = <=(num)
 
-    /** The operator for less than, by name. On the JVM only.
+    /** The operator for less than, by name.
       *
       * {{{
       * Array(1, 5, 9).lt(5) // => [true, false, false]
@@ -318,7 +312,7 @@ object intarrays:
     @Thin
     def lt(num: Int): Array[Boolean] = <(num)
 
-    /** The same as `>`, by name. On the JVM only.
+    /** The same as `>`, by name.
       *
       * {{{
       * Array(1, 5, 9).gt(5) // => [false, false, true]
@@ -392,10 +386,7 @@ object intarrays:
     /** The difference between each element and the one before it. The first element is kept as it is.
       *
       * The result has the same length as the array, and its running total is the original array. Differences wrap on
-      * overflow.
-      *
-      * Caveat: an empty array currently throws an `ArrayIndexOutOfBoundsException` on the JVM and Native, and is
-      * undefined behaviour on JS.
+      * overflow. An empty array gives an empty array.
       *
       * {{{
       * Array(3, 5, 4, 9).increments // => [3, 2, -1, 5]
@@ -433,11 +424,11 @@ object intarrays:
       * {{{
       * Array(2, 0, 3).countsToIdx // => [1, 1, 3, 3, 3]
       * Array(2, 0, 3).countsToIdx - 1 // => [0, 0, 2, 2, 2]
+      * Array(2, -1).countsToIdx // throws IllegalArgumentException
       * }}}
       *
-      * Caveat: the counts are not checked. A negative count, or a total too large for an `Int`, throws an
-      * `ArrayIndexOutOfBoundsException` or a `NegativeArraySizeException` on the JVM and Native, and is undefined
-      * behaviour on JS.
+      * @throws java.lang.IllegalArgumentException
+      *   if a count is negative, or the counts add up to more than `Int.MaxValue`
       */
     @HotPath
     def countsToIdx: Array[Int] =
@@ -459,7 +450,7 @@ object intarrays:
       out
     end countsToIdx
 
-    /** The sum of the elements, as an `Int`. Zero for an empty array. On the JVM only.
+    /** The sum of the elements, as an `Int`. Zero for an empty array.
       *
       * Caveat: a total too large for an `Int` wraps, without an error. [[mean]] adds up in `Double`, so it does not.
       *
@@ -524,9 +515,8 @@ object intarrays:
       * a.variance(VarianceMode.Sample) // => 4.0
       * a.variance(VarianceMode.Population) == 8.0 / 3.0 // => true
       * Array(5).variance(VarianceMode.Sample).isNaN // => true
+      * Array.empty[Int].variance(VarianceMode.Sample).isNaN // => true
       * }}}
-      *
-      * Caveat: for an empty array, `Sample` currently gives a zero (-0.0) instead of NaN.
       *
       * `@Thin` now that [[vecxt.MeanAndVariance]] has replaced the named tuple — see the history on
       * `doublearrays.variance(mode)`, where C3 measured the tuple-destructuring version at 37 bytes against a 35-byte
