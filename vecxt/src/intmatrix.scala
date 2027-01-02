@@ -3,7 +3,6 @@ package vecxt
 import scala.annotation.targetName
 
 import vecxt.JvmIntMatrix.*
-import vecxt.MatrixHelper.*
 import vecxt.MatrixInstance.*
 import vecxt.MatrixNDArrayBridge.*
 import vecxt.matrix.*

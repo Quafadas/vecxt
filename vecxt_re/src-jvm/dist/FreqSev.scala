@@ -5,7 +5,10 @@ import java.time.temporal.ChronoUnit
 
 import vecxt.all.*
 
-import io.circe.{Decoder, DecodingFailure, Encoder, Json}
+import io.circe.Decoder
+import io.circe.DecodingFailure
+import io.circe.Encoder
+import io.circe.Json
 import io.circe.syntax.*
 
 /** Collective risk model: a claim-count (frequency) distribution paired with a per-claim severity distribution.

@@ -1,10 +1,11 @@
 package vecxt_re
 
+import org.apache.commons.statistics.distribution.ChiSquaredDistribution
+
 import vecxt_re.HillEstimator.HillPlotResult
 import vecxt_re.PickandsEstimator.PickandsPlotResult
 
 import io.circe.Json
-import org.apache.commons.statistics.distribution.ChiSquaredDistribution
 import io.circe.syntax.*
 import io.github.quafadas.plots.SetupVega.{*, given}
 import viz.vega.VegaSpec
