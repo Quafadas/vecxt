@@ -1,10 +1,11 @@
 package vecxt_re
 
+import org.apache.commons.statistics.distribution.ChiSquaredDistribution
+
 import vecxt_re.HillEstimator.HillPlotResult
 import vecxt_re.PickandsEstimator.PickandsPlotResult
 
 import io.circe.Json
-import org.apache.commons.statistics.distribution.ChiSquaredDistribution
 import io.circe.syntax.*
 import io.github.quafadas.plots.SetupVega.{*, given}
 import viz.vega.VegaSpec
@@ -32,10 +33,7 @@ object Plots:
     spec.plotWith(own.map(_(spec.mod)) ++ mods)
 
   // These must be private otherwise scaladoc get crazy.
-  private lazy val timeline = VegaPlot.fromResource("timeline.vl.json") // riskInceptionDate, riskExpiryDate
   private lazy val seasonality = VegaPlot.fromResource("seasonality.vg.json") // catagory, amount
-  private lazy val distributionDensity = VegaPlot.fromResource("distDensity.vg.json") // value, density
-  private lazy val negBinCdfWSample = VegaPlot.fromResource("negBinCumul_vsSample.vl.json") // value, density
   private lazy val ecdfVsCdf = VegaPlot.fromResource("ecdfVsCdf.vl.json") // theoretical and empirical CDF
   private lazy val rootogram = VegaPlot.fromResource("rootogram.vl.json") // hanging rootogram
   private lazy val pearsonResiduals = VegaPlot.fromResource("pearsonResiduals.vl.json") // residual plot
@@ -510,7 +508,6 @@ object Plots:
       mods: Seq[SpecMod] = Nil
   )(using viz.LowPriorityPlotTarget): viz.VizReturn =
     val fit = TrendAnalysis.fitSeverityTrend(years, losses)
-    val ci = fit.annualTrendCI(alpha)
     val level = math.round((1 - alpha) * 100)
     val looFits = TrendAnalysis.fitSeverityTrendLeaveOneOut(years, losses)
     def pct(x: Double) = f"${x * 100}%+.1f%%"

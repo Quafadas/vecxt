@@ -1,16 +1,18 @@
 package vecxt
 
+import scala.annotation.targetName
 import scala.reflect.ClassTag
 
-import vecxt.IntArraysX.*
 import vecxt.annotations.Thin
+import vecxt.broadcast.ShapeMismatchException
+import vecxt.broadcast.sameShape
 import vecxt.ndarray.*
 import vecxt.rangeExtender.MatrixRange.*
 
 /** Element access, slicing and reshaping for [[ndarray.NDArray]], for any element type.
   *
   * Most of these return a view, which shares its `data` with the original. [[toArray]], [[deepCopy]], a [[reshape]] or
-  * [[flatten]] of an array that is not dense column-major, and a selection that gathers scattered indices all copy.
+  * [[flatten]] of an array that is not dense column-major, and a selection by an `Array[Int]` all copy.
   *
   * Indices count from 0. Negative ones are out of bounds, rather than counting from the end as in numpy.
   */
@@ -37,6 +39,103 @@ object ndarrayOps:
   private[vecxt] def readableWhileWriting[A: ClassTag](b: NDArray[A], target: NDArray[?]): NDArray[A] =
     if b.data eq target.data then mkNDArray(b.toArray, b.shape, colMajorStrides(b.shape), 0)
     else b
+
+  private def wrongSelectorCount(ndim: Int, selectors: Seq[RangeExtender]): InvalidNDArray =
+    val hint = selectors match
+      case Seq(_: Array[Int]) =>
+        ". An Array[Int] selects positions along one axis: to read or write one element by its coordinates, use `at` or `setAt`"
+      case _ => ""
+    InvalidNDArray(s"Expected $ndim selectors for ndim=$ndim, got ${selectors.length}$hint")
+  end wrongSelectorCount
+
+  /** `arr(selectors)`: a view if every selector allows it, else a dense column-major copy. */
+  private[vecxt] def select[A](arr: NDArray[A], selectors: Seq[RangeExtender]): NDArray[A] =
+    if selectors.length != arr.ndim then throw wrongSelectorCount(arr.ndim, selectors)
+    end if
+
+    // Validate bounds and determine if the result can be a view
+    var isView = true
+    var k = 0
+    while k < arr.ndim do
+      selectionCheck(selectors(k), arr.shape(k))
+      selectors(k) match
+        case _: ::.type    => // always a view
+        case _: Range      => // a view: its step goes into the stride
+        case _: Array[Int] => isView = false
+      end match
+      k += 1
+    end while
+
+    // Compute output shape from selectors
+    val newShape = new Array[Int](arr.ndim)
+    k = 0
+    while k < arr.ndim do
+      newShape(k) = selectors(k) match
+        case _: ::.type    => arr.shape(k)
+        case r: Range      => r.length
+        case a: Array[Int] => a.length
+      k += 1
+    end while
+
+    if isView then
+      val newStrides = arr.strides.clone()
+      var newOffset = arr.offset
+      k = 0
+      while k < arr.ndim do
+        val start = selectors(k) match
+          case _: ::.type => 0
+          case r: Range   =>
+            if r.length > 1 then newStrides(k) *= r.step
+            end if
+            if r.isEmpty then 0 else r.start
+            end if
+          case _: Array[Int] => 0 // not a view
+        newOffset += start * arr.strides(k)
+        k += 1
+      end while
+      mkNDArray(arr.data, newShape, newStrides, newOffset)
+    else
+      // Copy/gather path
+      val axes = new Array[Array[Int]](arr.ndim)
+      k = 0
+      while k < arr.ndim do
+        axes(k) = selectors(k) match
+          case _: ::.type => IndexedCopy.offsets(arr.shape(k), arr.strides(k))
+          case selector   => IndexedCopy.offsets(range(selector, arr.shape(k)), arr.strides(k))
+        k += 1
+      end while
+      val out = ClassTag[A](arr.elementClass).newArray(shapeProduct(newShape))
+      IndexedCopy(arr.data, arr.offset, axes, out)
+      mkNDArray(out, newShape, colMajorStrides(newShape), 0)
+    end if
+  end select
+
+  /** `arr(selectors) = values`. Everything is checked before the first write. */
+  private[vecxt] def assignSelected[A](arr: NDArray[A], selectors: Seq[RangeExtender], values: NDArray[A]): Unit =
+    if selectors.length != arr.ndim then throw wrongSelectorCount(arr.ndim, selectors)
+    end if
+    if !arr.isContiguous then throw InvalidNDArray("Assignment to a selection requires a contiguous NDArray")
+    end if
+    val shape = new Array[Int](arr.ndim)
+    val axes = new Array[Array[Int]](arr.ndim)
+    var k = 0
+    while k < arr.ndim do
+      selectionCheck(selectors(k), arr.shape(k))
+      shape(k) = selectedCount(selectors(k), arr.shape(k))
+      axes(k) = IndexedCopy.offsets(range(selectors(k), arr.shape(k)), arr.strides(k))
+      k += 1
+    end while
+    if values.ndim != 0 && !sameShape(values.shape, shape) then
+      throw ShapeMismatchException(
+        s"Assignment to a selection of shape [${shape.mkString(",")}] needs values of the same shape or a 0-d array, not [${values.shape.mkString(",")}]."
+      )
+    end if
+    val spread =
+      if values.ndim == 0 then mkNDArray(values.data, shape, new Array[Int](arr.ndim), values.offset) else values
+    val dense = spread.isColMajor && !(spread.data eq arr.data)
+    val src = if dense then spread.data else spread.toArray(using ClassTag(arr.elementClass))
+    IndexedCopy.scatter(src, arr.data, arr.offset, axes)
+  end assignSelected
 
   extension [A](arr: NDArray[A])
 
@@ -166,30 +265,21 @@ object ndarrayOps:
       )
     end apply
 
-    /** Read a single element using an Array of indices (N-D general case).
-      *
-      * The array holds one index for each axis. It works for any number of axes, which the other overloads do not.
+    /** The element at the given coordinates, one for each axis. For an array of any number of axes.
       *
       * {{{
-      * val a = NDArray(Array.range(0, 32), Array(2, 2, 2, 2, 2))
-      * a(Array(1, 0, 0, 0, 1)) // => 17
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a.at(Array(1, 2)) // => 6
       * }}}
       *
-      * Caveat: an `Array[Int]` on its own always means this, and never a selection of several elements. To gather from
-      * a 1-D array, see the overload taking selectors.
-      *
-      * {{{
-      * val v = NDArray.fromArray(Array(5.0, 6.0, 7.0))
-      * v(Array(2)) // => 7.0
-      * v(Array(0, 2)) // throws InvalidNDArray
-      * }}}
+      * `a(Array(...))` is something else: there an `Array[Int]` selects positions along an axis. See [[gather]].
       *
       * @throws vecxt.InvalidNDArray
       *   if there is not exactly one index for each axis
       * @throws java.lang.IndexOutOfBoundsException
       *   if an index is negative or too large
       */
-    inline def apply(indices: Array[Int]): A =
+    inline def at(indices: Array[Int]): A =
       indexNDArrayCheck(arr, indices)
       var pos = arr.offset
       var k = 0
@@ -198,7 +288,7 @@ object ndarrayOps:
         k += 1
       end while
       arr.data(pos)
-    end apply
+    end at
 
     /** Read the single element of a 0-d NDArray.
       *
@@ -345,12 +435,37 @@ object ndarrayOps:
       ) = value
     end update
 
-    /** Write a single element using an Array of indices (N-D general case), one for each axis.
+    /** Sets the selected elements to `values`, which has the shape of the selection, or is 0-d, which sets them all to
+      * the same value. Changes this array in place, which must be contiguous. If `values` does not fit, nothing is
+      * changed.
+      *
+      * @throws vecxt.broadcast.ShapeMismatchException
+      *   if `values` does not fit
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not contiguous, as most slices are not
+      */
+    @targetName("updateSelected1")
+    def update(s0: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0), values)
+
+    @targetName("updateSelected2")
+    def update(s0: RangeExtender, s1: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0, s1), values)
+
+    @targetName("updateSelected3")
+    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0, s1, s2), values)
+
+    @targetName("updateSelected4")
+    def update(s0: RangeExtender, s1: RangeExtender, s2: RangeExtender, s3: RangeExtender, values: NDArray[A]): Unit =
+      assignSelected(arr, Seq(s0, s1, s2, s3), values)
+
+    /** Sets the element at the given coordinates, one for each axis. The counterpart of [[at]].
       *
       * {{{
-      * val a = NDArray.zeros[Int](Array(2, 3))
-      * a(Array(1, 2)) = 7
-      * a // => [[0, 0, 0], [0, 0, 7]]
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a.setAt(Array(1, 2), 60)
+      * a // => [[1, 3, 5], [2, 4, 60]]
       * }}}
       *
       * @throws vecxt.InvalidNDArray
@@ -358,7 +473,7 @@ object ndarrayOps:
       * @throws java.lang.IndexOutOfBoundsException
       *   if an index is negative or too large
       */
-    inline def update(indices: Array[Int], value: A): Unit =
+    inline def setAt(indices: Array[Int], value: A): Unit =
       indexNDArrayCheck(arr, indices)
       var pos = arr.offset
       var k = 0
@@ -367,7 +482,7 @@ object ndarrayOps:
         k += 1
       end while
       arr.data(pos) = value
-    end update
+    end setAt
 
     /** Write the single element of a 0-d NDArray.
       *
@@ -707,37 +822,22 @@ object ndarrayOps:
       *
       *   - `::` → keep entire dimension (zero-copy)
       *   - `Range` → slice with any step, also backwards (zero-copy)
-      *   - `Array[Int]` → gather (copies, unless the indices are consecutive)
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
       * a // => [[1, 3, 5], [2, 4, 6]]
       * a(::, 1 to 2) // => [[3, 5], [4, 6]]
       * a(::, 2 to 0 by -1) // => [[5, 3, 1], [6, 4, 2]]
-      * a(::, Array(2, 0, 2)) // => [[5, 1, 5], [6, 2, 6]]
       * a(1 to 1, ::) // => [[2, 4, 6]]
+      *
+      * val v = NDArray.fromArray(Array(5.0, 6.0, 7.0))
+      * v(0 to 2 by 2) // => [5.0, 7.0]
       * }}}
       *
-      * A zero-copy result is a view: writing to it changes `arr`. If any selector needs a copy, the whole result is
-      * one. Use [[deepCopy]] for a result that is always independent.
-      *
-      * {{{
-      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
-      * a(::, Array(0, 1)).data eq a.data // => true
-      * a(::, Array(0, 2)).data eq a.data // => false
-      * }}}
+      * The result is a view: writing to it changes `arr`. Use [[deepCopy]] for a result that is always independent.
       *
       * Every axis is kept, and a plain `Int` is not a selector. To take one row and drop its axis, use
       * `a(1 to 1, ::).squeeze(0)`. An empty range gives an axis of size 0.
-      *
-      * Caveat: on a 1-D array, a lone `Array[Int]` is read as the indices of one element, so `v(Array(0, 2))` throws.
-      * Add an axis to gather from a vector.
-      *
-      * {{{
-      * val v = NDArray.fromArray(Array(5.0, 6.0, 7.0))
-      * v(0 to 2 by 2) // => [5.0, 7.0]
-      * v.unsqueeze(1)(Array(2, 0, 0), ::).squeeze(1) // => [7.0, 5.0, 5.0]
-      * }}}
       *
       * Number of selectors must equal `arr.ndim`. Always validates bounds.
       *
@@ -746,71 +846,55 @@ object ndarrayOps:
       * @throws java.lang.IndexOutOfBoundsException
       *   if a selector reaches past the end of its axis, or before the start
       */
-    def apply(selectors: RangeExtender*)(using ct: ClassTag[A]): NDArray[A] =
-      if selectors.length != arr.ndim then
-        throw InvalidNDArray(
-          s"Expected ${arr.ndim} selectors for ndim=${arr.ndim}, got ${selectors.length}"
-        )
-      end if
+    @targetName("sliceAll")
+    def apply(selectors: SliceExtender*): NDArray[A] = select(arr, selectors)
 
-      // Validate bounds and determine if the result can be a view
-      var isView = true
-      var k = 0
-      while k < arr.ndim do
-        selectionCheck(selectors(k), arr.shape(k))
-        selectors(k) match
-          case _: ::.type    => // always a view
-          case _: Range      => // a view: its step goes into the stride
-          case a: Array[Int] =>
-            if !a.contiguous then isView = false
-            end if
-        end match
-        k += 1
-      end while
+    /** Multi-dimensional slice/select, where a selector may also be an `Array[Int]` → gather. If any selector is one,
+      * the result is a copy, even if the indices are consecutive.
+      *
+      * {{{
+      * val a = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3))
+      * a(::, Array(2, 0, 2)) // => [[5, 1, 5], [6, 2, 6]]
+      * a(::, 0 to 1).data eq a.data // => true
+      * a(::, Array(0, 1)).data eq a.data // => false
+      * }}}
+      *
+      * On a 1-D array, `v(Array(0, 2))` is the same selection as `v.gather(Array(0, 2))`. To read one element by its
+      * coordinates, use [[at]].
+      *
+      * For one to four axes, `a(selectors) += x` changes `a` also when the selection is a copy. For any other number,
+      * it does not compile.
+      *
+      * @throws vecxt.InvalidNDArray
+      *   if there is not exactly one selector for each axis
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if a selector reaches past the end of its axis, or before the start
+      */
+    @targetName("selectAll")
+    def apply(selectors: RangeExtender*): SelectedNDArray[A] = SelectedNDArray(select(arr, selectors))
 
-      // Compute output shape from selectors
-      val newShape = new Array[Int](arr.ndim)
-      k = 0
-      while k < arr.ndim do
-        newShape(k) = selectors(k) match
-          case _: ::.type    => arr.shape(k)
-          case r: Range      => r.length
-          case a: Array[Int] => a.length
-        k += 1
-      end while
-
-      if isView then
-        val newStrides = arr.strides.clone()
-        var newOffset = arr.offset
-        k = 0
-        while k < arr.ndim do
-          val start = selectors(k) match
-            case _: ::.type => 0
-            case r: Range   =>
-              if r.length > 1 then newStrides(k) *= r.step
-              end if
-              if r.isEmpty then 0 else r.start
-              end if
-            case a: Array[Int] => if a.isEmpty then 0 else a(0)
-          newOffset += start * arr.strides(k)
-          k += 1
-        end while
-        mkNDArray(arr.data, newShape, newStrides, newOffset)
-      else
-        // Copy/gather path
-        val axes = new Array[Array[Int]](arr.ndim)
-        k = 0
-        while k < arr.ndim do
-          axes(k) = selectors(k) match
-            case _: ::.type => IndexedCopy.offsets(arr.shape(k), arr.strides(k))
-            case selector   => IndexedCopy.offsets(range(selector, arr.shape(k)), arr.strides(k))
-          k += 1
-        end while
-        val out = new Array[A](shapeProduct(newShape))
-        IndexedCopy(arr.data, arr.offset, axes, out)
-        mkNDArray(out, newShape, colMajorStrides(newShape), 0)
-      end if
-    end apply
+    /** The elements of a 1-d array at the given positions, in the order of the positions, as a new array. A position
+      * may be repeated.
+      *
+      * `v(indices)` selects the same elements.
+      *
+      * {{{
+      * val v = NDArray(Array(5.0, 6.0, 7.0), Array(3))
+      * v.gather(Array(2, 0, 0)) // => [7.0, 5.0, 5.0]
+      * v.gather(Array(2)) // => [7.0]
+      * }}}
+      *
+      * For more axes, give one selector for each: `a(Array(0, 2), ::)`. To read one element by its coordinates, use
+      * [[at]].
+      *
+      * @param indices
+      *   positions in this array, counted from 0
+      * @throws vecxt.InvalidNDArray
+      *   if this array is not 1-d
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if a position is negative or too large
+      */
+    def gather(indices: Array[Int]): NDArray[A] = select(arr, Seq(indices))
 
     // ── toArray ────────────────────────────────────────────────────────────
 

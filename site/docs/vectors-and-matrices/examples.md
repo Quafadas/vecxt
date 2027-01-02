@@ -129,45 +129,65 @@ v1.dot(v2)
 
 The library includes methods for calculating Tail Value at Risk (TVaR) and Value at Risk (VaR), which are commonly used in reinsurance and risk management.
 
+`VaR`, `tVar`, `tVarWithVaR`, `tVarWithVaRBatch` and `tVarIdx` use the **smallest** values as the tail. Those are the worst outcomes of a *profit*. For *losses*, where the largest values are the worst, negate the losses first, and negate the VaR or TVaR after.
+
 ```scala mdoc:reset
 import vecxt.all.{*, given}
 
 import vecxt.reinsurance.*
 
-// Create a sample loss distribution
-val losses = Array[Double](10.0, 25.0, 15.0, 50.0, 5.0, 30.0, 20.0, 8.0, 45.0, 12.0)
+// The profit in 10 equally likely scenarios: negative is a loss
+val profit = Array[Double](10.0, -25.0, 15.0, -50.0, 5.0, 30.0, 20.0, -8.0, 45.0, 12.0)
 
-// Calculate Value at Risk (VaR) at 90% confidence level
-// VaR represents the threshold value - 90% of losses are above this value
-val var90 = losses.VaR(0.90)
+// Value at Risk (VaR) at the 80% confidence level
+// The best of the worst 20% of scenarios: 80% of scenarios have a higher profit
+profit.VaR(0.80)
 
-// Calculate Tail Value at Risk (TVaR) at 90% confidence level
-// TVaR is the expected loss in the worst 10% of cases (average of the tail)
-val tvar90 = losses.tVar(0.90)
+// Tail Value at Risk (TVaR) at the 80% confidence level
+// The average profit in the worst 20% of scenarios
+profit.tVar(0.80)
 
 // Calculate both TVaR and VaR together (more efficient)
-val result = losses.tVarWithVaR(0.90)
-val confidenceLevel = result.cl  // = 0.10 (1 - 0.90)
-val varValue = result.VaR
-val tvarValue = result.TVaR
+val result = profit.tVarWithVaR(0.80)
+result.cl // the size of the tail, 1 - 0.80
+result.VaR
+result.TVaR
 
 // Calculate multiple confidence levels at once (most efficient for batch analysis)
-val alphas = Array[Double](0.85, 0.90, 0.95, 0.99)
-val results = losses.tVarWithVaRBatch(alphas)
-// Each result contains (cl, VaR, TVaR)
-results(0).cl   // Confidence level for first alpha
-results(0).VaR  // VaR for 85% confidence
-results(0).TVaR // TVaR for 85% confidence
+val alphas = Array[Double](0.50, 0.80, 0.90)
+val results = profit.tVarWithVaRBatch(alphas)
+results.map(_.VaR).printArr
+results.map(_.TVaR).printArr
 
-// Get a boolean mask indicating which values are in the tail
-val tailMask = losses.tVarIdx(0.90)
-// tailMask(i) is true if losses(i) is in the worst 10%
+// A boolean mask of the scenarios in the tail, here the worst 20%
+val tailMask = profit.tVarIdx(0.80)
+profit(tailMask).printArr
+```
 
-// Calculate tail dependence between two distributions
-// Measures how often extreme values occur together
+The same for losses:
+
+```scala mdoc
+val losses = Array[Double](10.0, 25.0, 15.0, 50.0, 5.0, 30.0, 20.0, 8.0, 45.0, 12.0)
+val negated = -losses
+
+// 80% of losses are below this value
+-negated.VaR(0.80)
+
+// The average of the worst 20% of losses
+-negated.tVar(0.80)
+
+// The worst 20% of losses
+losses(negated.tVarIdx(0.80)).printArr
+```
+
+### Tail dependence
+
+`qdep` measures how often extreme values occur together: the proportion of the tail, from 0 to 1, that two sets of results share. Unlike the methods above, it uses the **largest** values, so do not negate losses. Element `i` of both arrays must belong to the same scenario.
+
+```scala mdoc
 val losses1 = Array[Double](5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0)
-val losses2 = Array[Double](8.0, 12.0, 18.0, 22.0, 28.0, 32.0, 38.0, 42.0, 48.0, 52.0)
-val tailDep = losses1.qdep(0.90, losses2)
-// Returns proportion of tail observations that are shared (0.0 to 1.0)
+val losses2 = Array[Double](8.0, 12.0, 18.0, 52.0, 28.0, 32.0, 38.0, 42.0, 22.0, 48.0)
 
+// The two largest are scenarios 8 and 9 in losses1, but 3 and 9 in losses2: one of two is shared
+losses1.qdep(0.80, losses2)
 ```

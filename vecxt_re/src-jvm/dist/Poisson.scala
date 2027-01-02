@@ -195,7 +195,7 @@ object Poisson:
     val poisson = Poisson(lambdaEst)
 
     // Find the max observation to determine bin range
-    var maxObs = observations.maxSIMD
+    val maxObs = observations.maxSIMD
 
     // Count observations in each bin
     val counts = new Array[Int](maxObs + 2) // +1 for the "maxObs or more" bin

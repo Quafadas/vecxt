@@ -137,4 +137,85 @@ class ClampSuite extends munit.FunSuite:
     end for
   }
 
+  // As in NumPy. Lengths 1..40 cover every vector-body / scalar-tail split.
+  test("clamp with the floor above the ceiling gives the ceiling, wherever the element is") {
+    val pool = Array(-5.0, 2.0, 2.5, 3.0, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    for n <- 1 to 40 do
+      val d = Array.tabulate(n)(i => pool((i * 3 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      val want = d.map(x => if x.isNaN then x else 2.0).toList.map(_.toString)
+      val dIn = d.clone
+      dIn.`clamp!`(3.0, 2.0)
+      val fIn = f.clone
+      fIn.`clamp!`(3.0f, 2.0f)
+      val results = List(
+        "Array[Double]" -> d.clamp(3.0, 2.0),
+        "Array[Double] in place" -> dIn,
+        "Array[Float]" -> f.clamp(3.0f, 2.0f).map(_.toDouble),
+        "Array[Float] in place" -> fIn.map(_.toDouble),
+        "NDArray[Double]" -> NDArray(d, Array(n)).clamp(3.0, 2.0).toArray,
+        "NDArray[Float]" -> NDArray(f, Array(n)).clamp(3.0f, 2.0f).toArray.map(_.toDouble),
+        "Matrix[Double]" -> Matrix(d, n, 1).clamp(3.0, 2.0).raw,
+        "Matrix[Float]" -> Matrix(f, n, 1).clamp(3.0f, 2.0f).raw.map(_.toDouble)
+      )
+      // Compared as text, so that NaN equals NaN. JS writes 2.0 as "2", on both sides.
+      for (name, got) <- results do assertEquals(got.toList.map(_.toString), want, s"$name, n=$n")
+      end for
+    end for
+  }
+
+  // As in NumPy. Lengths 0..40 cover every vector-body / scalar-tail split.
+  test("clamp with a NaN bound gives NaN, wherever the element is") {
+    val pool = Array(-5.0, 1.0, 2.5, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    val nan = Double.NaN
+    for
+      n <- 0 to 40
+      (lo, hi) <- List((nan, 2.0), (0.0, nan), (nan, nan))
+    do
+      val d = Array.tabulate(n)(i => pool((i * 3 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      val (loF, hiF) = (lo.toFloat, hi.toFloat)
+      val dIn = d.clone
+      dIn.`clamp!`(lo, hi)
+      val fIn = f.clone
+      fIn.`clamp!`(loF, hiF)
+      val results = List(
+        "Array[Double]" -> d.clamp(lo, hi),
+        "Array[Double] in place" -> dIn,
+        "Array[Float]" -> f.clamp(loF, hiF).map(_.toDouble),
+        "Array[Float] in place" -> fIn.map(_.toDouble),
+        "NDArray[Double]" -> NDArray(d, Array(n)).clamp(lo, hi).toArray,
+        "NDArray[Float]" -> NDArray(f, Array(n)).clamp(loF, hiF).toArray.map(_.toDouble),
+        "Matrix[Double]" -> Matrix(d, n, 1).clamp(lo, hi).raw,
+        "Matrix[Float]" -> Matrix(f, n, 1).clamp(loF, hiF).raw.map(_.toDouble)
+      )
+      for (name, got) <- results do
+        assertEquals(got.length, n, name)
+        assert(got.forall(_.isNaN), s"$name, n=$n, bounds ($lo, $hi): ${got.toList}")
+      end for
+    end for
+  }
+
+  test("clampMin and clampMax with a NaN bound give NaN, wherever the element is") {
+    val pool = Array(-5.0, 1.0, 2.5, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    for n <- 0 to 40 do
+      val d = Array.tabulate(n)(i => pool((i * 3 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      val results = List(
+        "Double clampMin" -> d.clampMin(Double.NaN),
+        "Double minClamp" -> d.minClamp(Double.NaN),
+        "Double clampMax" -> d.clampMax(Double.NaN),
+        "Double maxClamp" -> d.maxClamp(Double.NaN),
+        "Float clampMin" -> f.clampMin(Float.NaN).map(_.toDouble),
+        "Float minClamp" -> f.minClamp(Float.NaN).map(_.toDouble),
+        "Float clampMax" -> f.clampMax(Float.NaN).map(_.toDouble),
+        "Float maxClamp" -> f.maxClamp(Float.NaN).map(_.toDouble)
+      )
+      for (name, got) <- results do
+        assertEquals(got.length, n, name)
+        assert(got.forall(_.isNaN), s"$name, n=$n: ${got.toList}")
+      end for
+    end for
+  }
+
 end ClampSuite
