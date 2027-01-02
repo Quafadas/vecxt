@@ -174,6 +174,19 @@ class MatrixExtensionSuite extends FunSuite:
     assertMatrixEquals(view.mean(Cols), Matrix[Double](Array(2.5, 3.5, 4.5), (1, 3)))
   }
 
+  test("mean along dimension of a matrix with no elements") {
+    // One NaN for each empty row or column, and an empty matrix if there are no rows or columns to report on.
+    for (rows, cols) <- List((0, 3), (3, 0), (0, 0)) do
+      val m = Matrix[Double](Array.empty[Double], rows, cols)
+      for (dim, shape) <- List(Rows -> (rows, 1), Cols -> (1, cols)) do
+        val mean = m.mean(dim)
+        assertEquals(mean.shape, shape, s"$rows x $cols, $dim")
+        assertEquals(mean.raw.length, shape._1 * shape._2, s"$rows x $cols, $dim")
+        assert(mean.raw.forall(_.isNaN), s"$rows x $cols, $dim")
+      end for
+    end for
+  }
+
   test("mean along dimension agrees with overall mean") {
     val mat1 = Matrix[Double](Array(1.0, 4.0, 2.0, 5.0, 3.0, 6.0), (3, 2))
     assertEqualsDouble(mat1.mean(Rows).mean, mat1.mean, 1e-12)

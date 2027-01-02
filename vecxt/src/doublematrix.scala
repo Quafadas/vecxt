@@ -21,11 +21,12 @@ import vecxt.matrixUtil.*
   *     once for each repeat.
   *   - Only the order of `raw` depends on the layout of the input. A dense row-major matrix usually gives a row-major
   *     result.
-  *   - A number on the left must be a `Double`: write `2.0 * m`, because `2 * m` does not compile. `m * 2` does.
+  *   - A number on the left may be an `Int` for `*`, `+` and `-`, so `2 * m` is `2.0 * m`. For `/` it must be a
+  *     `Double`: write `2.0 / m`, because `2 / m` does not compile. `m / 2` does.
   *   - Operators bind by their first character. `@@` binds tighter than `*`, and `**` binds exactly as tightly as `*`,
   *     so `2.0 * m ** 2.0` is `(2.0 * m) ** 2.0`.
-  *   - Caveat: an element-wise operation here that returns a new matrix currently throws if the matrix has no elements.
-  *     It is usually [[InvalidMatrix]], and sometimes `ArrayIndexOutOfBoundsException` on Native.
+  *   - An element-wise operation on a matrix with no elements returns one of the same shape, and an in-place one does
+  *     nothing.
   *
   * {{{
   * val m = Matrix.fromRows(Array(1.0, 2.0), Array(3.0, 4.0))
@@ -37,7 +38,7 @@ import vecxt.matrixUtil.*
   * corner += 10.0
   * m // => [[11.0, 2.0], [3.0, 4.0]]
   *
-  * Matrix(Array.empty[Double], 0, 3).exp // throws InvalidMatrix
+  * Matrix(Array.empty[Double], 0, 3).exp.shape // => (0, 3)
   * }}}
   */
 object DoubleMatrix:
@@ -222,8 +223,8 @@ object DoubleMatrix:
       * m.matmul(b, alpha = 2.0) // => [[8.0, 10.0], [20.0, 22.0]]
       * }}}
       *
-      * Caveat: if an operand has no elements, this can currently throw on the JVM and Native, where the answer should
-      * be empty or all zeros. JS gives that answer.
+      * If an operand has no elements, the product is empty or all zeros: a 2 x 0 matrix times a 0 x 3 one is a 2 x 3
+      * matrix of zeros.
       *
       * @param alpha
       *   a factor applied to the product
@@ -1070,10 +1071,11 @@ object DoubleMatrix:
       * val m = Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))
       * m.mean(Dimension.Rows) // => [[2.0], [5.0]]
       * m.mean(Dimension.Cols) // => [[2.5, 3.5, 4.5]]
-      * }}}
       *
-      * Caveat: asking for one result per row of a matrix with no rows (or per column with no columns) currently throws
-      * `ArithmeticException`.
+      * val noRows = Matrix(Array.empty[Double], 0, 3)
+      * noRows.mean(Dimension.Rows).shape // => (0, 1)
+      * noRows.mean(Dimension.Cols) // => [[NaN, NaN, NaN]]
+      * }}}
       *
       * @param dim
       *   `Dimension.Rows` (or 1) for one result per row, as a `rows x 1` matrix, or `Dimension.Cols` (or 0) for one per
@@ -1082,8 +1084,10 @@ object DoubleMatrix:
       *   for any other number
       */
     def mean(dim: DimensionExtender): Matrix[Double] =
-      val s = sum(dim)
-      s / (m.numel / s.numel).toDouble
+      val s = sum(dim) // rejects any other dimension
+      // The length of the collapsed axis. Not `m.numel / s.numel`: both are 0 if there are no results.
+      val n = if dim.asInt == 1 then m.cols else m.rows
+      s / n.toDouble
     end mean
 
     // inline def - : Matrix[Double] =
