@@ -1,0 +1,63 @@
+--- a/jsoniter-scala-decimal64/jvm-native/src/main/scala-3/com/github/plokhotnyuk/jsoniter_scala/decimal64/Decimal64.scala
++++ b/jsoniter-scala-decimal64/jvm-native/src/main/scala-3/com/github/plokhotnyuk/jsoniter_scala/decimal64/Decimal64.scala
+@@ -149,6 +149,60 @@
+     * @throws java.lang.ArithmeticException if rounding is required or in case of overflow or underflow
+     */
+   def fromBigDecimalExact(x: BigDecimal): Decimal64 = fromBigDecimal(x, RoundingMode.UNNECESSARY)
++
++  /**
++    * Returns the canonized sum of all values, the same bits as adding them one by one from left to right with `+`,
++    * starting from zero.
++    *
++    * @param xs the values to add
++    * @return the sum, or zero for an empty array
++    */
++  def sum(xs: Array[Decimal64]): Decimal64 = {
++    val significandMask = 0x1FFFFFFFFFFFFFL
++    val largeMask = 0x6000000000000000L
++    val maxSignificand = 9999999999999999L
++    // The sum of the values before `i` is exactly `s * 10^e` while `s` has up to 16 digits. It isn't canonized, so values
++    // with the same exponent need only an addition of `Long` values
++    var s = 0L
++    var e = 767
++    var i = 0
++    while (i < xs.length) {
++      val x = xs(i)
++      if ((x & largeMask) == largeMask) return addAll(pack(s & 0x8000000000000000L, Math.abs(s), e), xs, i)
++      val sign = x >> 63
++      var m = ((x & significandMask) ^ sign) - sign
++      val d = (x >>> 53).toInt & 0x3FF
++      if (d != e) {
++        if (d > e) { // scale the value down to the exponent of the sum
++          val k = d - e
++          if (k <= 15 && Math.abs(m) <= maxSignificand / pow10s(k)) m *= pow10s(k)
++          else if (m != 0L) return addAll(pack(s & 0x8000000000000000L, Math.abs(s), e), xs, i)
++        } else { // scale the sum down to the exponent of the value
++          val k = e - d
++          if (k <= 15 && Math.abs(s) <= maxSignificand / pow10s(k)) s *= pow10s(k)
++          else if (s != 0L) return addAll(pack(s & 0x8000000000000000L, Math.abs(s), e), xs, i)
++          e = d
++        }
++      }
++      val t = s + m
++      if (Math.abs(t) > maxSignificand) return addAll(pack(s & 0x8000000000000000L, Math.abs(s), e), xs, i)
++      s = t
++      i += 1
++    }
++    pack(s & 0x8000000000000000L, Math.abs(s), e)
++  }
++
++  // Adds the rest of values one by one when the sum can be inexact
++  @noinline
++  private def addAll(sum: Long, xs: Array[Decimal64], from: Int): Long = {
++    var s = sum
++    var i = from
++    while (i < xs.length) {
++      s = add(s, xs(i))
++      i += 1
++    }
++    s
++  }
+ 
+   private def fromLong(x: Long, roundingMode: RoundingMode): Decimal64 = {
+     val m = Math.abs(x) // is still negative for the minimal value
