@@ -6,8 +6,9 @@ import vecxt.ndarray.*
 
 /** Logic and counting for `NDArray[Boolean]`, the masks that comparisons such as `a > 1.0` give.
   *
-  * Operands must have the same shape. Shapes are not broadcast for you, not even a 0-d array: call `broadcastTo` first.
-  * Every operation works on any layout, including slices, transposes, reversed and broadcast views, except `not!`.
+  * Operands must have the same shape. Shapes are not broadcast for you: call `broadcastTo` first. The one exception is
+  * a 0-d array, which acts as a single Boolean. Every operation works on any layout, including slices, transposes,
+  * reversed and broadcast views, except `not!`, which needs a contiguous array.
   *
   * In the examples a mask is written as nested rows, so `[[true, false], [false, true]]` has the first row
   * `true, false`.
@@ -30,6 +31,14 @@ object NDArrayBooleanOps:
     zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(_ & _))
   private def orViews(a: NDArray[Boolean], b: NDArray[Boolean]): NDArray[Boolean] =
     zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(_ | _))
+
+  // A view and a single Boolean.
+
+  private def andValue(a: NDArray[Boolean], s: Boolean): NDArray[Boolean] =
+    zipNumber(a, Array(s))((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(_ & _))
+  private def orValue(a: NDArray[Boolean], s: Boolean): NDArray[Boolean] =
+    zipNumber(a, Array(s))((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(_ | _))
+
   private def notView(a: NDArray[Boolean]): NDArray[Boolean] = map(a)(x => !x)
 
   /** Folds the elements along `axis` with `f`, starting from `initial`. `axis` must be valid, and `f` must not depend
@@ -166,7 +175,8 @@ object NDArrayBooleanOps:
 
     // ── Logical binary ops (same shape required) ──────────────────────────
 
-    /** A mask that is true where both masks are true. The result is a new array.
+    /** A mask that is true where both masks are true. The result is a new array. If either mask is 0-d, its value is
+      * combined with every element of the other.
       *
       * Unlike `&&` for two Booleans, the right side is always evaluated, so it cannot guard against an error on the
       * right.
@@ -175,45 +185,49 @@ object NDArrayBooleanOps:
       * val m = NDArray(Array(true, false, false, false, true, false), Array(2, 3))
       * val right = NDArray(Array(false, false, false, true, true, true), Array(2, 3))
       * m && right // => [[false, false, true], [false, false, false]]
+      * m && NDArray.scalar(true) // => [[true, false, true], [false, false, false]]
       * m && m.T // throws ShapeMismatchException
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     def &&(b: NDArray[Boolean]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
+      if b.ndim == 0 then andValue(a, b.data(b.offset))
+      else if a.ndim == 0 then andValue(b, a.data(a.offset))
+      else if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Logical && requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
             "Use broadcastTo to align shapes first."
         )
-      end if
-      if a.isColMajor && b.isColMajor then
+      else if a.isColMajor && b.isColMajor then
         mkNDArray(BooleanArrayOps.and(a.data, b.data), a.shape.clone(), colMajorStrides(a.shape), 0)
       else andViews(a, b)
       end if
     end &&
 
-    /** A mask that is true where at least one of the masks is true. The result is a new array. The right side is always
-      * evaluated.
+    /** A mask that is true where at least one of the masks is true. The result is a new array. If either mask is 0-d,
+      * its value is combined with every element of the other. The right side is always evaluated.
       *
       * {{{
       * val m = NDArray(Array(true, false, false, false, true, false), Array(2, 3))
       * val right = NDArray(Array(false, false, false, true, true, true), Array(2, 3))
       * m || right // => [[true, false, true], [false, true, true]]
+      * m || NDArray.scalar(false) // => [[true, false, true], [false, false, false]]
       * }}}
       *
       * @throws vecxt.broadcast.ShapeMismatchException
-      *   if the shapes differ
+      *   if the shapes differ and neither array is 0-d
       */
     def ||(b: NDArray[Boolean]): NDArray[Boolean] =
-      if !sameShape(a.shape, b.shape) then
+      if b.ndim == 0 then orValue(a, b.data(b.offset))
+      else if a.ndim == 0 then orValue(b, a.data(a.offset))
+      else if !sameShape(a.shape, b.shape) then
         throw ShapeMismatchException(
           s"Logical || requires same shape: [${a.shape.mkString(",")}] vs [${b.shape.mkString(",")}]. " +
             "Use broadcastTo to align shapes first."
         )
-      end if
-      if a.isColMajor && b.isColMajor then
+      else if a.isColMajor && b.isColMajor then
         mkNDArray(BooleanArrayOps.or(a.data, b.data), a.shape.clone(), colMajorStrides(a.shape), 0)
       else orViews(a, b)
       end if
@@ -234,22 +248,23 @@ object NDArrayBooleanOps:
 
     /** Reverses every element in place. Every array that shares `data` changes too.
       *
-      * This array must be dense and column-major, and cover all of `data`. That is stricter than the other in-place
-      * operations, which also accept row-major order: here the transpose of a matrix is currently refused, with a
-      * message that asks for a contiguous array. Use [[not]] for any other layout.
+      * This array must be contiguous: dense, in column-major or row-major order, and covering all of `data`. So the
+      * transpose of a whole matrix is accepted, and a slice is not. Use [[not]] for any other layout.
       *
       * {{{
       * val m = NDArray(Array(true, false, false, false), Array(2, 2))
       * m.`not!`
       * m // => [[false, true], [true, true]]
-      * m.T.`not!` // throws InvalidNDArray
+      * m.T.`not!`
+      * m // => [[true, false], [false, false]]
+      * m.slice(0, 0, 1).`not!` // throws InvalidNDArray
       * }}}
       *
       * @throws vecxt.InvalidNDArray
-      *   if this array is not dense and column-major
+      *   if this array is not contiguous
       */
     def `not!`: Unit =
-      if !a.isColMajor then throw InvalidNDArray("In-place ops require a contiguous NDArray")
+      if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
       end if
       var i = 0
       while i < a.data.length do
