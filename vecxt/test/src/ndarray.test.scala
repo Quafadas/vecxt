@@ -263,13 +263,13 @@ class NDArraySuite extends FunSuite:
 
   test("accepts large shapes and strides that stay inside the data") {
     val broadcast = NDArray(Array(1.0), Array(Int.MaxValue), Array(0))
-    assertEquals(broadcast(Array(Int.MaxValue - 1)), 1.0)
+    assertEquals(broadcast.at(Array(Int.MaxValue - 1)), 1.0)
     // The stride of an axis of size 1 is never used.
-    assertEquals(NDArray(Array(1.0), Array(1, 1), Array(Int.MaxValue, Int.MinValue))(Array(0, 0)), 1.0)
+    assertEquals(NDArray(Array(1.0), Array(1, 1), Array(Int.MaxValue, Int.MinValue)).at(Array(0, 0)), 1.0)
     // Axes in opposite directions, reaching exactly the first and the last element.
     val both = NDArray(Array(1, 2, 3, 4, 5, 6), Array(2, 3), Array(3, -1), 2)
-    assertEquals(both(Array(0, 2)), 1)
-    assertEquals(both(Array(1, 0)), 6)
+    assertEquals(both.at(Array(0, 2)), 1)
+    assertEquals(both.at(Array(1, 0)), 6)
   }
 
   test("rejects stride/shape rank mismatch") {
@@ -345,11 +345,11 @@ class NDArrayM2Suite extends FunSuite:
     assertEquals(arr(0, 0, 0, 1), 24.0)
   }
 
-  test("apply Array[Int] reads correct element (N-D)") {
+  test("at reads correct element (N-D)") {
     val data = Array.tabulate(24)(_.toDouble)
     val arr = NDArray(data, Array(2, 3, 4))
-    assertEquals(arr(Array(1, 2, 3)), arr(1, 2, 3))
-    assertEquals(arr(Array(0, 0, 0)), 0.0)
+    assertEquals(arr.at(Array(1, 2, 3)), arr(1, 2, 3))
+    assertEquals(arr.at(Array(0, 0, 0)), 0.0)
   }
 
   test("apply on strided/offset view reads correct element") {
@@ -611,10 +611,10 @@ class NDArrayM2Suite extends FunSuite:
     }
   }
 
-  test("apply Array[Int] wrong rank throws") {
+  test("at wrong rank throws") {
     val arr = NDArray(Array(1.0, 2.0, 3.0, 4.0), Array(2, 2))
     intercept[InvalidNDArray] {
-      arr(Array(0, 0, 0)) // 3 indices for a 2D array
+      arr.at(Array(0, 0, 0)) // 3 indices for a 2D array
     }
   }
 

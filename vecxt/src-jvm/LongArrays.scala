@@ -14,13 +14,13 @@ object LongArrays:
       * `ArrayIndexOutOfBoundsException`. On JS it is undefined behaviour.
       *
       * {{{
-      * Array(10L, 20L, 30L).select(Array(2, 0, 0)) // => [30, 10, 10]
+      * Array(10L, 20L, 30L).gather(Array(2, 0, 0)) // => [30, 10, 10]
       * }}}
       *
       * @param indicies
       *   the positions to read, in the order of the result
       */
-    def select(indicies: Array[Int]): Array[Long] =
+    def gather(indicies: Array[Int]): Array[Long] =
       val len = indicies.length
       val out = Array.ofDim[Long](len)
       var i = 0
@@ -29,7 +29,7 @@ object LongArrays:
         i += 1
       end while
       out
-    end select
+    end gather
 
     /** The sum of the elements, as a `Long`. Zero for an empty array.
       *

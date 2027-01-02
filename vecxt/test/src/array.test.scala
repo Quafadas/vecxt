@@ -485,7 +485,7 @@ class ArrayExtensionSuite extends munit.FunSuite:
   test("select picks elements by index order") {
     val v = Array[Double](10.0, 20.0, 30.0, 40.0)
     val idx = Array(3, 1, 0)
-    val out = v.select(idx)
+    val out = v.gather(idx)
     assertEquals(out.toSeq, Seq(40.0, 20.0, 10.0))
   }
 

@@ -50,9 +50,10 @@ NDArray uses **0-based indexing**. Element at `(i₀, i₁, …, iₙ₋₁)` li
 | Read 2D element | `arr(row, col)` | `a[row, col]` | `a(row+1, col+1)` |
 | Read 3D element | `arr(i, j, k)` | `a[i, j, k]` | `a(i+1,j+1,k+1)` |
 | Read 4D element | `arr(i, j, k, l)` | `a[i, j, k, l]` | `a(i+1,j+1,k+1,l+1)` |
-| Read via index array | `arr(Array(i, j, k))` | `a[i, j, k]` | `a(i+1,j+1,k+1)` |
+| Read by coordinates, any number of axes | `arr.at(Array(i, j, k))` | `a[i, j, k]` | `a(i+1,j+1,k+1)` |
 | Write 1D element | `arr.update(i, v)` | `a[i] = v` | `a(i+1) = v` |
 | Write 2D element | `arr.update(i, j, v)` | `a[i, j] = v` | `a(i+1,j+1) = v` |
+| Write by coordinates, any number of axes | `arr.setAt(Array(i, j, k), v)` | `a[i, j, k] = v` | `a(i+1,j+1,k+1) = v` |
 
 ## Slicing and Views
 
@@ -67,6 +68,7 @@ Slices, transposes and permutations return zero-copy views sharing the backing a
 | Independent copy | `arr.deepCopy` | `a.copy()` | `b = a` |
 | Slice along dimension `d` | `arr.slice(d, start, end)` | `np.take(a, range(start,end), axis=d)` | N/A |
 | Multi-dim: keep all rows, slice cols | `arr(::, 1 until 3)` | `a[:, 1:3]` | `a(:, 2:3)` |
+| Gather from 1D by index array | `arr(Array(0, 2))` or `arr.gather(Array(0, 2))` | `a[[0, 2]]` | `a([1 3])` |
 | Gather rows by index array | `arr(Array(0, 2), ::)` | `a[[0, 2], :]` | `a([1 3], :)` |
 | Transpose (2D) | `arr.T` | `a.T` | `a.'` |
 | N-D permutation | `arr.transpose(Array(2,0,1))` | `np.transpose(a, (2,0,1))` | `permute(a, [3 1 2])` |

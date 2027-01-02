@@ -191,7 +191,7 @@ case class InvalidNDArray(message: String) extends Exception(message)
 
 /** indexNDArrayCheck validates element-access indices against the NDArray's shape.
   *
-  * Reading and writing with an `Array[Int]` of indices call this.
+  * `a.at(indices)` and `a.setAt(indices, value)` call this.
   */
 object indexNDArrayCheck:
   /** Returns normally if `indices` names an element of `arr`, and throws if not.

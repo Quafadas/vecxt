@@ -5,7 +5,7 @@ import scala.reflect.ClassTag
 import vecxt.BooleanArrays.trues
 import vecxt.annotations.HotPath
 
-/** Selecting from arrays, on every platform: `mask`, `select` and `contiguous`. Import `vecxt.all.*` to use them. */
+/** Selecting from arrays, on every platform: `mask`, `gather` and `contiguous`. Import `vecxt.all.*` to use them. */
 object IntArraysX:
 
   extension [A](vec: Array[A])
@@ -77,12 +77,12 @@ object IntArraysX:
       * behaviour.
       *
       * {{{
-      * Array(10, 20, 30).select(Array(2, 0, 0)) // => [30, 10, 10]
+      * Array(10, 20, 30).gather(Array(2, 0, 0)) // => [30, 10, 10]
       * }}}
       *
       * Not `inline`: the receiver is a concrete `Array[Int]`, so the reads and writes already compile to
       * `iaload`/`iastore` with nothing for `inline` to specialise, and the body holds a loop rather than a constant to
-      * fold. `LongArrays.select` is the same method over `Array[Long]` and is likewise a plain `def`.
+      * fold. `LongArrays.gather` is the same method over `Array[Long]` and is likewise a plain `def`.
       *
       * `@HotPath` rather than `@Thin`, on the same grounds as `intarrays.=:=`: the body carries a loop, so it does
       * per-element work and the budget that applies is `FreqInlineSize`, not `MaxInlineSize` — and `@Thin` additionally
@@ -94,7 +94,7 @@ object IntArraysX:
       *   a new array of the gathered elements
       */
     @HotPath
-    def select(indicies: Array[Int]): Array[Int] =
+    def gather(indicies: Array[Int]): Array[Int] =
       val len = indicies.length
       val out = Array.ofDim[Int](len)
       var i = 0
@@ -103,7 +103,7 @@ object IntArraysX:
         i += 1
       end while
       out
-    end select
+    end gather
 
     /** True when `arr` is an ascending run of consecutive integers — every element exactly one more than the one before
       * it.

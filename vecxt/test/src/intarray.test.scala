@@ -167,19 +167,19 @@ class IntArrayExtensionSuite extends munit.FunSuite:
   test("select picks indices in order") {
     val base = Array.tabulate[Int](10)(identity)
     val idx = Array(0, 3, 5, 9)
-    assertVecEquals(base.select(idx), Array(0, 3, 5, 9))
+    assertVecEquals(base.gather(idx), Array(0, 3, 5, 9))
   }
 
   test("select handles duplicates and unsorted indices") {
     val base = Array.tabulate[Int](6)(identity)
     val idx = Array(5, 2, 5, 0)
-    assertVecEquals(base.select(idx), Array(5, 2, 5, 0))
+    assertVecEquals(base.gather(idx), Array(5, 2, 5, 0))
   }
 
   test("select with empty index array") {
     val base = Array.tabulate[Int](4)(identity)
     val idx = Array.emptyIntArray
-    assertVecEquals(base.select(idx), Array.emptyIntArray)
+    assertVecEquals(base.gather(idx), Array.emptyIntArray)
   }
 
   test("countsToIdx basic") {

@@ -376,7 +376,7 @@ object CheatsheetTest:
     println("\n--- Long arrays ---")
     val la = Array(1L, 2L, 3L, 4L)
     println(s"sumSIMD: ${la.sumSIMD}")
-    println(s"select: ${la.select(Array(0, 2)).mkString(", ")}")
+    println(s"gather: ${la.gather(Array(0, 2)).mkString(", ")}")
   end longArrays
 
   private def booleanArrays(): Unit =

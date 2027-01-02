@@ -14,14 +14,14 @@ object FloatArraysX:
       *
       * {{{
       * val v = Array[Float](30, 10, 20)
-      * v.select(Array(2, 0, 0)) // => [20.0, 30.0, 30.0]
-      * v.select(v.argsort) // => [10.0, 20.0, 30.0]
+      * v.gather(Array(2, 0, 0)) // => [20.0, 30.0, 30.0]
+      * v.gather(v.argsort) // => [10.0, 20.0, 30.0]
       * }}}
       *
       * @param indices
       *   positions in this array, counted from 0
       */
-    def select(indices: Array[Int]): Array[Float] =
+    def gather(indices: Array[Int]): Array[Float] =
       val len = indices.length
       val out = Array.ofDim[Float](len)
       var i = 0
@@ -30,7 +30,7 @@ object FloatArraysX:
         i += 1
       end while
       out
-    end select
+    end gather
 
     /** The distinct elements, in ascending order. It sorts a copy, so this array is not changed.
       *
