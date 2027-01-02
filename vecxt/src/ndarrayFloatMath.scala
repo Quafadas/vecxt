@@ -11,6 +11,7 @@ import vecxt.ndarrayOps.deepCopy
   * Arithmetic and the most used functions are in [[NDArrayFloatOps]].
   */
 object NDArrayFloatMath:
+  export vecxt.NDArrayFloatMathGuards.*
 
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
   private def tanView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.tan(x).toFloat)
@@ -28,7 +29,7 @@ object NDArrayFloatMath:
     zip(a, b)((x, px, sx, y, py, sy, out, po, len) => run(x, px, sx, y, py, sy, out, po, 0, len)(Math.min(_, _)))
 
   private def checkContiguous(a: NDArray[Float]): Unit =
-    if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+    if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
 
   private def checkSameShape(op: String, a: NDArray[Float], b: NDArray[Float]): Unit =
     if !sameShape(a.shape, b.shape) then
@@ -106,7 +107,7 @@ object NDArrayFloatMath:
       else if worthCopying(a) then a.deepCopy.log1p
       else log1pView(a)
 
-    /** Limits every element to the range `floor` to `ceil`. */
+    /** Limits every element to the range `floor` to `ceil`. If either is NaN, so is every element. */
     @targetName("ndFloatClamp")
     def clamp(floor: Float, ceil: Float): NDArray[Float] =
       if a.isContiguous then mkNDArray(vecxt.floatarrays.clamp(a.data)(floor, ceil), a.shape, a.strides, 0)

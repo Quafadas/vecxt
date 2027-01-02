@@ -261,6 +261,15 @@ class ArrayExtensionSuite extends munit.FunSuite:
     assertVecEquals(v2.increments, v2)
   }
 
+  test("increments of every size, including empty") {
+    // Empty, and around the SIMD block sizes, with and without a scalar tail.
+    for n <- List(0, 1, 2, 3, 4, 7, 8, 9, 16, 17, 33, 64, 67) do
+      val a = Array.tabulate[Double](n)(i => ((i * 7) % 5 - 2).toDouble)
+      val want = List.tabulate(n)(i => if i == 0 then a(0) else a(i) - a(i - 1))
+      assertEquals(a.increments.toList, want, s"n = $n")
+    end for
+  }
+
   test("Array scalar +:+ ") {
     val v1 = Array[Double](1.0, 2.0, 3.0, 4.0, 5.0) +:+ 2.0
 

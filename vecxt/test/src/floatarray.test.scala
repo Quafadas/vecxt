@@ -374,6 +374,15 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
     assertEqualsDouble(inc(4).toDouble, 1.0, tolerance.toDouble)
   }
 
+  test("float increments of every size, including empty") {
+    // Empty, and around the SIMD block sizes, with and without a scalar tail.
+    for n <- List(0, 1, 2, 3, 4, 7, 8, 9, 16, 17, 33, 64, 67) do
+      val a = Array.tabulate[Float](n)(i => ((i * 7) % 5 - 2).toFloat)
+      val want = List.tabulate(n)(i => if i == 0 then a(0) else a(i) - a(i - 1))
+      assertEquals(a.increments.toList, want, s"n = $n")
+    end for
+  }
+
   // ===== Comparisons =====
 
   test("float comparisons") {
@@ -502,6 +511,15 @@ class FloatArrayExtensionSuite extends munit.FunSuite:
       val v1 = Array.tabulate(6000)(i => base1(i % 6) + offset)
       val v2 = Array.tabulate(6000)(i => base2(i % 6) + offset)
       assertEqualsDouble(v1.pearsonCorrelationCoefficient(v2).toDouble, 0.529809, 1e-4, clue = s"offset $offset")
+    end for
+  }
+
+  test("float pearsonCorrelationCoefficient at the limits of Float") {
+    // The sums are in Double, where the squares of these neither overflow nor underflow.
+    for x <- Seq(Float.MinPositiveValue, Float.MaxValue) do
+      val a = Array[Float](x, -x, x, -x, 0.0f)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(a).toDouble, 1.0, 1e-6)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(Array[Float](-x, x, -x, x, 0.0f)).toDouble, -1.0, 1e-6)
     end for
   }
 
