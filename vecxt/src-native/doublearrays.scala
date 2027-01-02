@@ -91,6 +91,9 @@ object doublearrays:
       end while
     end `clampMin!`
 
+    /** The same as [[clampMin!]]: raises every element below `min` to it, in place. */
+    def `minClamp!`(min: Double): Unit = vec.`clampMin!`(min)
+
     def maxClamp(max: Double): Array[Double] = clampMax(max)
 
     def minClamp(min: Double): Array[Double] = clampMin(min)
@@ -114,6 +117,9 @@ object doublearrays:
         i += 1
       end while
     end `clampMax!`
+
+    /** The same as [[clampMax!]]: lowers every element above `max` to it, in place. */
+    def `maxClamp!`(max: Double): Unit = vec.`clampMax!`(max)
 
     def clamp(min: Double, max: Double): Array[Double] =
       val n = vec.length

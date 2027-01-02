@@ -917,6 +917,10 @@ object doublearrays:
     def `maxClamp!`(ceil: Double): Unit =
       vec.`clampOp!`(VectorOperators.GT, ceil)
 
+    /** The same as [[maxClamp!]]: lowers every element above `ceil` to it, in place. */
+    @Thin
+    def `clampMax!`(ceil: Double): Unit = vec.`maxClamp!`(ceil)
+
     /** Clamps the values in the array to a minimum value. If it is NaN, every result is NaN.
       *
       * @param ceil
@@ -942,6 +946,10 @@ object doublearrays:
     @HotPath
     def `minClamp!`(floor: Double): Unit =
       vec.`clampOp!`(VectorOperators.LT, floor)
+
+    /** The same as [[minClamp!]]: raises every element below `floor` to it, in place. */
+    @Thin
+    def `clampMin!`(floor: Double): Unit = vec.`minClamp!`(floor)
 
     /** Clamps the values in the array to a specified range. If either bound is NaN, every result is NaN.
       * @param ceil

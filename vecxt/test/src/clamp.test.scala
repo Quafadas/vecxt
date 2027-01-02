@@ -94,6 +94,38 @@ class ClampSuite extends munit.FunSuite:
     assertVecEquals(v1.clampMin(2.0), v1.minClamp(2.0))
   }
 
+  // Lengths 0..40 cover every vector-body / scalar-tail split.
+  test("the in-place clamps have both names on every platform, and match the copying ones") {
+    val pool = Array(-5.0, 1.0, 2.5, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    for n <- 0 to 40 do
+      val d = Array.tabulate(n)(i => pool((i * 3 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      def double(change: Array[Double] => Unit) =
+        val out = d.clone
+        change(out)
+        out.toList.map(_.toString)
+      end double
+      def float(change: Array[Float] => Unit) =
+        val out = f.clone
+        change(out)
+        out.toList.map(_.toString)
+      end float
+      // Compared as text, so that NaN equals NaN.
+      val lowD = d.clampMin(1.5).toList.map(_.toString)
+      val highD = d.clampMax(1.5).toList.map(_.toString)
+      val lowF = f.clampMin(1.5f).toList.map(_.toString)
+      val highF = f.clampMax(1.5f).toList.map(_.toString)
+      assertEquals(double(_.`clampMin!`(1.5)), lowD, s"n=$n")
+      assertEquals(double(_.`minClamp!`(1.5)), lowD, s"n=$n")
+      assertEquals(double(_.`clampMax!`(1.5)), highD, s"n=$n")
+      assertEquals(double(_.`maxClamp!`(1.5)), highD, s"n=$n")
+      assertEquals(float(_.`clampMin!`(1.5f)), lowF, s"n=$n")
+      assertEquals(float(_.`minClamp!`(1.5f)), lowF, s"n=$n")
+      assertEquals(float(_.`clampMax!`(1.5f)), highF, s"n=$n")
+      assertEquals(float(_.`maxClamp!`(1.5f)), highF, s"n=$n")
+    end for
+  }
+
   test("empty array should work with both clamp methods") {
     val empty = Array[Double]()
     val clampedMax = empty.clampMax(5.0)
