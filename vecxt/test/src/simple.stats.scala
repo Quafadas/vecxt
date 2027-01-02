@@ -18,6 +18,22 @@ class StatsSuite extends munit.FunSuite:
     assertEqualsDouble(result, 9107.3, 0.001)
   }
 
+  test("covariance of fewer than two pairs is NaN") {
+    assert(Array.empty[Double].covariance(Array.empty[Double]).isNaN, "Double, empty")
+    assert(Array.empty[Float].covariance(Array.empty[Float]).isNaN, "Float, empty")
+    assert(Array(3.0).covariance(Array(4.0)).isNaN, "Double, one pair")
+    assert(Array(3.0f).covariance(Array(4.0f)).isNaN, "Float, one pair")
+  }
+
+  test("covariance of arrays with different lengths throws") {
+    val short = Array(1.0, 2.0, 3.0)
+    val long = Array(1.0, 2.0, 3.0, 4.0)
+    for (a, b) <- Seq((short, long), (long, short), (Array.empty[Double], short), (short, Array.empty[Double])) do
+      intercept[VectorDimensionMismatch](a.covariance(b))
+      intercept[VectorDimensionMismatch](a.map(_.toFloat).covariance(b.map(_.toFloat)))
+    end for
+  }
+
   test("sum") {
     val v = Array[Double](1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0)
     assertEqualsDouble(v.sum, 55.0, 0.001)
@@ -27,6 +43,30 @@ class StatsSuite extends munit.FunSuite:
     val v = Array[Double](2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0)
     assertEqualsDouble(v.variance(VarianceMode.Sample), 4.571429, 0.00001)
     assertEqualsDouble(v.stdDev(VarianceMode.Sample), 2.13809, 0.00001)
+  }
+
+  test("variance of an empty array is NaN in both modes, and of a single value only in Sample mode") {
+    for mode <- VarianceMode.values do
+      val d = Array.empty[Double]
+      val f = Array.empty[Float]
+      val i = Array.empty[Int]
+      assert(d.meanAndVariance(mode).variance.isNaN, s"Double meanAndVariance $mode")
+      assert(f.meanAndVariance(mode).variance.isNaN, s"Float meanAndVariance $mode")
+      assert(i.meanAndVariance(mode).variance.isNaN, s"Int meanAndVariance $mode")
+      assert(d.variance(mode).isNaN, s"Double variance $mode")
+      assert(f.variance(mode).isNaN, s"Float variance $mode")
+      assert(i.variance(mode).isNaN, s"Int variance $mode")
+      assert(d.std(mode).isNaN, s"Double std $mode")
+      assert(f.std(mode).isNaN, s"Float std $mode")
+      assert(i.std(mode).isNaN, s"Int std $mode")
+    end for
+
+    assert(Array(3.0).variance(VarianceMode.Sample).isNaN)
+    assert(Array(3.0f).variance(VarianceMode.Sample).isNaN)
+    assert(Array(3).variance(VarianceMode.Sample).isNaN)
+    assertEquals(Array(3.0).variance(VarianceMode.Population), 0.0)
+    assertEquals(Array(3.0f).variance(VarianceMode.Population), 0.0f)
+    assertEquals(Array(3).variance(VarianceMode.Population), 0.0)
   }
 
   test("elementRanks") {
@@ -101,6 +141,60 @@ class StatsSuite extends munit.FunSuite:
     end for
   }
 
+  test("pearson correlation coefficient does not depend on the scale of either array") {
+    // Spans both sides of the switch to rescaling. Seven elements, so that the unrolled loops and their tails both run.
+    val x = Array[Double](43.0, 21.0, 25.0, 42.0, 57.0, 59.0, 30.0)
+    val y = Array[Double](99.0, 65.0, 79.0, 75.0, 87.0, 81.0, 70.0)
+    val expected = x.pearsonCorrelationCoefficient(y)
+    val scales = Seq(1e-300, 1e-200, 1e-162, 1e-90, 1e-71, 1e-69, 1.0, 1e67, 1e70, 1e80, 1e155, 1e200, 1e306)
+    for s1 <- scales; s2 <- scales do
+      val a = x * s1
+      val b = y * s2
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(b), expected, 1e-13, s"scales $s1, $s2")
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(b * -1.0), -expected, 1e-13, s"scales $s1, -$s2")
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(a), 1.0, 1e-13, s"scale $s1")
+    end for
+  }
+
+  test("pearson correlation coefficient of the smallest and largest doubles") {
+    for x <- Seq(Double.MinPositiveValue, Double.MaxValue) do
+      val a = Array(x, -x, x, -x)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(a), 1.0, 1e-14)
+      assertEqualsDouble(a.pearsonCorrelationCoefficient(Array(1.0, 2.0, 1.0, 2.0)), -1.0, 1e-14)
+      // The sum overflows, or the spread is a single subnormal.
+      assertEqualsDouble(Array(x, x, 0.0).pearsonCorrelationCoefficient(Array(1.0, 1.0, 0.0)), 1.0, 1e-14)
+    end for
+  }
+
+  test("pearson correlation coefficient is shift invariant at extreme scales") {
+    // Rescaling must be exact: a rounded factor would disturb the low bits that hold the spread.
+    val x = Array[Double](43.0, 21.0, 25.0, 42.0, 57.0, 59.0) + 1e10
+    val y = Array[Double](99.0, 65.0, 79.0, 75.0, 87.0, 81.0) + 1e10
+    val expected = x.pearsonCorrelationCoefficient(y)
+    for s <- Seq(Math.pow(2, -600), Math.pow(2, 600)) do
+      assertEqualsDouble((x * s).pearsonCorrelationCoefficient(y * s), expected, 1e-13, s"scale $s")
+    end for
+  }
+
+  test("pearson correlation coefficient is NaN without spread, and for NaN and infinite elements") {
+    val ok = Array(1.0, 2.0, 4.0)
+    assert(Array.empty[Double].pearsonCorrelationCoefficient(Array.empty[Double]).isNaN)
+    assert(Array(1.0).pearsonCorrelationCoefficient(Array(2.0)).isNaN)
+    for bad <- Seq(
+        Array(0.0, 0.0, 0.0),
+        Array(3.0, 3.0, 3.0),
+        Array(1e200, 1e200, 1e200),
+        Array(1e-200, 1e-200, 1e-200),
+        Array(1.0, Double.NaN, 2.0),
+        Array(1.0, Double.PositiveInfinity, 2.0),
+        Array(Double.NegativeInfinity, 1e200, 2.0)
+      )
+    do
+      assert(bad.pearsonCorrelationCoefficient(ok).isNaN, bad.mkString(","))
+      assert(ok.pearsonCorrelationCoefficient(bad).isNaN, bad.mkString(","))
+    end for
+  }
+
   test("element rank") {
     val v = Array[Double](1.0, 5.0, 3.0, 6.0, 1.0, 5.0)
     /*
@@ -136,6 +230,41 @@ class StatsSuite extends munit.FunSuite:
     val v1 = Array[Double](1.0, 1, 1, 1, 1, 0, 0)
     val v2 = Array[Double](0.0, 0, 1.0, 1.0, 0, 1.0, 1.0)
     assertEqualsDouble(cosineSimilarity(v1, v2), 0.44721, 0.0001)
+  }
+
+  test("dot of empty arrays is zero") {
+    assertEquals(Array.empty[Double].dot(Array.empty[Double]), 0.0)
+  }
+
+  test("cosine similarity is NaN for empty, all-zero, NaN and infinite vectors") {
+    val ok = Array(1.0, 2.0)
+    assert(cosineSimilarity(Array.empty[Double], Array.empty[Double]).isNaN)
+    for bad <- Seq(Array(0.0, 0.0), Array(Double.NaN, 1.0), Array(0.0, Double.NaN), Array(Double.PositiveInfinity, 1.0))
+    do
+      assert(cosineSimilarity(bad, ok).isNaN, bad.mkString(","))
+      assert(cosineSimilarity(ok, bad).isNaN, bad.mkString(","))
+    end for
+  }
+
+  test("cosine similarity does not depend on the scale of either vector") {
+    // Spans both sides of the switch to rescaling, at 1e-140 and 1e140.
+    val scales = Seq(1e-300, 1e-200, 1e-162, 1e-155, 1e-141, 1e-139, 1.0, 1e139, 1e141, 1e155, 1e200, 1e307)
+    for s1 <- scales; s2 <- scales do
+      val a = Array(3.0 * s1, 4.0 * s1)
+      def check(x: Double, y: Double, expected: Double) =
+        assertEqualsDouble(cosineSimilarity(a, Array(x * s2, y * s2)), expected, 1e-14, s"scales $s1, $s2")
+      check(3.0, 4.0, 1.0)
+      check(4.0, 3.0, 0.96)
+      check(-4.0, 3.0, 0.0)
+      check(-3.0, -4.0, -1.0)
+    end for
+  }
+
+  test("cosine similarity of the smallest and largest doubles") {
+    for x <- Seq(Double.MinPositiveValue, Double.MaxValue) do
+      assertEqualsDouble(cosineSimilarity(Array(x, 0.0), Array(x, 0.0)), 1.0, 1e-14)
+      assertEqualsDouble(cosineSimilarity(Array(x, x), Array(x, 0.0)), Math.sqrt(0.5), 1e-14)
+    end for
   }
 
   // Lengths 1..40 span every vector-body / scalar-tail split for 2-, 4- and 8-lane species with 4 accumulators.

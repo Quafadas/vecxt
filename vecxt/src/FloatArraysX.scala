@@ -1,8 +1,27 @@
 package vecxt
 
+/** Selecting, sorting and removing duplicates for `Array[Float]`, as extension methods. The code is the same on every
+  * platform, and `import vecxt.all.*` brings it into scope. Every method returns a new array.
+  */
 object FloatArraysX:
   extension (vec: Array[Float])
-    def select(indices: Array[Int]): Array[Float] =
+    /** The elements at the given positions, in the order the positions are given. A position may be repeated.
+      *
+      * With the result of [[argsort]], it sorts an array, or puts a second array in the same order as the first.
+      *
+      * A position outside the array throws an `ArrayIndexOutOfBoundsException` on the JVM and Native. On JS it is
+      * undefined behaviour.
+      *
+      * {{{
+      * val v = Array[Float](30, 10, 20)
+      * v.gather(Array(2, 0, 0)) // => [20.0, 30.0, 30.0]
+      * v.gather(v.argsort) // => [10.0, 20.0, 30.0]
+      * }}}
+      *
+      * @param indices
+      *   positions in this array, counted from 0
+      */
+    def gather(indices: Array[Int]): Array[Float] =
       val len = indices.length
       val out = Array.ofDim[Float](len)
       var i = 0
@@ -11,8 +30,22 @@ object FloatArraysX:
         i += 1
       end while
       out
-    end select
+    end gather
 
+    /** The distinct elements, in ascending order. It sorts a copy, so this array is not changed.
+      *
+      * Values are compared exactly, so results that differ only by rounding are all kept. -0.0 and 0.0 count as one
+      * value.
+      *
+      * No NaN equals another, so each one is kept, at the end. Remove NaNs first if you do not want them.
+      *
+      * {{{
+      * val v = Array[Float](3, 1, 3, 2, 1)
+      * v.unique // => [1.0, 2.0, 3.0]
+      * v // => [3.0, 1.0, 3.0, 2.0, 1.0]
+      * Array[Float](Float.NaN, 1, Float.NaN).unique // => [1.0, NaN, NaN]
+      * }}}
+      */
     def unique: Array[Float] =
       if vec.length == 0 then Array.empty[Float]
       else
@@ -22,7 +55,7 @@ object FloatArraysX:
         var elementCount = 1
         var lastElement = data(0)
 
-        var i = 0
+        var i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
@@ -36,7 +69,7 @@ object FloatArraysX:
         result(0) = data(0)
         lastElement = data(0)
         var idx = 1
-        i = 0
+        i = 1
         while i < data.length do
           val di = data(i)
           if di != lastElement then
@@ -49,10 +82,17 @@ object FloatArraysX:
 
         result
 
-    /** Sorts the given array in ascending order, with NaN values sorted to the end.
+    /** The positions that would sort this array: element 0 of the result is the position of the smallest element. The
+      * array itself is not changed. Use [[select]] to apply the result.
       *
-      * This follows the IEEE total ordering implemented by `java.lang.Float.compare`, ensuring deterministic placement
-      * for `NaN`, infinities, and normal values.
+      * The order is ascending, with NaN values sorted to the end and -0.0 before 0.0. This follows the IEEE total
+      * ordering implemented by `java.lang.Float.compare`, ensuring deterministic placement for `NaN`, infinities, and
+      * normal values. Equal elements keep their original order.
+      *
+      * {{{
+      * Array[Float](30, 10, 20).argsort // => [1, 2, 0]
+      * Array[Float](5, Float.NaN, 5, 1).argsort // => [3, 0, 2, 1]
+      * }}}
       */
     def argsort: Array[Int] =
       val n = vec.length
@@ -63,6 +103,7 @@ object FloatArraysX:
 
         val InsertionCutoff = 32
 
+        // Sorts `idx` in `[lo, hi)` by insertion, for short runs.
         def insertion(lo: Int, hi: Int): Unit =
           var i = lo + 1
           while i < hi do
@@ -78,6 +119,7 @@ object FloatArraysX:
           end while
         end insertion
 
+        // Merges the sorted `[lo, mid)` and `[mid, hi)` of `idx`. Takes the left one on a tie, which keeps the sort stable.
         def merge(lo: Int, mid: Int, hi: Int): Unit =
           val leftLen = mid - lo
           var i = 0

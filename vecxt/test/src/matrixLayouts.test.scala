@@ -47,7 +47,7 @@ class MatrixLayoutsSuite extends FunSuite:
         )).toList
     case a: Array[?] => a.toList.map(num)
     case p: Product  => p.productIterator.toList.flatMap(flat)
-    case u: Unit     => Nil
+    case _: Unit     => Nil
     case other       => List(num(other))
 
   private def genericArrayAt(a: Any, i: Int): Any = a match
@@ -116,7 +116,6 @@ class MatrixLayoutsSuite extends FunSuite:
 
   private def vec(n: Int) = Array.tabulate(n)(i => i * 0.5 - 1.0)
   private def vecF(n: Int) = vec(n).map(_.toFloat)
-  private def pos(m: Matrix[Double]) = m.exp
 
   test("Double") {
     audit[Double](1e-9, value)(

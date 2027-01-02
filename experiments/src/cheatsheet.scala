@@ -206,9 +206,9 @@ object CheatsheetTest:
     println(s"Sum all elements (matrix): ${m.sum}")
 
     val sumRows = m.sum(Dimension.Rows)
-    val sumRows0 = m.sum(0)
+    val sumAxis1 = m.sum(1)
     println(s"Sum along rows: ${sumRows.printMat}")
-    println(s"Sum along rows0: ${sumRows0.printMat}")
+    println(s"Sum along axis 1, the same: ${sumAxis1.printMat}")
 
     val sumCols = m.sum(Dimension.Cols)
     println(s"Sum along columns: ${sumCols.shape}")
@@ -376,7 +376,7 @@ object CheatsheetTest:
     println("\n--- Long arrays ---")
     val la = Array(1L, 2L, 3L, 4L)
     println(s"sumSIMD: ${la.sumSIMD}")
-    println(s"select: ${la.select(Array(0, 2)).mkString(", ")}")
+    println(s"gather: ${la.gather(Array(0, 2)).mkString(", ")}")
   end longArrays
 
   private def booleanArrays(): Unit =
@@ -449,7 +449,7 @@ object CheatsheetTest:
     println(s"matmul with alpha/beta shape: ${fm1.matmul(fm2, 1.0f, 0.0f).shape}")
     println(s"scaled: ${(fm1 * 2.0f).printMat}")
     println(s"plus scalar: ${(fm1 + 1.0f).printMat}")
-    println(s"colSums: ${fm1.colSums.mkString(", ")}")
+    println(s"column sums: ${fm1.sum(Dimension.Cols).raw.mkString(", ")}")
     println(s"sum along rows shape: ${fm1.sum(Dimension.Rows).shape}")
     println(s"max along cols shape: ${fm1.max(Dimension.Cols).shape}")
     println(s"ge mask: ${(fm1 >= 2.0f).printMat}")

@@ -13,7 +13,7 @@ class MatrixAdditionTest extends FunSuite:
 
   test("scalar addition with strides and offset is zero copy"):
     val mat1 = mat9
-    var arr = mat1.raw
+    val arr = mat1.raw
 
     mat1 += 10.0
 
