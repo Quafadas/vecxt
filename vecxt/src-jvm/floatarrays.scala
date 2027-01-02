@@ -449,26 +449,29 @@ object floatarrays:
       vec.`clampFloatOp!`(VectorOperators.GT, ceil)
 
     private inline def `clampFloatOp!`(inline op: VectorOperators.Comparison, inline initial: Float): Unit =
-      var i = 0
-      val vecAcc = FloatVector.broadcast(spf, initial)
-      val n = vec.length
-      val bound = spf.loopBound(n)
+      // A NaN bound gives NaN, as in NumPy. The vector comparison is false for it, so it would ignore the bound.
+      if initial != initial then java.util.Arrays.fill(vec, Float.NaN)
+      else
+        var i = 0
+        val vecAcc = FloatVector.broadcast(spf, initial)
+        val n = vec.length
+        val bound = spf.loopBound(n)
 
-      while i < bound do
-        val values = FloatVector.fromArray(spf, vec, i)
-        val mask = values.compare(op, initial)
-        values.blend(vecAcc, mask).intoArray(vec, i)
-        i += spfl
-      end while
+        while i < bound do
+          val values = FloatVector.fromArray(spf, vec, i)
+          val mask = values.compare(op, initial)
+          values.blend(vecAcc, mask).intoArray(vec, i)
+          i += spfl
+        end while
 
-      while i < n do
-        vec(i) = inline op match
-          case VectorOperators.LT => Math.max(initial, vec(i))
-          case VectorOperators.GT => Math.min(initial, vec(i))
-          case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
-        i += 1
-      end while
-
+        while i < n do
+          vec(i) = inline op match
+            case VectorOperators.LT => Math.max(initial, vec(i))
+            case VectorOperators.GT => Math.min(initial, vec(i))
+            case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
+          i += 1
+        end while
+      end if
     end `clampFloatOp!`
 
     @HotPath

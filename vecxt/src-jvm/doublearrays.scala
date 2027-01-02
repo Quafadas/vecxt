@@ -936,29 +936,32 @@ object doublearrays:
       reduceOp(VectorOperators.MIN, Double.PositiveInfinity)
 
     private inline def `clampOp!`(inline op: VectorOperators.Comparison, inline initial: Double): Unit =
-      var i = 0
-      val vecAcc = DoubleVector.broadcast(spd, initial)
-      val n = vec.length
-      val bound = spd.loopBound(n)
+      // A NaN bound gives NaN, as in NumPy. The vector comparison is false for it, so it would ignore the bound.
+      if initial != initial then java.util.Arrays.fill(vec, Double.NaN)
+      else
+        var i = 0
+        val vecAcc = DoubleVector.broadcast(spd, initial)
+        val n = vec.length
+        val bound = spd.loopBound(n)
 
-      while i < bound do
-        val values = DoubleVector.fromArray(spd, vec, i)
-        val mask = values.compare(op, initial)
-        values.blend(vecAcc, mask).intoArray(vec, i)
-        i += spdl
-      end while
+        while i < bound do
+          val values = DoubleVector.fromArray(spd, vec, i)
+          val mask = values.compare(op, initial)
+          values.blend(vecAcc, mask).intoArray(vec, i)
+          i += spdl
+        end while
 
-      while i < n do
-        vec(i) = inline op match
-          case VectorOperators.LT => Math.max(initial, vec(i))
-          case VectorOperators.GT => Math.min(initial, vec(i))
-          case _                  => scala.compiletime.error("clampOp! supports LT and GT only")
-        i += 1
-      end while
-
+        while i < n do
+          vec(i) = inline op match
+            case VectorOperators.LT => Math.max(initial, vec(i))
+            case VectorOperators.GT => Math.min(initial, vec(i))
+            case _                  => scala.compiletime.error("clampOp! supports LT and GT only")
+          i += 1
+        end while
+      end if
     end `clampOp!`
 
-    /** Clamps the values in the array to a maximum value.
+    /** Clamps the values in the array to a maximum value. If it is NaN, every result is NaN.
       *
       * @param floor
       *   The maximum value to clamp to.
@@ -987,7 +990,7 @@ object doublearrays:
     def `maxClamp!`(ceil: Double): Unit =
       vec.`clampOp!`(VectorOperators.GT, ceil)
 
-    /** Clamps the values in the array to a minimum value.
+    /** Clamps the values in the array to a minimum value. If it is NaN, every result is NaN.
       *
       * @param ceil
       *   The minimum value to clamp to.

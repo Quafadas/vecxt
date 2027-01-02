@@ -196,4 +196,26 @@ class ClampSuite extends munit.FunSuite:
     end for
   }
 
+  test("clampMin and clampMax with a NaN bound give NaN, wherever the element is") {
+    val pool = Array(-5.0, 1.0, 2.5, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    for n <- 0 to 40 do
+      val d = Array.tabulate(n)(i => pool((i * 3 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      val results = List(
+        "Double clampMin" -> d.clampMin(Double.NaN),
+        "Double minClamp" -> d.minClamp(Double.NaN),
+        "Double clampMax" -> d.clampMax(Double.NaN),
+        "Double maxClamp" -> d.maxClamp(Double.NaN),
+        "Float clampMin" -> f.clampMin(Float.NaN).map(_.toDouble),
+        "Float minClamp" -> f.minClamp(Float.NaN).map(_.toDouble),
+        "Float clampMax" -> f.clampMax(Float.NaN).map(_.toDouble),
+        "Float maxClamp" -> f.maxClamp(Float.NaN).map(_.toDouble)
+      )
+      for (name, got) <- results do
+        assertEquals(got.length, n, name)
+        assert(got.forall(_.isNaN), s"$name, n=$n: ${got.toList}")
+      end for
+    end for
+  }
+
 end ClampSuite
