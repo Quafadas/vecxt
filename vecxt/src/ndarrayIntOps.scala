@@ -401,15 +401,15 @@ object NDArrayIntOps:
       * a.slice(1, 0, 1) += 1 // throws InvalidNDArray
       * }}}
       *
-      * Selecting with a mask makes a copy, so `a(mask) += 10` changes only the copy and leaves `a` as it was. Use
-      * `a += where(mask, 10, 0)` instead.
+      * With a mask, `a(mask) += b` changes the selected elements of `a`. There `b` is a number, or has one element for
+      * each selected one.
       *
       * {{{
       * val a = NDArray(Array(1, 2, 3), Array(3))
       * a(a > 1) += 10
-      * a // => [1, 2, 3]
-      * a += where(a > 1, 10, 0)
       * a // => [1, 12, 13]
+      * a(a > 1) += NDArray(Array(1, 2), Array(2))
+      * a // => [1, 13, 15]
       * }}}
       *
       * @throws vecxt.InvalidNDArray
