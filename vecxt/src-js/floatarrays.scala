@@ -450,8 +450,10 @@ object floatarrays:
       val right = Array.ofDim[Float](n)
       val result = Array.ofDim[Float](n)
 
-      left(0) = 1.0f
-      right(n - 1) = 1.0f
+      if n > 0 then
+        left(0) = 1.0f
+        right(n - 1) = 1.0f
+      end if
 
       var i = 1
       while i < n do
@@ -482,16 +484,23 @@ object floatarrays:
       * exponentials:
       *
       * logSumExp(x) = max(x) + log(sum(exp(x_i - max(x)))) for i = 1 to n
+      *
+      * It is positive infinity if any element is, negative infinity if every element is or the array is empty, and NaN
+      * if any element is NaN.
       */
     def logSumExp: Float =
       val maxVal = vec.max
-      var sumExp = 0.0
-      var i = 0
-      while i < vec.length do
-        sumExp += Math.exp((vec(i) - maxVal).toDouble)
-        i += 1
-      end while
-      (maxVal + Math.log(sumExp)).toFloat
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if maxVal.isInfinite then maxVal
+      else
+        var sumExp = 0.0
+        var i = 0
+        while i < vec.length do
+          sumExp += Math.exp((vec(i) - maxVal).toDouble)
+          i += 1
+        end while
+        (maxVal + Math.log(sumExp)).toFloat
+      end if
     end logSumExp
 
     def =:=(num: Float): Array[Boolean] =
