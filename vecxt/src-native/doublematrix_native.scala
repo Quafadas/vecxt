@@ -64,6 +64,8 @@ object NativeDoubleMatrix:
       *
       * @throws MatrixDimensionMismatch
       *   if the shapes differ
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def *:*=(bmat: Matrix[Boolean]): Unit =
       inPlaceMatCheck(m)
@@ -102,6 +104,8 @@ object NativeDoubleMatrix:
       *   one number per column; must have length `m.cols`
       * @throws java.lang.AssertionError
       *   if the length is wrong
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(arr: Array[Double]): Unit =
       inPlaceMatCheck(m)
@@ -115,8 +119,8 @@ object NativeDoubleMatrix:
 
     /** Adds `n` to every element, in place. On a view it changes the matrix that the view came from.
       *
-      * Caveat: on a view that repeats elements (a stride of 0), `n` is added to an element once for each repeat. The
-      * JVM currently adds it fewer times. Copy such a view first with `deepCopy`.
+      * A broadcast matrix, which repeats a row or a column through a stride of 0, is rejected. Copy it first with
+      * `deepCopy`.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))
@@ -125,6 +129,9 @@ object NativeDoubleMatrix:
       * m(0 to 0, ::) += 10.0
       * m // => [[12.0, 13.0, 14.0], [5.0, 6.0, 7.0]]
       * }}}
+      *
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(n: Double): Unit =
       inPlaceMatCheck(m)
