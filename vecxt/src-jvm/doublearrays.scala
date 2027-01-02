@@ -46,7 +46,7 @@ object doublearrays:
   end fillLinspace
 
   /** Generates a vector of linearly spaced values between a and b (inclusive). The returned vector will have length
-    * elements, defaulting to 100.
+    * elements, defaulting to 100. If length is 1, the only element is a.
     */
   @Thin
   def linspace(a: Double, b: Double, length: Int = 100): Array[Double] =
@@ -782,8 +782,10 @@ object doublearrays:
       val leftProducts = new Array[Double](n)
       val rightProducts = new Array[Double](n)
 
-      leftProducts(0) = 1.0
-      rightProducts(n - 1) = 1.0
+      if n > 0 then
+        leftProducts(0) = 1.0
+        rightProducts(n - 1) = 1.0
+      end if
 
       var i = 1
       var j = n - 2
@@ -1012,29 +1014,36 @@ object doublearrays:
       * exponentials:
       *
       * logSumExp(x) = max(x) + log(sum(exp(x_i - max(x)))) for i = 1 to n
+      *
+      * It is positive infinity if any element is, negative infinity if every element is or the array is empty, and NaN
+      * if any element is NaN.
       */
     @HotPath
     def logSumExp: Double =
       val maxVal = vec.max
-      var sumExpVec = DoubleVector.zero(spd)
-      var i = 0
-      val bound = spd.loopBound(vec.length)
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if maxVal.isInfinite then maxVal
+      else
+        var sumExpVec = DoubleVector.zero(spd)
+        var i = 0
+        val bound = spd.loopBound(vec.length)
 
-      while i < bound do
-        val vecSegment = DoubleVector.fromArray(spd, vec, i)
-        val expSegment = vecSegment.sub(maxVal).lanewise(VectorOperators.EXP)
-        sumExpVec = sumExpVec.add(expSegment)
-        i += spdl
-      end while
+        while i < bound do
+          val vecSegment = DoubleVector.fromArray(spd, vec, i)
+          val expSegment = vecSegment.sub(maxVal).lanewise(VectorOperators.EXP)
+          sumExpVec = sumExpVec.add(expSegment)
+          i += spdl
+        end while
 
-      var sumExp = sumExpVec.reduceLanes(VectorOperators.ADD)
+        var sumExp = sumExpVec.reduceLanes(VectorOperators.ADD)
 
-      while i < vec.length do
-        sumExp += Math.exp(vec(i) - maxVal)
-        i += 1
-      end while
+        while i < vec.length do
+          sumExp += Math.exp(vec(i) - maxVal)
+          i += 1
+        end while
 
-      maxVal + Math.log(sumExp)
+        maxVal + Math.log(sumExp)
+      end if
     end logSumExp
 
     /** The one kernel in this file whose `@AllocFree` does not depend on intrinsification.
