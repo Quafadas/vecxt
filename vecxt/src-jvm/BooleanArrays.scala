@@ -6,6 +6,17 @@ import scala.util.control.Breaks.breakable
 import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.VectorMask
 
+/** Logic on masks, which are `Array[Boolean]`, as extension methods. Import `vecxt.all.*` to use them.
+  *
+  * A mask usually comes from comparing an array with a number, and goes to `mask`, which selects elements by it.
+  *
+  * {{{
+  * val a = Array(4, 7, 1, 9)
+  * val m = a > 3 && (a =:= 7).not
+  * m // => [true, false, false, true]
+  * a.mask(m) // => [4, 9]
+  * }}}
+  */
 object BooleanArrays:
 
   private final val spb = ByteVector.SPECIES_PREFERRED
@@ -13,6 +24,14 @@ object BooleanArrays:
 
   extension (vec: Array[Boolean])
     // TODO, benchmark
+    /** Whether every element is true. An empty array gives `true`.
+      *
+      * {{{
+      * Array(true, true).allTrue // => true
+      * Array(true, false).allTrue // => false
+      * Array.empty[Boolean].allTrue // => true
+      * }}}
+      */
     def allTrue: Boolean =
       var out = true
       var i = 0
@@ -38,6 +57,14 @@ object BooleanArrays:
       out
     end allTrue
 
+    /** Whether at least one element is true. An empty array gives `false`.
+      *
+      * {{{
+      * Array(false, true).any // => true
+      * Array(false, false).any // => false
+      * Array.empty[Boolean].any // => false
+      * }}}
+      */
     def any: Boolean =
       var out = false
       var i = 0
@@ -63,6 +90,12 @@ object BooleanArrays:
       out
     end any
 
+    /** The number of elements which are true.
+      *
+      * {{{
+      * Array(true, false, true).trues // => 2
+      * }}}
+      */
     def trues: Int =
       var i = 0
       var sum = 0
@@ -80,7 +113,17 @@ object BooleanArrays:
       sum
     end trues
 
+    /** Whether both elements are true, for each pair of matching elements, as a new array.
+      *
+      * Throws [[VectorDimensionMismatch]] if the lengths differ.
+      *
+      * {{{
+      * Array(true, true, false, false) && Array(true, false, true, false) // => [true, false, false, false]
+      * Array(false, false) && Array(true) // throws VectorDimensionMismatch
+      * }}}
+      */
     def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheckLen(vec, thatIdx.length)
       val result: Array[Boolean] = new Array[Boolean](vec.length)
       var i = 0
 
@@ -100,12 +143,26 @@ object BooleanArrays:
       result
     end &&
 
+    /** Negates every element, into a new array.
+      *
+      * {{{
+      * Array(true, false, true).not // => [false, true, false]
+      * }}}
+      */
     def not: Array[Boolean] =
       val dup = vec.clone()
       dup.`not!`
       dup
     end not
 
+    /** Negates every element, in place.
+      *
+      * {{{
+      * val m = Array(true, false, true)
+      * m.`not!`
+      * m // => [false, true, false]
+      * }}}
+      */
     def `not!`: Unit =
       var i = 0
 
@@ -124,8 +181,17 @@ object BooleanArrays:
       end while
     end `not!`
 
+    /** Whether at least one element is true, for each pair of matching elements, as a new array.
+      *
+      * Throws [[VectorDimensionMismatch]] if the lengths differ.
+      *
+      * {{{
+      * Array(true, true, false, false) || Array(true, false, true, false) // => [true, true, true, false]
+      * Array(true, true) || Array(true) // throws VectorDimensionMismatch
+      * }}}
+      */
     def ||(thatIdx: Array[Boolean]): Array[Boolean] =
-
+      dimCheckLen(vec, thatIdx.length)
       val result: Array[Boolean] = new Array[Boolean](vec.length)
       var i = 0
 

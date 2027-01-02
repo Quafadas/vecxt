@@ -19,16 +19,17 @@ import jdk.incubator.vector.*
   * }}}
   */
 object JvmDoubleMatrix:
+  export vecxt.DoubleMatrixPlatformGuards.*
+  export vecxt.DoubleMatmulGuards.*
+
+  private final val spd = DoubleVector.SPECIES_PREFERRED
+  private final val spdl = spd.length()
 
   /** The `Int` vector species with as many lanes as the preferred `Double` one. Gathers and scatters of doubles take
     * their indexes in it.
-    *
-    * {{{
-    * sp_int_doubleLanes.length == vecxt.doublearrays.spdl // => true
-    * }}}
     */
-  final val sp_int_doubleLanes =
-    VectorSpecies.of(java.lang.Integer.TYPE, VectorShape.forBitSize(vecxt.doublearrays.spdl * Integer.SIZE));
+  private final val sp_int_doubleLanes =
+    VectorSpecies.of(java.lang.Integer.TYPE, VectorShape.forBitSize(spdl * Integer.SIZE));
 
   extension (m: Matrix[Double]) // inline def /(n: Double): Matrix[Double] =
     //   Matrix(vecxt.arrays./(m.raw)(n), m.shape)
@@ -49,8 +50,11 @@ object JvmDoubleMatrix:
       * m.`matmulInPlace!`(m.T, c.T) // throws UnsupportedLayoutException
       * }}}
       *
-      * Caveat: `c` must not share storage with `m` or `b`. That is not checked, and gives a wrong answer. An `m` or `b`
-      * with no elements can currently throw `IllegalArgumentException`.
+      * If `m` or `b` has no elements, or `alpha` is zero, only `beta * c` is left: a 2 x 0 matrix times a 0 x 3 one is
+      * a 2 x 3 matrix of zeros. The elements of `m` and `b` are then not read, so a NaN or an infinity in them does not
+      * reach `c`.
+      *
+      * Caveat: `c` must not share storage with `m` or `b`. That is not checked, and gives a wrong answer.
       *
       * @param beta
       *   the factor for the old contents of `c`. At the default of 0 they are overwritten without being read, so they
@@ -67,7 +71,11 @@ object JvmDoubleMatrix:
       val lda = if m.isDenseColMajor then m.rows else m.cols
       val ldb = if b.isDenseColMajor then b.rows else b.cols
 
-      if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
+      if m.numel == 0 || b.numel == 0 || alpha == 0.0 then
+        // Nothing to add up, and BLAS rejects the leading dimension of an empty operand.
+        // Not every BLAS skips the operands if `alpha` is zero: OpenBLAS can let a NaN in them through.
+        ScaleOutput(c.raw, c.numel, beta)
+      else if m.hasSimpleContiguousMemoryLayout && b.hasSimpleContiguousMemoryLayout then
         val mStr = if m.isDenseColMajor then "N" else "T"
         val bStr = if b.isDenseColMajor then "N" else "T"
         blas.dgemm(
@@ -159,12 +167,15 @@ object JvmDoubleMatrix:
       *
       * @throws MatrixDimensionMismatch
       *   if the shapes differ
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def *:*=(bmat: Matrix[Boolean]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, bmat)
       if sameDenseElementWiseMemoryLayoutCheck(m, bmat) then
-        val spd = doublearrays.spd
-        val spdl = doublearrays.spdl
+        val spd = JvmDoubleMatrix.spd
+        val spdl = JvmDoubleMatrix.spdl
         val zero = DoubleVector.zero(spd)
         var i = 0
         while i < spd.loopBound(m.raw.length) do
@@ -226,8 +237,8 @@ object JvmDoubleMatrix:
       * BLAS rejects the call, and layouts exist that satisfy `stride == 1` while failing it: a broadcast column
       * (`colStride == 0`) repeats one column across the matrix, and no leading dimension expresses that. Broadcasts,
       * negative strides and doubly-strided views therefore fall to the elementwise loop, which reads through
-      * `linearIndex` and is correct for any layout at all. An empty matrix is routed there too, to keep a degenerate
-      * shape away from BLAS.
+      * `linearIndex` and is correct for any layout at all. An empty matrix never reaches BLAS, to keep a degenerate
+      * shape away from it: the result is then `beta * y`.
       *
       * ==beta == 0==
       *
@@ -236,8 +247,8 @@ object JvmDoubleMatrix:
       * rather than evaluating `alpha * acc + 0.0 * y(i)`, which would propagate a `NaN` the BLAS path discards — the
       * two must agree on the same inputs, or which branch a layout happens to take becomes observable.
       *
-      * Caveat: they do not yet agree when `alpha` is zero. BLAS then skips `m` and `vec`, but the elementwise loop still
-      * multiplies, so a `NaN` or an infinity in a stepped view currently gives `NaN`.
+      * For the same reason `alpha == 0` is handled before the layout is looked at. BLAS then reads neither `m` nor
+      * `vec`, so a `NaN` in them must not reach `y` through the elementwise loop.
       *
       * `dgemv` assumes that `y` overlaps neither `m.raw` nor `vec`, so passing a `y` that shares storage with either is
       * undefined and not checked for here.
@@ -281,11 +292,13 @@ object JvmDoubleMatrix:
       if y.length != m.rows then
         throw new IllegalArgumentException(s"Destination length ${y.length} != expected ${m.rows}")
       end if
-      val nonEmpty = m.rows > 0 && m.cols > 0
 
-      if nonEmpty && m.rowStride == 1 && m.colStride >= m.rows then
+      if m.numel == 0 || alpha == 0.0 then
+        // `m` and `vec` must not be read if `alpha` is zero, whether BLAS or the loop below would do it.
+        ScaleOutput(y, m.rows, beta)
+      else if m.rowStride == 1 && m.colStride >= m.rows then
         blas.dgemv("N", m.rows, m.cols, alpha, m.raw, m.offset, m.colStride, vec, 0, 1, beta, y, 0, 1)
-      else if nonEmpty && m.colStride == 1 && m.rowStride >= m.cols then
+      else if m.colStride == 1 && m.rowStride >= m.cols then
         blas.dgemv("T", m.cols, m.rows, alpha, m.raw, m.offset, m.rowStride, vec, 0, 1, beta, y, 0, 1)
       else
         var i = 0
@@ -426,8 +439,11 @@ object JvmDoubleMatrix:
       *   one number per column; must have length `m.cols`
       * @throws java.lang.AssertionError
       *   if the length is wrong
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(arr: Array[Double]): Unit =
+      inPlaceMatCheck(m)
 
       assert(arr.length == m.cols, s"Array length ${arr.length} != expected ${m.cols}")
 
@@ -448,12 +464,12 @@ object JvmDoubleMatrix:
             val offsetJ = offsetI + j
             DoubleVector
               .fromArray(
-                vecxt.doublearrays.spd,
+                spd,
                 m.raw,
                 offsetJ
               )
               .add(
-                DoubleVector.broadcast(vecxt.doublearrays.spd, arr(i))
+                DoubleVector.broadcast(spd, arr(i))
               )
               .intoArray(
                 m.raw,
@@ -480,12 +496,12 @@ object JvmDoubleMatrix:
             val offsetI = offsetJ + i
             DoubleVector
               .fromArray(
-                vecxt.doublearrays.spd,
+                spd,
                 m.raw,
                 offsetI
               )
               .add(
-                DoubleVector.fromArray(vecxt.doublearrays.spd, arr, i)
+                DoubleVector.fromArray(spd, arr, i)
               )
               .intoArray(
                 m.raw,
@@ -539,8 +555,8 @@ object JvmDoubleMatrix:
       if m.rowStride != 1 then FmaCols.loop(m, multiply, add)
       else
         FmaCols.check(m, multiply, add)
-        val spd = doublearrays.spd
-        val spdl = doublearrays.spdl
+        val spd = JvmDoubleMatrix.spd
+        val spdl = JvmDoubleMatrix.spdl
         val rows = m.rows
         val bound = spd.loopBound(rows)
         val out = new Array[Double](m.numel)
@@ -569,8 +585,8 @@ object JvmDoubleMatrix:
 
     /** Adds `n` to every element, in place. On a view it changes the matrix that the view came from.
       *
-      * Caveat: on a view that repeats elements (a stride of 0), `n` is added to an element more than once, and
-      * currently fewer times here than on JS and Native. Copy such a view first with `deepCopy`.
+      * A broadcast matrix, which repeats a row or a column through a stride of 0, is rejected. Copy it first with
+      * `deepCopy`.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1.0, 2.0, 3.0), Array(4.0, 5.0, 6.0))
@@ -579,8 +595,12 @@ object JvmDoubleMatrix:
       * m(0 to 0, ::) += 10.0
       * m // => [[12.0, 13.0, 14.0], [5.0, 6.0, 7.0]]
       * }}}
+      *
+      * @throws UnsupportedLayoutException
+      *   if `m` is a broadcast matrix, whose elements share storage
       */
     def +=(n: Double): Unit =
+      inPlaceMatCheck(m)
 
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.+=(m.raw)(n)
       else
@@ -598,12 +618,12 @@ object JvmDoubleMatrix:
           var j = 0
           while j < m.cols do
             var i = 0
-            var blockIndex = m.offset + j * m.colStride
+            val blockIndex = m.offset + j * m.colStride
             val upperBound = sp_int_doubleLanes.loopBound(m.rows)
             while i < upperBound do
               val iBlockIndex = blockIndex + i * m.rowStride
               DoubleVector
-                .fromArray(vecxt.doublearrays.spd, m.raw, iBlockIndex, rowStrides, 0)
+                .fromArray(spd, m.raw, iBlockIndex, rowStrides, 0)
                 .add(n)
                 .intoArray(m.raw, iBlockIndex, rowStrides, 0)
               i += sp_int_doubleLanes.length
@@ -629,11 +649,11 @@ object JvmDoubleMatrix:
             var j = 0
             val upperBound = sp_int_doubleLanes.loopBound(m.cols)
 
-            var blockIndex = m.offset + i * m.rowStride
+            val blockIndex = m.offset + i * m.rowStride
             while j < upperBound do
               val jblockIndex = blockIndex + j * m.colStride
               DoubleVector
-                .fromArray(vecxt.doublearrays.spd, m.raw, jblockIndex, colStrides, 0)
+                .fromArray(spd, m.raw, jblockIndex, colStrides, 0)
                 .add(n)
                 .intoArray(m.raw, jblockIndex, colStrides, 0)
 

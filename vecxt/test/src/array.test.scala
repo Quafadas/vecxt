@@ -46,6 +46,21 @@ class ArrayExtensionSuite extends munit.FunSuite:
 
   }
 
+  test("unique does not add a NaN") {
+    for n <- 1 to 4 do
+      val result = Array.tabulate[Double](n)(_ => Double.NaN).unique
+      assertEquals(result.length, n)
+      assert(result.forall(_.isNaN))
+    end for
+
+    val mixed = Array[Double](2.0, Double.NaN, Double.NaN, 1.0).unique
+    assertEquals(mixed.length, 4)
+    assertEquals(mixed(0), 1.0)
+    assertEquals(mixed(1), 2.0)
+    assert(mixed(2).isNaN)
+    assert(mixed(3).isNaN)
+  }
+
   test("fma") {
     val v1 = Array[Double](1.0, 2.0, 3.0, 4.0, 5.0)
     val result = v1.fma(2.0, 1.0)
@@ -244,6 +259,15 @@ class ArrayExtensionSuite extends munit.FunSuite:
     v1.increments.foreach(d => assertEqualsDouble(d, 1.0, 0.0001))
     val v2 = Array[Double](0.0, 2.0)
     assertVecEquals(v2.increments, v2)
+  }
+
+  test("increments of every size, including empty") {
+    // Empty, and around the SIMD block sizes, with and without a scalar tail.
+    for n <- List(0, 1, 2, 3, 4, 7, 8, 9, 16, 17, 33, 64, 67) do
+      val a = Array.tabulate[Double](n)(i => ((i * 7) % 5 - 2).toDouble)
+      val want = List.tabulate(n)(i => if i == 0 then a(0) else a(i) - a(i - 1))
+      assertEquals(a.increments.toList, want, s"n = $n")
+    end for
   }
 
   test("Array scalar +:+ ") {
@@ -461,7 +485,7 @@ class ArrayExtensionSuite extends munit.FunSuite:
   test("select picks elements by index order") {
     val v = Array[Double](10.0, 20.0, 30.0, 40.0)
     val idx = Array(3, 1, 0)
-    val out = v.select(idx)
+    val out = v.gather(idx)
     assertEquals(out.toSeq, Seq(40.0, 20.0, 10.0))
   }
 
