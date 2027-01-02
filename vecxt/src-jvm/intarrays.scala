@@ -76,6 +76,7 @@ object intarrays:
         inline op: VectorOperators.Comparison,
         vec2: Array[Int]
     ): Array[Boolean] =
+      dimCheck(vec, vec2)
       val idx = new Array[Boolean](vec.length)
       var i = 0
 
@@ -233,16 +234,16 @@ object intarrays:
         out(i) = vec(i) - vec(i - 1)
         i = i + 1
       end while
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       out
 
     end increments
 
     @HotPath
     def countsToIdx: Array[Int] =
-      var total = vec.sumSIMD
+      val out = new Array[Int](IntCounts.total(vec))
       var i = 0
-      val out = new Array[Int](total)
       var j = 0
       while i < vec.length do
         val count = vec(i)
