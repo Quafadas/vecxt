@@ -7,7 +7,8 @@ import vecxt.all.{*, given}
 
 /** D1 for the array methods annotated `@AllocFree` that [[D1Suite]] and [[RunKernelAllocSuite]] do not have.
   *
-  * `tanh!` is missing because it does allocate where the JDK has no vector version of it, as on ARM.
+  * Two are missing because they allocate on some machines: `tanh!` where the JDK has no vector version of it, as on
+  * ARM, and `**!` on x64, for exponents other than 0 to 3.
   */
 abstract class ArrayKernelAllocSuite(scope: String) extends AllocSuite(scope):
 
@@ -46,9 +47,9 @@ abstract class ArrayKernelAllocSuite(scope: String) extends AllocSuite(scope):
   inPlace("sin!")(_.`sin!`)(_.`sin!`)
   inPlace("sinh!")(_.`sinh!`)(_.`sinh!`)
   inPlace("tan!")(_.`tan!`)(_.`tan!`)
+  // `**!` is not annotated, but these exponents go to kernels that are, or to `fill`.
   inPlace("**!(2.0)")(_.`**!`(2.0))(_.`**!`(2.0f))
   inPlace("**!(3.0)")(_.`**!`(3.0))(_.`**!`(3.0f))
-  inPlace("**!(2.5)")(_.`**!`(2.5))(_.`**!`(2.5f))
   inPlace("**!(0.0)")(_.`**!`(0.0))(_.`**!`(0.0f))
   inPlace("minClamp!")(_.`minClamp!`(0.5))(_.`minClamp!`(0.5f))
   inPlace("maxClamp!")(_.`maxClamp!`(0.5))(_.`maxClamp!`(0.5f))
@@ -180,10 +181,6 @@ abstract class ArrayKernelAllocSuite(scope: String) extends AllocSuite(scope):
     assertAllocFree("floatarrays.dot") { floatSink = xf.dot(yf) }
   }
 
-  test(s"$scope: floatarrays.covariance") {
-    assertAllocFree("floatarrays.covariance") { floatSink = xf.covariance(yf) }
-  }
-
   test(s"$scope: floatarrays.pearsonCorrelationCoefficient") {
     assertAllocFree("floatarrays.pearsonCorrelationCoefficient") { floatSink = xf.pearsonCorrelationCoefficient(yf) }
   }
@@ -245,19 +242,14 @@ abstract class ArrayKernelAllocSuite(scope: String) extends AllocSuite(scope):
     assertAllocFree("IntCounts.total") { intSink = IntCounts.total(xi) }
   }
 
-  // Not a multiple of the tile's rows or columns, so both whole tiles and edges are measured.
-  test(s"$scope: IntGemm kernels") {
+  // 50 rows is not a multiple of a panel, so both whole and partial panels are measured.
+  test(s"$scope: IntGemm packing") {
     val (rows, cols, inner) = (50, 30, 20)
     val a = Array.tabulate(rows * inner)(_ % 5)
     val b = Array.tabulate(inner * cols)(_ % 7)
-    val packedA = new Array[Int](4096)
-    val packedB = new Array[Int](4096)
-    val edge = new Array[Int](1024)
-    val c = new Array[Int](rows * cols)
-    assertAllocFree("IntGemm.packA, adjacent rows")(IntGemm.packA(rows, inner, a, 0, 1, rows, packedA))
-    assertAllocFree("IntGemm.packA, adjacent columns")(IntGemm.packA(rows, inner, a, 0, inner, 1, packedA))
-    assertAllocFree("IntGemm.packB")(IntGemm.packB(inner, cols, 1, b, 0, 1, inner, packedB))
-    assertAllocFree("IntGemm.block")(IntGemm.block(rows, cols, inner, packedA, packedB, c, 0, rows, edge))
-    assertAllocFree("IntGemm.tile")(IntGemm.tile(inner, packedA, 0, packedB, 0, c, 0, rows))
+    val packed = new Array[Int](4096)
+    assertAllocFree("IntGemm.packA, adjacent rows")(IntGemm.packA(rows, inner, a, 0, 1, rows, packed))
+    assertAllocFree("IntGemm.packA, adjacent columns")(IntGemm.packA(rows, inner, a, 0, inner, 1, packed))
+    assertAllocFree("IntGemm.packB")(IntGemm.packB(inner, cols, 1, b, 0, 1, inner, packed))
   }
 end ArrayKernelAllocSuite

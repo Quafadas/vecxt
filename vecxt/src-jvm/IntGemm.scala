@@ -195,9 +195,8 @@ private[vecxt] object IntGemm:
   end packB
 
   /** Adds the product of one packed block of `A` and one of `B` into `C`, tile by tile. */
-  @AllocFree
   @HotPath
-  private[vecxt] def block(
+  private def block(
       mc: Int,
       nc: Int,
       kc: Int,
@@ -239,9 +238,10 @@ private[vecxt] object IntGemm:
     *
     * The twelve stores are written out on purpose. Behind a helper method that C2 declines to inline, the accumulators
     * have to exist as objects, and the whole kernel runs about five times slower.
+    *
+    * Not `@AllocFree`: C2 sometimes leaves one vector per call on the heap, depending on what it compiled before.
     */
-  @AllocFree
-  private[vecxt] def tile(
+  private def tile(
       kc: Int,
       a: Array[Int],
       aOffset: Int,

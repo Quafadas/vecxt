@@ -336,7 +336,6 @@ object floatarrays:
       *
       * 0.5 is not `sqrt`: they differ at -∞ and at -0.0.
       */
-    @AllocFree
     @HotPath
     def `**!`(power: Float): Unit =
       if power == 2.0f then squareInPlace
@@ -377,7 +376,7 @@ object floatarrays:
       end while
     end cubeInPlace
 
-    @AllocFree
+    // Not `@AllocFree`: see the `doublearrays` twin.
     @HotPath
     private def powInPlace(power: Float): Unit =
       var i = 0
@@ -1278,8 +1277,11 @@ object floatarrays:
       idx
     end logicalFloatIdx
 
-    /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass. */
-    @AllocFree
+    /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass.
+      *
+      * Not `@AllocFree`, unlike the `doublearrays` twin: C2 sometimes leaves a vector per step on the heap, depending
+      * on what it compiled before.
+      */
     def covariance(thatVector: Array[Float]): Float =
       dimCheck(vec, thatVector)
       val μThis = vec.mean

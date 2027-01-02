@@ -350,7 +350,6 @@ object doublearrays:
       *
       * 0.5 is not `sqrt`: they differ at -∞ and at -0.0.
       */
-    @AllocFree
     @HotPath
     def `**!`(power: Double): Unit =
       if power == 2.0 then squareInPlace
@@ -391,7 +390,7 @@ object doublearrays:
       end while
     end cubeInPlace
 
-    @AllocFree
+    // Not `@AllocFree`: on x64, `POW` allocates. It does not on ARM.
     @HotPath
     private def powInPlace(power: Double): Unit =
       var i = 0
