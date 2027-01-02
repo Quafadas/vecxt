@@ -1,7 +1,6 @@
 package vecxt.laws
 
 import cats.kernel.CommutativeGroup
-import cats.kernel.Semigroup
 
 /** A CommutativeGroup for Array[A] scoped to a specific dimension.
   *
@@ -30,7 +29,7 @@ object VectorCommutativeGroup:
     * @param bc
     *   BoundsCheck control for dimension validation
     */
-  def forDimension[A: Semigroup](dim: Dimension)(
+  def forDimension[A](dim: Dimension)(
       emptyFn: => Array[A],
       combineFn: (Array[A], Array[A]) => Array[A],
       inverseFn: Array[A] => Array[A]

@@ -95,8 +95,8 @@ class ApiParitySuite extends munit.FunSuite:
       checkF(af, want, "Array[Float] in place")
       check(n, want, "NDArray[Double] in place")
       checkF(nf, want, "NDArray[Float] in place")
-      intercept[UnsupportedOperationException](ndIn(doubles(layouts(2)).toNDArray))
-      intercept[UnsupportedOperationException](nsIn(floats(layouts(2)).toNDArray))
+      intercept[InvalidNDArray](ndIn(doubles(layouts(2)).toNDArray))
+      intercept[InvalidNDArray](nsIn(floats(layouts(2)).toNDArray))
     }
 
   unary(

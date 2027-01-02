@@ -8,9 +8,25 @@ package vecxt
   *
   * As in BLAS, `beta == 0` overwrites `C` without reading it, `alpha == 0` does not read `A` or `B`, and `C` must not
   * share storage with either. The caller checks dimensions.
+  *
+  * Any strides give the right answer, but a loop is only fast if the rows or the columns of `A` are contiguous, so
+  * `matmulInPlace!` copies any other `A` first.
   */
 private[vecxt] object JsGemm:
 
+  /** `C = alpha * A * B + beta * C`.
+    *
+    * Overwrites `C`, which starts at `cOffset` and has `rows` contiguous elements per column. `A` and `B` are read
+    * through their offsets and strides, which may be zero or negative. Nothing here is checked. It allocates one array
+    * of length `inner`.
+    *
+    * @param rows
+    *   the rows of `A` and of `C`, which is also the leading dimension of `C`
+    * @param cols
+    *   the columns of `B` and of `C`
+    * @param inner
+    *   the columns of `A`, equal to the rows of `B`
+    */
   def apply(
       rows: Int,
       cols: Int,
@@ -45,7 +61,7 @@ private[vecxt] object JsGemm:
         end while
       end if
 
-      if alpha != 0.0 then
+      if alpha != 0.0 && inner > 0 then
         var k = 0
         while k < inner do
           bj(k) = b(bOffset + k * bRowStride + j * bColStride)
@@ -100,7 +116,9 @@ private[vecxt] object JsGemm:
     end while
   end addColumns
 
-  /** The same update as `addColumns` for contiguous rows of `a`: one dot product per row, four rows per pass. */
+  /** The same update as `addColumns` for any strides of `a`, and meant for contiguous rows: one dot product per row,
+    * four rows per pass.
+    */
   private def addDots(
       rows: Int,
       inner: Int,
@@ -154,9 +172,18 @@ private[vecxt] object JsGemm:
   end addDots
 end JsGemm
 
-/** Float twin of [[JsGemm]]. */
+/** `Float` twin of [[JsGemm]], with the same preconditions and the same treatment of zero `alpha` and `beta`. */
 private[vecxt] object JsGemmF:
 
+  /** The `Float` form of the kernel in [[JsGemm]], with the same rules. Every intermediate sum is rounded to `Float`.
+    *
+    * @param rows
+    *   the rows of `A` and of `C`, which is also the leading dimension of `C`
+    * @param cols
+    *   the columns of `B` and of `C`
+    * @param inner
+    *   the columns of `A`, equal to the rows of `B`
+    */
   def apply(
       rows: Int,
       cols: Int,
@@ -191,7 +218,7 @@ private[vecxt] object JsGemmF:
         end while
       end if
 
-      if alpha != 0.0f then
+      if alpha != 0.0f && inner > 0 then
         var k = 0
         while k < inner do
           bj(k) = b(bOffset + k * bRowStride + j * bColStride)
@@ -246,7 +273,9 @@ private[vecxt] object JsGemmF:
     end while
   end addColumns
 
-  /** The same update as `addColumns` for contiguous rows of `a`: one dot product per row, four rows per pass. */
+  /** The same update as `addColumns` for any strides of `a`, and meant for contiguous rows: one dot product per row,
+    * four rows per pass.
+    */
   private def addDots(
       rows: Int,
       inner: Int,

@@ -41,6 +41,7 @@ import vecxt.matrixUtil.*
   * }}}
   */
 object DoubleMatrix:
+  export vecxt.DoubleMatrixGuards.*
 
   extension (d: Double)
     /** Every element multiplied by `d`, as a new matrix. The same as `m * d`.
@@ -131,6 +132,7 @@ object DoubleMatrix:
       * }}}
       */
     def +=(m: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.+=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
@@ -150,6 +152,7 @@ object DoubleMatrix:
       * }}}
       */
     def -=(m: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do
@@ -173,6 +176,7 @@ object DoubleMatrix:
       * }}}
       */
     def /=(m: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then
         var i = 0
         while i < m.raw.length do
@@ -246,12 +250,15 @@ object DoubleMatrix:
       * }}}
       */
     def *=(d: Double): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then m.raw.multInPlace(d)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = m.raw(idx) * d
         }
+      end if
+    end *=
 
     /** Subtracts `d` from every element, in place.
       *
@@ -267,12 +274,15 @@ object DoubleMatrix:
       * }}}
       */
     def -=(d: Double): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.-=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = m.raw(idx) - d
         }
+      end if
+    end -=
 
     /** Divides every element by `d`, in place. Dividing by zero gives infinities and NaN, and does not throw.
       *
@@ -283,12 +293,15 @@ object DoubleMatrix:
       * }}}
       */
     def /=(d: Double): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays./=(m.raw)(d)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = m.raw(idx) / d
         }
+      end if
+    end /=
 
     /** Every element multiplied by `n`, as a new matrix.
       *
@@ -644,12 +657,15 @@ object DoubleMatrix:
       * }}}
       */
     def `exp!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`exp!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.exp(m.raw(idx))
         }
+      end if
+    end `exp!`
 
     /** Replaces every element with its natural logarithm, in place. Zero becomes `-Infinity`, and a negative number
       * NaN.
@@ -661,12 +677,15 @@ object DoubleMatrix:
       * }}}
       */
     def `log!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`log!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.log(m.raw(idx))
         }
+      end if
+    end `log!`
 
     /** `e^x` for every element `x`, as a new matrix. This is not the matrix exponential. Above about 709.78 the result
       * is `Infinity`. For `e^x - 1` with small `x`, use `expm1`.
@@ -712,6 +731,7 @@ object DoubleMatrix:
       * }}}
       */
     def `sqrt!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`sqrt!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -763,6 +783,7 @@ object DoubleMatrix:
       * }}}
       */
     def `sin!` =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`sin!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -797,6 +818,7 @@ object DoubleMatrix:
       * }}}
       */
     def `cos!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`cos!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -834,6 +856,7 @@ object DoubleMatrix:
       * }}}
       */
     def `tan!` =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.doublearrays.`tan!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -902,8 +925,8 @@ object DoubleMatrix:
     ): Matrix[Double] =
       val whichDim = dim.asInt
       val newShape = m.shape match
-        case (r, c) if whichDim == 1 => (r, 1)
-        case (r, c) if whichDim == 0 => (1, c)
+        case (r, _) if whichDim == 1 => (r, 1)
+        case (_, c) if whichDim == 0 => (1, c)
         case _                       => throw InvalidDimensionException(whichDim)
 
       val newArr = new Array[Double](newShape._1 * newShape._2)

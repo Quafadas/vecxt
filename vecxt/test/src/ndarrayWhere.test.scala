@@ -95,4 +95,51 @@ class NDArrayWhereSuite extends FunSuite:
     val result = where(at, 1.0, 0.0)
     assertEquals(result.isColMajor, true)
 
+  // ── values of different types ─────────────────────────────────────────────
+
+  private val sameType = "where needs values of the same type"
+
+  test("where does not compile for a number of another type than the array"):
+    val mask = NDArray(Array(false, true), Array(2))
+    val a = NDArray(Array(1.0, 2.0), Array(2))
+    val f = NDArray(Array(1.0f, 2.0f), Array(2))
+    assertEquals(where(mask, 0.0, a).toArray.toSeq, Seq(1.0, 0.0))
+    assertEquals(where(mask, 2.0f, f).toArray.toSeq, Seq(1.0f, 2.0f))
+    assert(compileErrors("where(mask, 0, a)").contains(sameType))
+    assert(compileErrors("where(mask, 2.0, f)").contains(sameType))
+    assert(compileErrors("where(mask, f, 2.0)").contains(sameType))
+
+  test("where does not compile for arrays of different element types"):
+    val mask = NDArray(Array(false, true), Array(2))
+    val a = NDArray(Array(1.0, 2.0), Array(2))
+    // `f` and `i` are used only inside `compileErrors`, so the compiler calls them unused.
+    val f = NDArray(Array(1.0f, 2.0f), Array(2))
+    val i = NDArray(Array(1, 2), Array(2))
+    assertEquals(where(mask, a, a).toArray.toSeq, Seq(1.0, 2.0))
+    assert(compileErrors("where(mask, a, f)").contains(sameType))
+    assert(compileErrors("where(mask, i, a)").contains(sameType))
+
+  test("where does not compile for two numbers of different types"):
+    val mask = NDArray(Array(false, true), Array(2))
+    assertEquals(where(mask, 1.0, 2.0).toArray.toSeq, Seq(2.0, 1.0))
+    assert(compileErrors("where(mask, 1.0, 2)").contains(sameType))
+    assert(compileErrors("where(mask, 1, 2.0)").contains(sameType))
+
+  test("where converts an Int literal when the element type is known"):
+    val mask = NDArray(Array(false, true), Array(2))
+    val a = NDArray(Array(1.0, 2.0), Array(2))
+    val expected: NDArray[Double] = where(mask, 1, 2)
+    assertEquals(expected.toArray.toSeq, Seq(2.0, 1.0))
+    assertEquals(where[Double](mask, 1.0, 2).toArray.toSeq, Seq(2.0, 1.0))
+    assertEquals(where[Double](mask, 0, a).toArray.toSeq, Seq(1.0, 0.0))
+    assertEquals(where(mask, a, 0).toArray.toSeq, Seq(0.0, 2.0))
+
+  test("where works for a generic element type, and for elements that are not numbers"):
+    def pick[T: scala.reflect.ClassTag](mask: NDArray[Boolean], x: T, y: T): Seq[T] =
+      where(mask, x, y).toArray.toSeq
+    val mask = NDArray(Array(false, true), Array(2))
+    assertEquals(pick(mask, 1.0, 2.0), Seq(2.0, 1.0))
+    assertEquals(where(mask, "a", "b").toArray.toSeq, Seq("b", "a"))
+    assertEquals(where(mask, true, false).toArray.toSeq, Seq(false, true))
+
 end NDArrayWhereSuite

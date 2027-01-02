@@ -1,7 +1,6 @@
 package vecxt
 
 import scala.compiletime.error
-import scala.reflect.ClassTag
 
 import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
@@ -9,9 +8,7 @@ import vecxt.annotations.Thin
 import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.FloatVector
-import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 import jdk.incubator.vector.VectorOperators
 import jdk.incubator.vector.VectorSpecies
@@ -22,12 +19,8 @@ object JsNativeFloatArrays
 
 object floatarrays:
 
-  private final val spi: VectorSpecies[Integer] = IntVector.SPECIES_PREFERRED
   private final val spf: VectorSpecies[java.lang.Float] = FloatVector.SPECIES_PREFERRED
-  private final val spb: VectorSpecies[java.lang.Byte] = ByteVector.SPECIES_PREFERRED
   private final val spfl: Int = spf.length()
-  private final val spbl: Int = spb.length()
-  private final val spil: Int = spi.length()
 
   extension (vec: Array[Array[Double]])
     @HotPath
@@ -449,51 +442,58 @@ object floatarrays:
       vec.`clampFloatOp!`(VectorOperators.GT, ceil)
 
     private inline def `clampFloatOp!`(inline op: VectorOperators.Comparison, inline initial: Float): Unit =
-      var i = 0
-      val vecAcc = FloatVector.broadcast(spf, initial)
-      val n = vec.length
-      val bound = spf.loopBound(n)
+      // A NaN bound gives NaN, as in NumPy. The vector comparison is false for it, so it would ignore the bound.
+      if initial != initial then java.util.Arrays.fill(vec, Float.NaN)
+      else
+        var i = 0
+        val vecAcc = FloatVector.broadcast(spf, initial)
+        val n = vec.length
+        val bound = spf.loopBound(n)
 
-      while i < bound do
-        val values = FloatVector.fromArray(spf, vec, i)
-        val mask = values.compare(op, initial)
-        values.blend(vecAcc, mask).intoArray(vec, i)
-        i += spfl
-      end while
+        while i < bound do
+          val values = FloatVector.fromArray(spf, vec, i)
+          val mask = values.compare(op, initial)
+          values.blend(vecAcc, mask).intoArray(vec, i)
+          i += spfl
+        end while
 
-      while i < n do
-        vec(i) = inline op match
-          case VectorOperators.LT => Math.max(initial, vec(i))
-          case VectorOperators.GT => Math.min(initial, vec(i))
-          case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
-        i += 1
-      end while
-
+        while i < n do
+          vec(i) = inline op match
+            case VectorOperators.LT => Math.max(initial, vec(i))
+            case VectorOperators.GT => Math.min(initial, vec(i))
+            case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
+          i += 1
+        end while
+      end if
     end `clampFloatOp!`
 
     @HotPath
     @AllocFree
     def `clamp!`(floor: Float, ceil: Float): Unit =
-      var i = 0
-      val vecCeil = FloatVector.broadcast(spf, ceil)
-      val vecFloor = FloatVector.broadcast(spf, floor)
+      // A NaN bound gives NaN, as in NumPy. The comparisons below are false for it, so they would ignore that bound.
+      if floor != floor || ceil != ceil then java.util.Arrays.fill(vec, Float.NaN)
+      else
+        var i = 0
+        val vecCeil = FloatVector.broadcast(spf, ceil)
+        val vecFloor = FloatVector.broadcast(spf, floor)
 
-      val bound = spf.loopBound(vec.length)
-      while i < bound do
-        val values = FloatVector.fromArray(spf, vec, i)
-        val maskGt = values.compare(VectorOperators.GT, vecCeil)
-        val maskLt = values.compare(VectorOperators.LT, vecFloor)
-        // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
-        // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
-        values.blend(vecCeil, maskGt).blend(vecFloor, maskLt).intoArray(vec, i)
-        i += spfl
-      end while
+        val bound = spf.loopBound(vec.length)
+        while i < bound do
+          val values = FloatVector.fromArray(spf, vec, i)
+          // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
+          val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
+          // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
+          // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
+          raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
+          i += spfl
+        end while
 
-      while i < vec.length do
-        vec(i) = if vec(i) > ceil then ceil else if vec(i) < floor then floor else vec(i)
-        i += 1
-      end while
-
+        while i < vec.length do
+          val raised = if vec(i) < floor then floor else vec(i)
+          vec(i) = if raised > ceil then ceil else raised
+          i += 1
+        end while
+      end if
     end `clamp!`
 
     @Thin
@@ -798,8 +798,11 @@ object floatarrays:
       blas.sdot(vec.length, vec, 1, v1, 1)
     end dot
 
+    /** The Euclidean norm. The squares are added up in `Double`, so they do not overflow. BLAS's `snrm2` adds them up
+      * in `Float`. It is a few ns faster for short arrays, and takes twice as long for large ones.
+      */
     @Thin
-    def norm: Float = blas.snrm2(vec.length, vec, 1)
+    def norm: Float = Math.sqrt(RunReductions.sumSqDev(vec, 0, vec.length, 1, 0.0)).toFloat
 
     @HotPath
     def increments: Array[Float] =
@@ -819,7 +822,8 @@ object floatarrays:
         out(i) = vec(i) - vec(i - 1)
         i = i + 1
       end while
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       out
     end increments
 
@@ -1212,6 +1216,7 @@ object floatarrays:
 
     /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass. */
     def covariance(thatVector: Array[Float]): Float =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spf
@@ -1250,7 +1255,7 @@ object floatarrays:
         i += 1
       end while
 
-      (cv / (n - 1)).toFloat
+      (cv / VarianceMode.denominator(n, VarianceMode.Sample)).toFloat
     end covariance
 
     /** Pearson's r, two-pass, in `Double`; see the `doublearrays` twin for why two-pass.
@@ -1326,7 +1331,7 @@ object floatarrays:
 
     def elementRanks: Array[Float] = ElementRanks(vec)
 
-    def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
+    def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
       val out = new Array[Float](n * m)

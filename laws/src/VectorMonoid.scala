@@ -1,7 +1,6 @@
 package vecxt.laws
 
 import cats.kernel.Monoid
-import cats.kernel.Semigroup
 
 /** A Monoid for Array[A] scoped to a specific dimension.
   *
@@ -43,7 +42,7 @@ object VectorMonoid:
     * @param bc
     *   BoundsCheck control for dimension validation
     */
-  def forDimension[A: Semigroup](dim: Dimension)(
+  def forDimension[A](dim: Dimension)(
       emptyFn: => Array[A],
       combineFn: (Array[A], Array[A]) => Array[A]
   ): VectorMonoid[A] =
