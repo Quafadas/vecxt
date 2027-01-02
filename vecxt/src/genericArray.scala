@@ -4,6 +4,16 @@ import scala.reflect.ClassTag
 
 /** Length and constant-fill for an array whose element type is abstract, without the stdlib's boxing paths.
   *
+  * {{{
+  * import scala.reflect.ClassTag
+  *
+  * // In generic code like this, `xs.length` and `Array.fill` would go through the slower paths.
+  * def like[A: ClassTag](xs: Array[A], value: A): Array[A] =
+  *   vecxt.genericArray.filled(vecxt.genericArray.length(xs), value)
+  *
+  * like(Array(1.0, 2.0, 3.0), 0.5) // => [0.5, 0.5, 0.5]
+  * }}}
+  *
   * Exists because the two obvious spellings are both wrong, in ways bytecode check C6b (vecxt/issues/105) was written
   * to catch:
   *
@@ -25,6 +35,17 @@ import scala.reflect.ClassTag
   */
 object genericArray:
 
+  /** The number of elements of an array of any type.
+    *
+    * {{{
+    * vecxt.genericArray.length(Array(1.0, 2.0, 3.0)) // => 3
+    * vecxt.genericArray.length(Array("a", "b")) // => 2
+    * vecxt.genericArray.length(null) // throws NullPointerException
+    * }}}
+    *
+    * @throws java.lang.NullPointerException
+    *   if `arr` is null
+    */
   def length(arr: Array[?]): Int =
     (arr: Any) match
       case a: Array[Double]  => a.length
@@ -41,7 +62,15 @@ object genericArray:
   end length
 
   /** A new `Array[A]` of length `n` with every element `value`. Equivalent to `Array.fill(n)(value)` for a value that
-    * is evaluated once.
+    * is evaluated once, so if `A` is a mutable reference type, every element is the same object.
+    *
+    * {{{
+    * vecxt.genericArray.filled(3, 1.5) // => [1.5, 1.5, 1.5]
+    * vecxt.genericArray.filled(2, "a") // => [a, a]
+    * }}}
+    *
+    * A negative `n` throws `NegativeArraySizeException`, except on JS, where it is undefined behaviour. `Array.fill`
+    * gives an empty array for it instead.
     */
   def filled[A](n: Int, value: A)(using ct: ClassTag[A]): Array[A] =
     val out = ct.newArray(n)

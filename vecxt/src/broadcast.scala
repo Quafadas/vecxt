@@ -145,13 +145,20 @@ object broadcast:
       * row // => [100, 2, 3]
       * }}}
       *
-      * `targetShape` must have positive dimensions. A dimension of 0 or less is currently accepted where `arr` has size
-      * 1 or no axis.
+      * As in numpy, an axis of size 1 can also be stretched to size 0, which gives an array without elements.
+      *
+      * {{{
+      * NDArray.scalar(7).broadcastTo(Array(0, 2)).numel // => 0
+      * NDArray.scalar(7).broadcastTo(Array(-1, 2)) // throws InvalidNDArray
+      * NDArray.scalar(7).broadcastTo(Array(70000, 70000)) // throws InvalidNDArray
+      * }}}
       *
       * @param targetShape
       *   the shape of the result, which must have at least as many axes as `arr`
       * @throws vecxt.broadcast.BroadcastException
       *   if the shapes are incompatible
+      * @throws vecxt.InvalidNDArray
+      *   if the shapes are compatible, but `targetShape` has a negative dimension or more than `Int.MaxValue` elements
       */
     def broadcastTo(targetShape: Array[Int]): NDArray[A] =
       if sameShape(arr.shape, targetShape) then arr
@@ -194,6 +201,8 @@ object broadcast:
     *
     * @throws vecxt.broadcast.BroadcastException
     *   if the shapes are incompatible
+    * @throws vecxt.InvalidNDArray
+    *   if the common shape has more than `Int.MaxValue` elements
     */
   def broadcastPair[A](a: NDArray[A], b: NDArray[A]): (NDArray[A], NDArray[A]) =
     val outShape = broadcastShape(a.shape, b.shape)
