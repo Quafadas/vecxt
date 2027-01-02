@@ -69,7 +69,7 @@ trait VecxtPublishModule extends PublishModule, ScalaModule, ScalafixModule:
   //   V.narr
   // )
 
-  override def scalacOptions = super.scalacOptions() ++ Seq("-Wunused:imports")
+  override def scalacOptions = super.scalacOptions() ++ Seq("-Wunused:all")
 
   override def pomSettings = Task {
     PomSettings(

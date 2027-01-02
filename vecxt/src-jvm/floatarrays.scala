@@ -1,7 +1,6 @@
 package vecxt
 
 import scala.compiletime.error
-import scala.reflect.ClassTag
 
 import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
@@ -9,9 +8,7 @@ import vecxt.annotations.Thin
 import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.FloatVector
-import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 import jdk.incubator.vector.VectorOperators
 import jdk.incubator.vector.VectorSpecies
@@ -31,7 +28,8 @@ object JsNativeFloatArrays
   *
   * The loops use the Vector API. Reductions such as [[sum]] accumulate in `Float`, over several partial results whose
   * number depends on the vector width of the machine. The last digits can therefore differ between machines, and from
-  * JS and Native, which accumulate in `Double`. Where that matters, convert to `Array[Double]` first.
+  * JS and Native, which accumulate in `Double`. Where that matters, convert to `Array[Double]` first. [[norm]]
+  * accumulates in `Double` here too.
   *
   * {{{
   * val v = Array[Float](1, 2, 3)
@@ -43,12 +41,8 @@ object JsNativeFloatArrays
   */
 object floatarrays:
 
-  private final val spi: VectorSpecies[Integer] = IntVector.SPECIES_PREFERRED
   private final val spf: VectorSpecies[java.lang.Float] = FloatVector.SPECIES_PREFERRED
-  private final val spb: VectorSpecies[java.lang.Byte] = ByteVector.SPECIES_PREFERRED
   private final val spfl: Int = spf.length()
-  private final val spbl: Int = spb.length()
-  private final val spil: Int = spi.length()
 
   extension (vec: Array[Array[Double]])
     /** Adds the rows together, giving one total per column.
@@ -783,8 +777,7 @@ object floatarrays:
 
     /** Raises every element below `floor` to `floor`, so that `floor` is the smallest value left.
       *
-      * NaN elements stay NaN. A NaN `floor` is not supported: currently most elements ignore it, but those in the
-      * scalar tail of the loop become NaN.
+      * A NaN element stays NaN, and a NaN `floor` makes every element NaN.
       *
       * {{{
       * Array[Float](1, 5, 3).clampMin(2f) // => [2.0, 5.0, 3.0]
@@ -827,8 +820,7 @@ object floatarrays:
 
     /** Lowers every element above `ceil` to `ceil`, so that `ceil` is the largest value left.
       *
-      * NaN elements stay NaN. A NaN `ceil` is not supported: currently most elements ignore it, but those in the scalar
-      * tail of the loop become NaN.
+      * A NaN element stays NaN, and a NaN `ceil` makes every element NaN.
       *
       * {{{
       * Array[Float](1, 5, 3).clampMax(4f) // => [1.0, 4.0, 3.0]
@@ -874,26 +866,29 @@ object floatarrays:
       * `GT`; anything else is a compile error.
       */
     private inline def `clampFloatOp!`(inline op: VectorOperators.Comparison, inline initial: Float): Unit =
-      var i = 0
-      val vecAcc = FloatVector.broadcast(spf, initial)
-      val n = vec.length
-      val bound = spf.loopBound(n)
+      // A NaN bound gives NaN, as in NumPy. The vector comparison is false for it, so it would ignore the bound.
+      if initial != initial then java.util.Arrays.fill(vec, Float.NaN)
+      else
+        var i = 0
+        val vecAcc = FloatVector.broadcast(spf, initial)
+        val n = vec.length
+        val bound = spf.loopBound(n)
 
-      while i < bound do
-        val values = FloatVector.fromArray(spf, vec, i)
-        val mask = values.compare(op, initial)
-        values.blend(vecAcc, mask).intoArray(vec, i)
-        i += spfl
-      end while
+        while i < bound do
+          val values = FloatVector.fromArray(spf, vec, i)
+          val mask = values.compare(op, initial)
+          values.blend(vecAcc, mask).intoArray(vec, i)
+          i += spfl
+        end while
 
-      while i < n do
-        vec(i) = inline op match
-          case VectorOperators.LT => Math.max(initial, vec(i))
-          case VectorOperators.GT => Math.min(initial, vec(i))
-          case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
-        i += 1
-      end while
-
+        while i < n do
+          vec(i) = inline op match
+            case VectorOperators.LT => Math.max(initial, vec(i))
+            case VectorOperators.GT => Math.min(initial, vec(i))
+            case _                  => error("clampFloatOp! only supports VectorOperators.LT and VectorOperators.GT")
+          i += 1
+        end while
+      end if
     end `clampFloatOp!`
 
     /** Limits every element to the range from `floor` to `ceil`, in place. See [[clamp]] for NaN and for bounds in the
@@ -908,35 +903,40 @@ object floatarrays:
     @HotPath
     @AllocFree
     def `clamp!`(floor: Float, ceil: Float): Unit =
-      var i = 0
-      val vecCeil = FloatVector.broadcast(spf, ceil)
-      val vecFloor = FloatVector.broadcast(spf, floor)
+      // A NaN bound gives NaN, as in NumPy. The comparisons below are false for it, so they would ignore that bound.
+      if floor != floor || ceil != ceil then java.util.Arrays.fill(vec, Float.NaN)
+      else
+        var i = 0
+        val vecCeil = FloatVector.broadcast(spf, ceil)
+        val vecFloor = FloatVector.broadcast(spf, floor)
 
-      val bound = spf.loopBound(vec.length)
-      while i < bound do
-        val values = FloatVector.fromArray(spf, vec, i)
-        val maskGt = values.compare(VectorOperators.GT, vecCeil)
-        val maskLt = values.compare(VectorOperators.LT, vecFloor)
-        // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
-        // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
-        values.blend(vecCeil, maskGt).blend(vecFloor, maskLt).intoArray(vec, i)
-        i += spfl
-      end while
+        val bound = spf.loopBound(vec.length)
+        while i < bound do
+          val values = FloatVector.fromArray(spf, vec, i)
+          // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
+          val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
+          // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
+          // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
+          raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
+          i += spfl
+        end while
 
-      while i < vec.length do
-        vec(i) = if vec(i) > ceil then ceil else if vec(i) < floor then floor else vec(i)
-        i += 1
-      end while
-
+        while i < vec.length do
+          val raised = if vec(i) < floor then floor else vec(i)
+          vec(i) = if raised > ceil then ceil else raised
+          i += 1
+        end while
+      end if
     end `clamp!`
 
     /** Limits every element to the range from `floor` to `ceil`, both included.
       *
-      * `floor` must not be greater than `ceil`. This is not checked, and currently an element between the two becomes
-      * `floor` or `ceil` depending on its position. NaN elements stay NaN, and a NaN bound has no effect.
+      * If `floor` is greater than `ceil`, every element becomes `ceil`, as in NumPy. A NaN element stays NaN, and a NaN
+      * bound makes every element NaN.
       *
       * {{{
       * Array[Float](1, 5, 3).clamp(2f, 4f) // => [2.0, 4.0, 3.0]
+      * Array[Float](1, 5, 3).clamp(4f, 2f) // => [2.0, 2.0, 2.0]
       * }}}
       */
     @Thin
@@ -1423,15 +1423,18 @@ object floatarrays:
 
     /** The Euclidean (L2) norm: the square root of the sum of the squares. An empty array gives 0.
       *
-      * The squares are added in `Float`. Currently they overflow to infinity when elements exceed about 1.8e19, and
-      * vanish when all are tiny, even where the norm itself would fit.
+      * The squares are added up in `Double`, so the result is finite whenever the norm itself fits in a `Float`.
       *
       * {{{
       * Array[Float](3, 4).norm // => 5.0
+      * Array[Float](3e30f, 4e30f).norm.isInfinite // => false
       * }}}
+      *
+      * Not BLAS's `snrm2`, which adds the squares up in `Float`. That is a few ns faster for short arrays, but takes
+      * twice as long for large ones.
       */
     @Thin
-    def norm: Float = blas.snrm2(vec.length, vec, 1)
+    def norm: Float = Math.sqrt(RunReductions.sumSqDev(vec, 0, vec.length, 1, 0.0)).toFloat
 
     /** The first element, followed by the difference between each element and the one before it. It undoes [[cumsum]],
       * up to rounding.
@@ -1439,11 +1442,8 @@ object floatarrays:
       * {{{
       * Array[Float](5, 7, 4).increments // => [5.0, 2.0, -3.0]
       * Array[Float](5, 2, -3).cumsum // => [5.0, 7.0, 4.0]
-      * Array.empty[Float].increments // throws ArrayIndexOutOfBoundsException
+      * Array.empty[Float].increments // => []
       * }}}
-      *
-      * @throws java.lang.ArrayIndexOutOfBoundsException
-      *   if the array is empty
       */
     @HotPath
     def increments: Array[Float] =
@@ -1463,7 +1463,8 @@ object floatarrays:
         out(i) = vec(i) - vec(i - 1)
         i = i + 1
       end while
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       out
     end increments
 
@@ -2115,19 +2116,24 @@ object floatarrays:
 
     /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass.
       *
-      * It divides by `n - 1`, whereas [[variance]] divides by `n` unless told otherwise. A single element gives NaN.
+      * It divides by `n - 1`, whereas [[variance]] divides by `n` unless told otherwise. Fewer than two elements give
+      * NaN.
       *
-      * Currently the lengths are not checked. If `thatVector` is longer, the result is wrong, because its mean includes
-      * the extra elements. If it is shorter, an `ArrayIndexOutOfBoundsException` is thrown. The means and the
-      * deviations are in `Float`, so the result can also be far off when a mean is large compared with the spread.
+      * Currently the means and the deviations are in `Float`, so the result can be far off when a mean is large
+      * compared with the spread. Convert to `Array[Double]` in that case.
       *
       * {{{
       * val v = Array[Float](1, 3, 5)
       * v.covariance(Array[Float](2, 4, 9)) // => 7.0
       * v.covariance(v) == v.variance(VarianceMode.Sample) // => true
+      * v.covariance(Array[Float](2, 4)) // throws VectorDimensionMismatch
       * }}}
+      *
+      * @throws vecxt.VectorDimensionMismatch
+      *   if the lengths differ
       */
     def covariance(thatVector: Array[Float]): Float =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spf
@@ -2166,7 +2172,7 @@ object floatarrays:
         i += 1
       end while
 
-      (cv / (n - 1)).toFloat
+      (cv / VarianceMode.denominator(n, VarianceMode.Sample)).toFloat
     end covariance
 
     /** Pearson's correlation coefficient, between -1 and 1 up to rounding. NaN if either array is constant, is empty,
@@ -2298,7 +2304,7 @@ object floatarrays:
       * m.shape // => (2, 3)
       * }}}
       */
-    def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
+    def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
       val out = new Array[Float](n * m)

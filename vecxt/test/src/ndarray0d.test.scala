@@ -85,9 +85,9 @@ class NDArray0DSuite extends FunSuite:
     assertClose(arr.scalar, 7.5)
   }
 
-  test("0-d apply(Array()) returns value") {
+  test("0-d at(Array()) returns value") {
     val arr = NDArray.scalar(2.0)
-    assertClose(arr(Array.emptyIntArray), 2.0)
+    assertClose(arr.at(Array.emptyIntArray), 2.0)
   }
 
   test("0-d apply(0) throws rank mismatch") {
@@ -103,9 +103,9 @@ class NDArray0DSuite extends FunSuite:
     assertClose(arr.data(0), 99.0)
   }
 
-  test("0-d update(Array(), v) writes value") {
+  test("0-d setAt(Array(), v) writes value") {
     val arr = NDArray.scalar(1.0)
-    arr(Array.emptyIntArray) = 42.0
+    arr.setAt(Array.emptyIntArray, 42.0)
     assertClose(arr.data(0), 42.0)
   }
 

@@ -1,5 +1,5 @@
 package vecxt
-import scala.math.Ordering
+
 import scala.reflect.ClassTag
 
 import vecxt.matrix.Matrix
@@ -361,10 +361,10 @@ trait JsNativeDoubleArrays:
       end while
     end *=
 
-    def outer(other: Array[Double])(using ClassTag[Double]): Matrix[Double] =
+    def outer(other: Array[Double]): Matrix[Double] =
       val n = vec.length
       val m = other.length
-      val out: Array[Double] = Array.ofDim[Double](n * m)
+      val out = new Array[Double](n * m)
 
       var i = 0
       while i < n do

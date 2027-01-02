@@ -90,12 +90,9 @@ val result = sumVectors(vectors)
 You can test custom vector operations by creating your own VectorMonoid instances:
 
 ```scala
-import cats.kernel.Semigroup
 import vecxt.laws.{Dimension, VectorCommutativeMonoid}
 
-
 def customVectorMonoid(using dim: Dimension): VectorCommutativeMonoid[Double] =
-  given Semigroup[Double] = Semigroup.instance[Double](_ + _)
   VectorCommutativeMonoid.forDimension(dim)(
     emptyFn = Array.fill(dim.size)(0.0),
     combineFn = (x, y) => {
@@ -107,7 +104,7 @@ def customVectorMonoid(using dim: Dimension): VectorCommutativeMonoid[Double] =
         i += 1
       result
     }
-  )(using Semigroup[Double])
+  )
 ```
 
 Then test it with discipline:

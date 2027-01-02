@@ -33,21 +33,6 @@ class FloatMatrixJvmSuite extends FunSuite:
     end while
   end assertFloatMatrixEquals
 
-  private def assertDoubleMatrixEquals(actual: Matrix[Double], expected: Matrix[Double])(implicit
-      loc: munit.Location
-  ): Unit =
-    assertEquals(actual.shape, expected.shape, "matrix shape mismatch")
-    var row = 0
-    while row < actual.rows do
-      var col = 0
-      while col < actual.cols do
-        assertEqualsDouble(actual(row, col), expected(row, col), tolerance, clue = s"at ($row, $col)")
-        col += 1
-      end while
-      row += 1
-    end while
-  end assertDoubleMatrixEquals
-
   private def assertBooleanMatrixEquals(actual: Matrix[Boolean], expected: Matrix[Boolean])(implicit
       loc: munit.Location
   ): Unit =

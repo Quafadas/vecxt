@@ -3,9 +3,32 @@ package vecxt
 /** Scalar reductions of `len` elements starting at `from`, `step` apart, shared by every platform.
   *
   * Four independent accumulators, for the reason given on `doublearrays.sumSIMD`. `Float` accumulates in `Double`.
+  *
+  * In every method, element `i` of the run is `data(from + i * step)`. `step` may be negative, or 0 to repeat one
+  * element. Nothing is checked, so the caller must make sure the whole run is inside the array. With `len` 0 each
+  * returns the starting value of its reduction: 0 for a sum, 1 for a product, and the lowest or highest value of the
+  * type for `max` and `min`.
+  *
+  * The result of a floating-point sum or product can differ in the last bits from adding the elements in order.
+  *
+  * These are what an `NDArray` view that is not adjacent in memory is reduced with:
+  *
+  * {{{
+  * val a = NDArray.fromArray(Array(1.0, 2.0, 3.0, 4.0, 5.0))
+  * val everyOther = a(4 to 0 by -2)
+  * everyOther // => [5.0, 3.0, 1.0]
+  * everyOther.sum // => 9.0
+  * everyOther.max // => 5.0
+  * }}}
   */
 private[vecxt] object StridedReductions:
 
+  /** Folds the run into four accumulators in turn, merges them, then folds in the last `len % 4` elements.
+    *
+    * `initial` is used four times, so it must be neutral for `merge`. `f` and `merge` must be associative and
+    * commutative, or nearly so, as in floating point. `inline` for the concrete element type and to avoid allocating
+    * closures.
+    */
   private inline def fold4[A, B](data: Array[A], from: Int, len: Int, step: Int, inline initial: B)(
       inline f: (B, A) => B,
       inline merge: (B, B) => B
@@ -34,17 +57,23 @@ private[vecxt] object StridedReductions:
     t
   end fold4
 
+  /** Sum of the run. 0 if it is empty. */
   def sum(data: Array[Double], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, 0.0)((acc, x) => acc + x, _ + _)
 
+  /** Product of the run. 1 if it is empty. */
   def product(data: Array[Double], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, 1.0)((acc, x) => acc * x, _ * _)
 
-  /** Sum of squared deviations from `μ`. */
+  /** Sum of squared deviations from `μ`. With `μ` 0 this is the sum of squares.
+    *
+    * The squares overflow to infinity for deviations above about 1e154, and vanish below about 1e-162.
+    */
   def sumSqDev(data: Array[Double], from: Int, len: Int, step: Int, μ: Double): Double =
     fold4(data, from, len, step, 0.0)((acc, x) => acc + (x - μ) * (x - μ), _ + _)
 
-  /** Four accumulators, as in `fold4`. */
+  /** Sum of products of two runs of `len` elements, each with its own start and step. Four accumulators, as in `fold4`.
+    */
   def dot(a: Array[Double], fromA: Int, stepA: Int, b: Array[Double], fromB: Int, stepB: Int, len: Int): Double =
     var a0 = 0.0
     var a1 = 0.0
@@ -74,40 +103,55 @@ private[vecxt] object StridedReductions:
   end dot
 
   // `x <= acc` is false when either is NaN, so a NaN element is taken, and `acc != acc` then keeps it.
+  /** Maximum of the run, or NaN if any element is NaN. Negative infinity if it is empty.
+    *
+    * `0.0` and `-0.0` count as equal, so it can return either, unlike `Math.max`, which prefers `0.0`.
+    */
   def max(data: Array[Double], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, Double.NegativeInfinity)(
       (acc, x) => if x <= acc || acc != acc then acc else x,
       (acc, x) => if x <= acc || acc != acc then acc else x
     )
 
+  /** Minimum of the run, or NaN if any element is NaN. Positive infinity if it is empty.
+    *
+    * `0.0` and `-0.0` count as equal, so it can return either, unlike `Math.min`, which prefers `-0.0`.
+    */
   def min(data: Array[Double], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, Double.PositiveInfinity)(
       (acc, x) => if x >= acc || acc != acc then acc else x,
       (acc, x) => if x >= acc || acc != acc then acc else x
     )
 
+  /** Sum of the run, added up in `Double` and not rounded to `Float`. */
   def sum(data: Array[Float], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, 0.0)((acc, x) => acc + x.toDouble, _ + _)
 
+  /** Product of the run, multiplied up in `Double` and not rounded to `Float`. */
   def product(data: Array[Float], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, 1.0)((acc, x) => acc * x.toDouble, _ * _)
 
-  /** Sum of squared deviations from `μ`. */
+  /** Sum of squared deviations from `μ`, computed in `Double`, so the squares of `Float`s cannot overflow. */
   def sumSqDev(data: Array[Float], from: Int, len: Int, step: Int, μ: Double): Double =
     fold4(data, from, len, step, 0.0)((acc, x) => acc + (x.toDouble - μ) * (x.toDouble - μ), _ + _)
 
+  /** Maximum of the run, or NaN if any element is NaN. Negative infinity if it is empty. Signed zeros as for `Double`.
+    */
   def max(data: Array[Float], from: Int, len: Int, step: Int): Float =
     fold4(data, from, len, step, Float.NegativeInfinity)(
       (acc, x) => if x <= acc || acc != acc then acc else x,
       (acc, x) => if x <= acc || acc != acc then acc else x
     )
 
+  /** Minimum of the run, or NaN if any element is NaN. Positive infinity if it is empty. Signed zeros as for `Double`.
+    */
   def min(data: Array[Float], from: Int, len: Int, step: Int): Float =
     fold4(data, from, len, step, Float.PositiveInfinity)(
       (acc, x) => if x >= acc || acc != acc then acc else x,
       (acc, x) => if x >= acc || acc != acc then acc else x
     )
 
+  /** Sum of the run. Wraps around if it does not fit in an `Int`: see [[sumInDouble]]. */
   def sum(data: Array[Int], from: Int, len: Int, step: Int): Int =
     fold4(data, from, len, step, 0)(_ + _, _ + _)
 
@@ -115,15 +159,19 @@ private[vecxt] object StridedReductions:
   def sumInDouble(data: Array[Int], from: Int, len: Int, step: Int): Double =
     fold4(data, from, len, step, 0.0)((acc, x) => acc + x.toDouble, _ + _)
 
+  /** Product of the run. Wraps around if it does not fit in an `Int`. */
   def product(data: Array[Int], from: Int, len: Int, step: Int): Int =
     fold4(data, from, len, step, 1)(_ * _, _ * _)
 
+  /** Maximum of the run. `Int.MinValue` if it is empty. */
   def max(data: Array[Int], from: Int, len: Int, step: Int): Int =
     fold4(data, from, len, step, Int.MinValue)(Math.max(_, _), Math.max(_, _))
 
+  /** Minimum of the run. `Int.MaxValue` if it is empty. */
   def min(data: Array[Int], from: Int, len: Int, step: Int): Int =
     fold4(data, from, len, step, Int.MaxValue)(Math.min(_, _), Math.min(_, _))
 
+  /** The number of elements of the run that are `true`. */
   def countTrue(data: Array[Boolean], from: Int, len: Int, step: Int): Int =
     var count = 0
     var p = from
@@ -137,7 +185,7 @@ private[vecxt] object StridedReductions:
     count
   end countTrue
 
-  /** Whether any element equals `value`. */
+  /** Whether any element equals `value`. Stops at the first that does. `false` if the run is empty. */
   def contains(data: Array[Boolean], from: Int, len: Int, step: Int, value: Boolean): Boolean =
     var found = false
     var p = from
