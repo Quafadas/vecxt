@@ -31,6 +31,7 @@ import vecxt.matrixUtil.*
   *   - The methods that return a matrix currently throw if `m` has no rows or no columns.
   */
 object FloatMatrix:
+  export vecxt.FloatMatrixGuards.*
 
   extension (m: Matrix[Float])
 
@@ -81,6 +82,7 @@ object FloatMatrix:
       * }}}
       */
     def /=(n: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays./=(m.raw)(n)
       else
         m.layout.foreach2D { (i, j) =>
@@ -341,12 +343,15 @@ object FloatMatrix:
       */
     @targetName("floatMatrixExpInPlace")
     def `exp!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`exp!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.exp(m.raw(idx)).toFloat
         }
+      end if
+    end `exp!`
 
     /** Replaces every element with its natural logarithm, in place. See [[log]] for zero and negative elements.
       *
@@ -358,12 +363,15 @@ object FloatMatrix:
       */
     @targetName("floatMatrixLogInPlace")
     def `log!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`log!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.log(m.raw(idx)).toFloat
         }
+      end if
+    end `log!`
 
     /** `e` to the power of each element, as a new matrix. This is not the matrix exponential. It overflows to infinity
       * above about 88.7.
@@ -410,6 +418,7 @@ object FloatMatrix:
       */
     @targetName("floatMatrixSqrtInPlace")
     def `sqrt!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`sqrt!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -465,6 +474,7 @@ object FloatMatrix:
       */
     @targetName("floatMatrixSinInPlace")
     def `sin!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`sin!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -502,6 +512,7 @@ object FloatMatrix:
       */
     @targetName("floatMatrixCosInPlace")
     def `cos!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`cos!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -539,6 +550,7 @@ object FloatMatrix:
       */
     @targetName("floatMatrixTanInPlace")
     def `tan!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`tan!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
