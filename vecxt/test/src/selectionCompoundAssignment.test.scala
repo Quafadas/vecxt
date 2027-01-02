@@ -121,6 +121,15 @@ class SelectionCompoundAssignmentSuite extends FunSuite:
     checkMatrix[Float](_ + 1f, (x, k) => x / (k + 2f))((m, r, c, i, j) => mat(i, j)(_ + 2f)(m(r, c) /= _))
   }
 
+  test("Matrix[Int]") {
+    checkMatrix[Int](_ + 1, (x, _) => x + 3)((m, r, c, _, _) => m(r, c) += 3)
+    checkMatrix[Int](_ + 1, (x, _) => x - 3)((m, r, c, _, _) => m(r, c) -= 3)
+    checkMatrix[Int](_ + 1, (x, _) => x * 3)((m, r, c, _, _) => m(r, c) *= 3)
+    checkMatrix[Int](_ + 1, (x, k) => x + (k + 2))((m, r, c, i, j) => mat(i, j)(_ + 2)(m(r, c) += _))
+    checkMatrix[Int](_ + 1, (x, k) => x - (k + 2))((m, r, c, i, j) => mat(i, j)(_ + 2)(m(r, c) -= _))
+    checkMatrix[Int](_ + 1, (x, k) => x * (k + 2))((m, r, c, i, j) => mat(i, j)(_ + 2)(m(r, c) *= _))
+  }
+
   test("NDArray[Double]") {
     checkNDArray[Double](_ + 1.0, (x, _) => x + 3.0)((a, r, c, _, _) => a(r, c) += 3.0)
     checkNDArray[Double](_ + 1.0, (x, _) => x - 3.0)((a, r, c, _, _) => a(r, c) -= 3.0)
@@ -257,6 +266,12 @@ class SelectionCompoundAssignmentSuite extends FunSuite:
     assert(!typeChecks("2.0 += m(Array(0, 2), ::)"))
     assert(typeCheckErrors("2.0 *= s").exists(_.message.contains("may be a copy")))
     assert(!typeChecks("2.0f /= sf"))
+    val n = Matrix(Array.tabulate(9)(identity), 3, 3)
+    val sn = n(Array(0, 2), ::)
+    assert(!typeChecks("sn += 1"))
+    assert(!typeChecks("sn -= sn"))
+    assert(!typeChecks("sn *= 2"))
+    assert(typeChecks("n(0 to 1, ::) += 1"))
     assert(!typeChecks("a(Array(0), ::, ::, ::, ::) += 1.0"))
     // The same on a view or on a copy made on purpose.
     assert(typeChecks("m(0 to 1, ::) += Array(1.0, 2.0, 3.0)"))

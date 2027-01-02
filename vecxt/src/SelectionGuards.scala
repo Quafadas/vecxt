@@ -257,6 +257,23 @@ private[vecxt] object IntMatrixPlatformGuards:
   end extension
 end IntMatrixPlatformGuards
 
+private[vecxt] object IntMatrixGuards:
+  extension (a: SelectedMatrix[Int])
+    @targetName("selectedIntMatrixAddNumber")
+    inline def +=(other: Int): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedIntMatrixAddMatrix")
+    inline def +=(other: Matrix[Int]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedIntMatrixSubtractNumber")
+    inline def -=(other: Int): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedIntMatrixSubtractMatrix")
+    inline def -=(other: Matrix[Int]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedIntMatrixMultiplyNumber")
+    inline def *=(other: Int): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+    @targetName("selectedIntMatrixMultiplyMatrix")
+    inline def *=(other: Matrix[Int]): Unit = scala.compiletime.error(SelectionCopy.InPlace)
+  end extension
+end IntMatrixGuards
+
 private[vecxt] object IntMatmulGuards:
   extension (m: Matrix[Int])
     @targetName("matmulIntoSelectedIntMatrixFull")

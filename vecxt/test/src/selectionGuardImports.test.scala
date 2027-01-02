@@ -36,4 +36,14 @@ class SelectionGuardImportsSuite extends FunSuite:
     x(Array(0, 2), ::) /= 2.0
     assertEquals(x.raw.toList, List(-1.0, 1.0, 1.0, 2.0, 4.0, 4.0, 5.0, 7.0, 7.0))
   }
+
+  test("the operators of Matrix[Int] are rewritten too") {
+    import vecxt.IntMatrix.*
+    import vecxt.MatrixInstance.*
+    val x = Matrix(Array.tabulate(4)(identity), 2, 2)
+    x(Array(1), ::) += 1
+    x(Array(1), ::) -= Matrix(Array(5, 6), 1, 2)
+    x(Array(1), ::) *= 2
+    assertEquals(x.raw.toList, List(0, -6, 2, -4))
+  }
 end SelectionGuardImportsSuite
