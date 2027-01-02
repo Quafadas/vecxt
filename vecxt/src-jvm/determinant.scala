@@ -43,7 +43,7 @@ object Determinant:
         val iRowOffset = i * n
         val absVal = math.abs(raw(iRowOffset + k))
         // `>` is false for NaN, which would make a column of 0s and a NaN count as a column of 0s.
-        if absVal > maxVal || absVal.isNaN then
+        if absVal > maxVal || java.lang.Double.isNaN(absVal) then
           maxVal = absVal
           pivotRow = i
         end if

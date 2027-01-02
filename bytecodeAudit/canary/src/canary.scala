@@ -101,6 +101,20 @@ object Canaries:
   /** C6b positive fixture for the reductions. */
   def qualifiedSum(xs: Array[Double]): Double = vecxt.doublearrays.sum(xs)
 
+  /** C6b canary. `Double` has no `isNaN` of its own, so this makes a `java.lang.Double` to ask. */
+  def boxedIsNaN(x: Double): Boolean = x.isNaN
+
+  /** C6b positive fixture for the wrappers. */
+  def staticIsNaN(x: Double): Boolean = java.lang.Double.isNaN(x) || !x.isFinite
+
+  /** C6c canary: a tuple of two `Int`s is specialised, but one of an `Int` and a `Float` boxes both. */
+  @AllocFree
+  def allocFreeBox(x: Float): (Int, Float) = (1, x)
+
+  /** C6c canary for a method that is only said to be hot. */
+  @HotPath
+  def hotBox(x: Float): (Int, Float) = (1, x)
+
   /** C6b positive fixture: the replacements. Must produce no C6a or C6b finding. */
   def concreteLengthAndFill(xs: Array[Double]): Array[Double] =
     val out = new Array[Double](xs.length)

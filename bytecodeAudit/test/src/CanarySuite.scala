@@ -171,6 +171,23 @@ class CanarySuite extends munit.FunSuite:
     assertEquals(Checks.c6b(named("qualifiedSum")), Seq.empty[Finding])
   }
 
+  test("canary — C6b fires on a conversion to a java.lang wrapper, and passes the static method") {
+    val line = lineOf("def boxedIsNaN(x: Double): Boolean = x.isNaN")
+    val fs = Checks.c6b(named("boxedIsNaN"))
+    assertEquals(fs.map(_.at), Seq(s"canary.scala:$line"))
+    assert(fs.head.message.contains("double2Double"), fs.head.line)
+    assert(named("staticIsNaN").nonEmpty, "the positive fixture is missing")
+    assertEquals(Checks.c6b(named("staticIsNaN")), Seq.empty[Finding])
+  }
+
+  test("canary — C6c fails for @AllocFree, warns for @HotPath, and ignores a method with no annotation") {
+    def severities(method: String) = Checks.c6c(named(method)).map(_.severity).distinct
+    assertEquals(severities("allocFreeBox"), Seq(Severity.Fail))
+    assertEquals(severities("hotBox"), Seq(Severity.Warn))
+    val plain = named("hotBox").map(_.copy(annotations = Set.empty))
+    assertEquals(Checks.c6c(plain), Seq.empty[Finding])
+  }
+
   test("canary — C6b fires on stdlib boxing that C6a cannot see, and passes the replacements") {
     val fs = Checks.c6b(methods)
 
@@ -257,7 +274,9 @@ class CanarySuite extends munit.FunSuite:
     assertEquals(
       found,
       Seq(
+        ("AllocFree", "allocFreeBox", false),
         ("AllocFree", "wellBehavedKernel", false),
+        ("HotPath", "hotBox", false),
         ("HotPath", "inlinedKernel", true),
         ("HotPath", "renamedKernel", false),
         ("HotPath", "wellBehavedKernel", false),

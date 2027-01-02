@@ -45,9 +45,17 @@ object doublearrays:
     end ||
   end extension
 
+  /** Generates a vector of linearly spaced values between a and b (inclusive). The returned vector will have length
+    * elements, defaulting to 100. If length is 1, the only element is a.
+    */
   def linspace(a: Double, b: Double, length: Int = 100): Array[Double] =
     val increment = (b - a) / (length - 1)
-    Array.tabulate[Double](length)(i => a + increment * i)
+    Array.tabulate[Double](length) { i =>
+      // Both ends exactly: the last is not subject to rounding, and `increment` is not finite if `length` is 1.
+      if i == 0 then a
+      else if i == length - 1 then b
+      else a + increment * i
+    }
   end linspace
 
   extension (d: Double)
@@ -378,8 +386,10 @@ object doublearrays:
       val right = Array.ofDim[Double](n)
       val result = Array.ofDim[Double](n)
 
-      left(0) = 1.0
-      right(n - 1) = 1.0
+      if n > 0 then
+        left(0) = 1.0
+        right(n - 1) = 1.0
+      end if
 
       var i = 1
       while i < n do
@@ -410,16 +420,23 @@ object doublearrays:
       * exponentials:
       *
       * logSumExp(x) = max(x) + log(sum(exp(x_i - max(x)))) for i = 1 to n
+      *
+      * It is positive infinity if any element is, negative infinity if every element is or the array is empty, and NaN
+      * if any element is NaN.
       */
     def logSumExp: Double =
       val maxVal = vec.max
-      var sumExp = 0.0
-      var i = 0
-      while i < vec.length do
-        sumExp += Math.exp(vec(i) - maxVal)
-        i += 1
-      end while
-      maxVal + Math.log(sumExp)
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if java.lang.Double.isInfinite(maxVal) then maxVal
+      else
+        var sumExp = 0.0
+        var i = 0
+        while i < vec.length do
+          sumExp += Math.exp(vec(i) - maxVal)
+          i += 1
+        end while
+        maxVal + Math.log(sumExp)
+      end if
     end logSumExp
 
     def *(d: Array[Double]): Array[Double] =

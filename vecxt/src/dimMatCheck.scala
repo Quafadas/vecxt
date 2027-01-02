@@ -1,5 +1,6 @@
 package vecxt
 
+import vecxt.annotations.Thin
 import scala.annotation.targetName
 import scala.reflect.ClassTag
 
@@ -200,6 +201,21 @@ end inPlaceMatCheck
   * The versions for a specific element type do the same as the general one.
   */
 object indexCheckMat:
+
+  /** Throws `IndexOutOfBoundsException` unless `row` and `col` are inside `a`.
+    *
+    * The form to use for a single element: a tuple of the position would box both numbers, for every element read.
+    */
+  @Thin
+  def apply(a: Matrix[?], row: Int, col: Int): Unit =
+    if row < 0 || col < 0 || row >= a.rows || col >= a.cols then outside(a, row, col)
+
+  // Apart from the check, so that the check is small enough to be inlined anywhere. It returns `Unit`, not `Nothing`,
+  // because a call that returns `Nothing` adds a throw to the caller, which puts the check over the limit.
+  private def outside(a: Matrix[?], row: Int, col: Int): Unit =
+    throw java.lang.IndexOutOfBoundsException(
+      s"Tried to update a ${a.rows} x ${a.cols} matrix at $row, $col, which is not valid. Please check your indexing."
+    )
 
   /** Throws `IndexOutOfBoundsException` unless `dim`, as `(row, col)`, is inside `a`. */
   def apply(a: Matrix[?], dim: RowCol): Unit =

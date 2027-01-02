@@ -122,7 +122,7 @@ object MatrixInstance:
       *   if the position is outside the matrix
       */
     inline def update(row: Row, col: Col, value: A): Unit =
-      indexCheckMat(m, (row, col))
+      indexCheckMat(m, row, col)
       m.raw(m.layout.linearIndex(row, col)) = value
     end update
 
@@ -367,7 +367,6 @@ object MatrixInstance:
       *   if the position is outside the matrix
       */
     transparent inline def apply(b: RowCol): A =
-      indexCheckMat(m, b)
       apply(b._1, b._2)
     end apply
 
@@ -384,7 +383,7 @@ object MatrixInstance:
       *   if the position is outside the matrix
       */
     def elementIndex(row: Row, col: Col): Int =
-      indexCheckMat(m, (row, col))
+      indexCheckMat(m, row, col)
       // inline if boundsCheck == BoundsCheck.DoBoundsCheck.yes then
       // println(s"Element index for ($row, $col) in matrix with shape ${m.shape} is being checked")
       // println(s"Offset: ${m.offset}, Row stride: ${m.rowStride}, Col stride: ${m.colStride}")
@@ -415,7 +414,7 @@ object MatrixInstance:
       *   if the position is outside the matrix. The message says "Tried to update", for a read as well.
       */
     transparent inline def apply(row: Row, col: Col): A =
-      indexCheckMat(m, (row, col))
+      indexCheckMat(m, row, col)
       m.raw(m.layout.linearIndex(row, col))
     end apply
 

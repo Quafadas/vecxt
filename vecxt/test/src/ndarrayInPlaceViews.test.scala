@@ -60,6 +60,7 @@ class NDArrayInPlaceViewsSuite extends FunSuite:
       "-=" -> (_ -= _),
       "*=" -> (_ *= _),
       "+= number" -> ((a, _) => a += 2),
+      "+= 0-d" -> ((a, _) => a += NDArray.scalar(2)),
       "-= number" -> ((a, _) => a -= 2),
       "*= number" -> ((a, _) => a *= 2)
     )

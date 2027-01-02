@@ -37,7 +37,7 @@ private[vecxt] object LuFactors:
         size += Math.abs(lu(k * n + j) * lu(j * n + k))
         j += 1
       end while
-      singular = pivot == 0.0 || (k > 0 && !pivot.isInfinite && pivot <= n * Epsilon * size)
+      singular = pivot == 0.0 || (k > 0 && !java.lang.Double.isInfinite(pivot) && pivot <= n * Epsilon * size)
       k += 1
     end while
     singular
@@ -46,7 +46,15 @@ private[vecxt] object LuFactors:
   /** Whether any element is NaN. */
   def hasNaN(elements: Array[Double]): Boolean =
     var i = 0
-    while i < elements.length && !elements(i).isNaN do i += 1
+    while i < elements.length && !java.lang.Double.isNaN(elements(i)) do i += 1
+    end while
+    i < elements.length
+  end hasNaN
+
+  /** `Float` twin of the `Double` version. */
+  def hasNaN(elements: Array[Float]): Boolean =
+    var i = 0
+    while i < elements.length && !java.lang.Float.isNaN(elements(i)) do i += 1
     end while
     i < elements.length
   end hasNaN

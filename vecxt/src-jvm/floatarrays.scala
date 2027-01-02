@@ -726,8 +726,10 @@ object floatarrays:
       val leftProducts = new Array[Float](n)
       val rightProducts = new Array[Float](n)
 
-      leftProducts(0) = 1.0f
-      rightProducts(n - 1) = 1.0f
+      if n > 0 then
+        leftProducts(0) = 1.0f
+        rightProducts(n - 1) = 1.0f
+      end if
 
       var i = 1
       var j = n - 2
@@ -908,25 +910,29 @@ object floatarrays:
     @HotPath
     def logSumExp: Float =
       val maxVal = vec.max
-      var sumExpVec = FloatVector.zero(spf)
-      var i = 0
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if java.lang.Float.isInfinite(maxVal) then maxVal
+      else
+        var sumExpVec = FloatVector.zero(spf)
+        var i = 0
 
-      val bound = spf.loopBound(vec.length)
-      while i < bound do
-        val vecSegment = FloatVector.fromArray(spf, vec, i)
-        val expSegment = vecSegment.sub(maxVal).lanewise(VectorOperators.EXP)
-        sumExpVec = sumExpVec.add(expSegment)
-        i += spfl
-      end while
+        val bound = spf.loopBound(vec.length)
+        while i < bound do
+          val vecSegment = FloatVector.fromArray(spf, vec, i)
+          val expSegment = vecSegment.sub(maxVal).lanewise(VectorOperators.EXP)
+          sumExpVec = sumExpVec.add(expSegment)
+          i += spfl
+        end while
 
-      var sumExp = sumExpVec.reduceLanes(VectorOperators.ADD).toDouble
+        var sumExp = sumExpVec.reduceLanes(VectorOperators.ADD).toDouble
 
-      while i < vec.length do
-        sumExp += Math.exp((vec(i) - maxVal).toDouble)
-        i += 1
-      end while
+        while i < vec.length do
+          sumExp += Math.exp((vec(i) - maxVal).toDouble)
+          i += 1
+        end while
 
-      (maxVal + Math.log(sumExp)).toFloat
+        (maxVal + Math.log(sumExp)).toFloat
+      end if
     end logSumExp
 
     @Thin

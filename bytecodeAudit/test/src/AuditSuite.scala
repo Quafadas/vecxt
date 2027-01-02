@@ -58,12 +58,21 @@ class AuditSuite extends munit.FunSuite:
     )
   }
 
-  test("C6b — no stdlib helper that boxes a concrete array (ArrayOps.size, Array.fill, ArraySeq.sum)") {
+  test("C6b — no stdlib helper that boxes a concrete array (ArrayOps.size, Array.fill, ArraySeq.sum, x.isNaN)") {
     val fs = failures("C6b")
     assert(
       fs.isEmpty,
       s"C6b ($issue): ${fs.size} call(s) into stdlib methods that box internally. C6a cannot see these, because the " +
         s"erased access happens inside the stdlib:\n${render(fs)}"
+    )
+  }
+
+  test("C6c — no @AllocFree method boxes a primitive") {
+    val fs = failures("C6c")
+    assert(
+      fs.isEmpty,
+      s"C6c ($issue): ${fs.size} @AllocFree method(s) that box. Keep the value primitive, or remove the " +
+        s"annotation:\n${render(fs)}"
     )
   }
 

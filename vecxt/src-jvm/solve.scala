@@ -78,8 +78,8 @@ object Solve:
     val x = b.deepCopy
 
     // Check the dense copies: `raw` of a view also holds elements that are not part of the view.
-    require(!ACopy.raw.exists(_.isNaN), "Input matrix A contains NaN values")
-    require(!x.raw.exists(_.isNaN), "Input matrix b contains NaN values")
+    require(!LuFactors.hasNaN(ACopy.raw), "Input matrix A contains NaN values")
+    require(!LuFactors.hasNaN(x.raw), "Input matrix b contains NaN values")
 
     // Array for pivot indices
     val ipiv = Array.ofDim[Int](n)
@@ -185,8 +185,8 @@ object Solve:
     val x = b.deepCopy
 
     // Check the dense copies: `raw` of a view also holds elements that are not part of the view.
-    require(!ACopy.raw.exists(_.isNaN), "Input matrix A contains NaN values")
-    require(!x.raw.exists(_.isNaN), "Input matrix b contains NaN values")
+    require(!LuFactors.hasNaN(ACopy.raw), "Input matrix A contains NaN values")
+    require(!LuFactors.hasNaN(x.raw), "Input matrix b contains NaN values")
 
     // Array for pivot indices
     val ipiv = Array.ofDim[Int](n)
