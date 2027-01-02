@@ -496,7 +496,7 @@ object matrixUtil:
       * Appends into a `StringBuilder` rather than building nested collections and joining them, so it creates no
       * intermediate `Seq` per row and no closures.
       */
-    def printMat(using ClassTag[A]): String =
+    def printMat: String =
       val sb = new StringBuilder
       var i = 0
       while i < m.rows do

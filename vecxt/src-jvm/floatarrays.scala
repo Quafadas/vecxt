@@ -1,7 +1,6 @@
 package vecxt
 
 import scala.compiletime.error
-import scala.reflect.ClassTag
 
 import vecxt.annotations.AllocFree
 import vecxt.annotations.HotPath
@@ -1329,7 +1328,7 @@ object floatarrays:
 
     def elementRanks: Array[Float] = ElementRanks(vec)
 
-    def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
+    def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
       val out = new Array[Float](n * m)

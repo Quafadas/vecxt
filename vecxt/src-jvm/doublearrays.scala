@@ -481,7 +481,7 @@ object doublearrays:
 
     def elementRanks: Array[Double] = ElementRanks(vec)
 
-    def outer(other: Array[Double])(using ClassTag[Double]): Matrix[Double] =
+    def outer(other: Array[Double]): Matrix[Double] =
       val n = vec.length
       val m = other.length
       val out = new Array[Double](n * m)

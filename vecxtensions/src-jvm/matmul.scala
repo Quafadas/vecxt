@@ -33,7 +33,9 @@ object SpireExt:
       end for
       res
     end @@@
+  end extension
 
+  extension [A](m1: Matrix[A])
     inline def showMat: String =
       val (r, c) = m1.shape
       val sb = new StringBuilder
