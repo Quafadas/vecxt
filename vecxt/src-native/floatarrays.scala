@@ -5,7 +5,6 @@ import scala.scalanative.unsafe.*
 
 import org.ekrich.blas.unsafe.*
 
-import vecxt.BooleanArrays.trues
 import vecxt.matrix.Matrix
 
 /** Arithmetic, elementwise functions, statistics and comparisons for `Array[Float]`, as extension methods.
@@ -1003,11 +1002,8 @@ object floatarrays:
       * Array[Float](2, 3, 4).productExceptSelf // => [12.0, 8.0, 6.0]
       * Array[Float](2, 0, 4).productExceptSelf // => [0.0, 8.0, 0.0]
       * Array[Float](5).productExceptSelf // => [1.0]
-      * Array.empty[Float].productExceptSelf // throws ArrayIndexOutOfBoundsException
+      * Array.empty[Float].productExceptSelf // => []
       * }}}
-      *
-      * @throws java.lang.ArrayIndexOutOfBoundsException
-      *   if the array is empty
       */
     def productExceptSelf: Array[Float] =
       val n = vec.length
@@ -1015,8 +1011,10 @@ object floatarrays:
       val right = Array.ofDim[Float](n)
       val result = Array.ofDim[Float](n)
 
-      left(0) = 1.0f
-      right(n - 1) = 1.0f
+      if n > 0 then
+        left(0) = 1.0f
+        right(n - 1) = 1.0f
+      end if
 
       var i = 1
       while i < n do
@@ -1045,25 +1043,31 @@ object floatarrays:
       * It subtracts the maximum before taking the exponentials, and adds it back at the end:
       * `max(x) + log(Σ exp(x - max(x)))`.
       *
-      * An empty array gives negative infinity. Currently the result is NaN when the maximum is infinite, that is when
-      * any element is positive infinity or every element is negative infinity.
+      * It is NaN if any element is NaN. Otherwise it is positive infinity if any element is, and negative infinity if
+      * every element is or the array is empty.
       *
       * {{{
       * val v = Array[Float](0, 200)
       * v.exp.sum // => Infinity
       * v.logSumExp // => 200.0
       * Array[Float](0, 0).logSumExp == Math.log(2).toFloat // => true
+      * Array[Float](1, Float.PositiveInfinity).logSumExp // => Infinity
+      * Array.empty[Float].logSumExp // => -Infinity
       * }}}
       */
     def logSumExp: Float =
       val maxVal = vec.max
-      var sumExp = 0.0
-      var i = 0
-      while i < vec.length do
-        sumExp += Math.exp((vec(i) - maxVal).toDouble)
-        i += 1
-      end while
-      (maxVal + Math.log(sumExp)).toFloat
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if maxVal.isInfinite then maxVal
+      else
+        var sumExp = 0.0
+        var i = 0
+        while i < vec.length do
+          sumExp += Math.exp((vec(i) - maxVal).toDouble)
+          i += 1
+        end while
+        (maxVal + Math.log(sumExp)).toFloat
+      end if
     end logSumExp
 
     /** The outer product: a matrix whose element `(i, j)` is `vec(i) * other(j)`. Its rows follow this array, and its
@@ -1075,10 +1079,10 @@ object floatarrays:
       * m.shape // => (2, 3)
       * }}}
       */
-    def outer(other: Array[Float])(using ClassTag[Float]): Matrix[Float] =
+    def outer(other: Array[Float]): Matrix[Float] =
       val n = vec.length
       val m = other.length
-      val out: Array[Float] = Array.ofDim[Float](n * m)
+      val out = new Array[Float](n * m)
 
       var i = 0
       while i < n do
@@ -1224,15 +1228,13 @@ object floatarrays:
       * {{{
       * Array[Float](5, 7, 4).increments // => [5.0, 2.0, -3.0]
       * Array[Float](5, 2, -3).cumsum // => [5.0, 7.0, 4.0]
-      * Array.empty[Float].increments // throws ArrayIndexOutOfBoundsException
+      * Array.empty[Float].increments // => []
       * }}}
-      *
-      * @throws java.lang.ArrayIndexOutOfBoundsException
-      *   if the array is empty
       */
     def increments: Array[Float] =
       val out = new Array[Float](vec.length)
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       var i = 1
       while i < vec.length do
         out(i) = vec(i) - vec(i - 1)
@@ -1244,30 +1246,6 @@ object floatarrays:
   end extension
 
   extension (vec: Array[Float])
-
-    /** Selects the elements whose position is `true` in `index`, in order, into a new array. The JVM does not have this
-      * method.
-      *
-      * The lengths are not checked. Elements beyond the end of a shorter `index` are left out. A `true` beyond the end
-      * of `vec` throws an `ArrayIndexOutOfBoundsException`.
-      *
-      * {{{
-      * val v = Array[Float](1, 5, 3)
-      * v(Array(true, false, true)) // => [1.0, 3.0]
-      * v(v > 2f) // => [5.0, 3.0]
-      * }}}
-      */
-    def apply(index: Array[Boolean]): Array[Float] =
-      val truely = index.trues
-      val newVec = Array.ofDim[Float](truely)
-      var j = 0
-      for i <- 0 until index.length do
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
 
     /** The arithmetic mean, or NaN if the array is empty.
       *
@@ -1401,8 +1379,6 @@ object floatarrays:
 
     /** Subtracts the other array, element by element.
       *
-      * On Native, empty arrays currently throw an `ArrayIndexOutOfBoundsException`.
-      *
       * {{{
       * val v = Array[Float](1, 2, 3)
       * v - Array[Float](10, 20, 40) // => [-9.0, -18.0, -37.0]
@@ -1420,8 +1396,6 @@ object floatarrays:
 
     /** Subtracts the other array from this one, in place.
       *
-      * On Native, empty arrays currently throw an `ArrayIndexOutOfBoundsException`.
-      *
       * {{{
       * val v = Array[Float](1, 2, 3)
       * v -= Array[Float](10, 20, 40)
@@ -1433,12 +1407,11 @@ object floatarrays:
       */
     def -=(vec2: Array[Float]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_saxpy(vec.length, -1.0f, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_saxpy(vec.length, -1.0f, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end -=
 
     /** Adds two arrays, element by element.
-      *
-      * On Native, empty arrays currently throw an `ArrayIndexOutOfBoundsException`.
       *
       * {{{
       * val v = Array[Float](1, 2, 3)
@@ -1457,8 +1430,6 @@ object floatarrays:
 
     /** Adds the other array to this one, in place. `v += v` doubles `v`.
       *
-      * On Native, empty arrays currently throw an `ArrayIndexOutOfBoundsException`.
-      *
       * {{{
       * val v = Array[Float](1, 2, 3)
       * v += Array[Float](10, 20, 40)
@@ -1470,7 +1441,8 @@ object floatarrays:
       */
     def +=(vec2: Array[Float]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_saxpy(vec.length, 1.0f, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_saxpy(vec.length, 1.0f, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end +=
 
     /** Adds the scalar to each element. The same as `vec + d`.
@@ -1559,8 +1531,6 @@ object floatarrays:
 
     /** Multiplies each element by the scalar, in place.
       *
-      * On Native, an empty array currently throws an `ArrayIndexOutOfBoundsException`.
-      *
       * {{{
       * val v = Array[Float](1, 2, 3)
       * v *= 2f
@@ -1568,12 +1538,10 @@ object floatarrays:
       * }}}
       */
     def *=(d: Float): Unit =
-      blas.cblas_sscal(vec.length, d, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_sscal(vec.length, d, vec.at(0), 1)
     end *=
 
     /** Multiplies each element by the scalar.
-      *
-      * On Native, an empty array currently throws an `ArrayIndexOutOfBoundsException`.
       *
       * {{{
       * Array[Float](1, 2, 3) * 2f // => [2.0, 4.0, 6.0]
@@ -1684,19 +1652,23 @@ object floatarrays:
 
     /** The sample covariance of two arrays.
       *
-      * It divides by `n - 1`, whereas [[variance]] divides by `n` unless told otherwise. A single element gives NaN.
-      *
-      * Currently the lengths are not checked. If `thatVector` is longer, the result is wrong, because its mean includes
-      * the extra elements. If it is shorter, an `ArrayIndexOutOfBoundsException` is thrown.
+      * It divides by `n - 1`, whereas [[variance]] divides by `n` unless told otherwise. A single element, or none,
+      * gives NaN.
       *
       * {{{
       * val v = Array[Float](1, 3, 5)
       * v.covariance(Array[Float](2, 4, 9)) // => 7.0
       * v.covariance(v) == v.variance(VarianceMode.Sample) // => true
+      * v.covariance(Array[Float](2, 4)) // throws VectorDimensionMismatch
       * }}}
+      *
+      * @throws vecxt.VectorDimensionMismatch
+      *   if the lengths differ
       */
     def covariance(thatVector: Array[Float]): Float =
-      (JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)).toFloat
+      dimCheck(vec, thatVector)
+      val cv = JsNativeReductions.sumCrossDevF(vec, vec.mean, thatVector, thatVector.mean)
+      (cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)).toFloat
     end covariance
 
     /** Sets an element to 0, in place, wherever the element of `other` at the same position satisfies

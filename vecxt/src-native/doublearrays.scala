@@ -5,14 +5,21 @@ import scala.scalanative.unsafe.*
 
 import org.ekrich.blas.unsafe.*
 
-import vecxt.BooleanArrays.trues
 import vecxt.matrix.Matrix
 
 object doublearrays:
 
+  /** Generates a vector of linearly spaced values between a and b (inclusive). The returned vector will have length
+    * elements, defaulting to 100. If length is 1, the only element is a.
+    */
   def linspace(a: Double, b: Double, length: Int = 100): Array[Double] =
     val increment = (b - a) / (length - 1)
-    Array.tabulate[Double](length)(i => a + increment * i)
+    Array.tabulate[Double](length) { i =>
+      // Both ends exactly: the last is not subject to rounding, and `increment` is not finite if `length` is 1.
+      if i == 0 then a
+      else if i == length - 1 then b
+      else a + increment * i
+    }
   end linspace
 
   extension (d: Double)
@@ -341,8 +348,10 @@ object doublearrays:
       val right = Array.ofDim[Double](n)
       val result = Array.ofDim[Double](n)
 
-      left(0) = 1.0
-      right(n - 1) = 1.0
+      if n > 0 then
+        left(0) = 1.0
+        right(n - 1) = 1.0
+      end if
 
       var i = 1
       while i < n do
@@ -373,16 +382,23 @@ object doublearrays:
       * exponentials:
       *
       * logSumExp(x) = max(x) + log(sum(exp(x_i - max(x)))) for i = 1 to n
+      *
+      * It is positive infinity if any element is, negative infinity if every element is or the array is empty, and NaN
+      * if any element is NaN.
       */
     def logSumExp: Double =
       val maxVal = vec.max
-      var sumExp = 0.0
-      var i = 0
-      while i < vec.length do
-        sumExp += Math.exp(vec(i) - maxVal)
-        i += 1
-      end while
-      maxVal + Math.log(sumExp)
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if maxVal.isInfinite then maxVal
+      else
+        var sumExp = 0.0
+        var i = 0
+        while i < vec.length do
+          sumExp += Math.exp(vec(i) - maxVal)
+          i += 1
+        end while
+        maxVal + Math.log(sumExp)
+      end if
     end logSumExp
 
     def *(d: Array[Double]): Array[Double] =
@@ -413,10 +429,10 @@ object doublearrays:
       end while
     end *=
 
-    def outer(other: Array[Double])(using ClassTag[Double]): Matrix[Double] =
+    def outer(other: Array[Double]): Matrix[Double] =
       val n = vec.length
       val m = other.length
-      val out: Array[Double] = Array.ofDim[Double](n * m)
+      val out = new Array[Double](n * m)
 
       var i = 0
       while i < n do
@@ -477,9 +493,15 @@ object doublearrays:
     //   sum
     // end trues
 
-    def &&(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.and(vec, thatIdx)
+    def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
+      BooleanWords.and(vec, thatIdx)
+    end &&
 
-    def ||(thatIdx: Array[Boolean]): Array[Boolean] = BooleanWords.or(vec, thatIdx)
+    def ||(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
+      BooleanWords.or(vec, thatIdx)
+    end ||
 
     // def copy: Array[Boolean] =
     //   val copyOfThisVector: Array[Boolean] = new Array[Boolean](vec.length)
@@ -492,36 +514,7 @@ object doublearrays:
     // end copy
   end extension
 
-  extension [A: ClassTag](vec: Array[A])
-
-    def apply(index: Array[Boolean]): Array[A] =
-      val truely = index.trues
-      val newVec = Array.ofDim[A](truely)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
-  end extension
-
   extension (vec: Array[Double])
-
-    def apply(index: Array[Boolean]) =
-      val trues = index.trues
-      val newVec = new Array[Double](trues)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j += 1
-      end for
-      newVec
-    end apply
 
     def minSIMD: Double = JsNativeReductions.min(vec)
 
@@ -538,7 +531,8 @@ object doublearrays:
 
     def increments: Array[Double] =
       val out = new Array[Double](vec.length)
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       var i = 1
       while i < vec.length do
         out(i) = vec(i) - vec(i - 1)
@@ -631,7 +625,9 @@ object doublearrays:
 
     def dot(v1: Array[Double]): Double =
       dimCheck(vec, v1)
-      blas.cblas_ddot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      // An empty array has no element 0 to point at.
+      if vec.length == 0 then 0.0 else blas.cblas_ddot(vec.length, vec.at(0), 1, v1.at(0), 1)
+      end if
     end dot
 
     def -(vec2: Array[Double]): Array[Double] =
@@ -642,7 +638,8 @@ object doublearrays:
 
     def -=(vec2: Array[Double]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_daxpy(vec.length, -1.0, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_daxpy(vec.length, -1.0, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end -=
 
     def +(vec2: Array[Double]): Array[Double] =
@@ -653,7 +650,8 @@ object doublearrays:
 
     def +=(vec2: Array[Double]): Unit =
       dimCheck(vec, vec2)
-      blas.cblas_daxpy(vec.length, 1.0, vec2.at(0), 1, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_daxpy(vec.length, 1.0, vec2.at(0), 1, vec.at(0), 1)
+      end if
     end +=
 
     def +:+(d: Double): Array[Double] =
@@ -717,7 +715,7 @@ object doublearrays:
     end +=
 
     def *=(d: Double): Unit =
-      blas.cblas_dscal(vec.length, d, vec.at(0), 1)
+      if vec.length > 0 then blas.cblas_dscal(vec.length, d, vec.at(0), 1)
     end *=
 
     inline def *=(d: Double, from: Int, len: Int): Unit =
@@ -756,7 +754,9 @@ object doublearrays:
       )
 
     def covariance(thatVector: Array[Double]): Double =
-      JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)
+      dimCheck(vec, thatVector)
+      val cv = JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean)
+      cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)
     end covariance
 
     // def max: Double = vec(blas.cblas_idamax(vec.length, vec.at(0), 1)) // No JS version

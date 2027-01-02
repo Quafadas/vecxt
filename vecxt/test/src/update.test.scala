@@ -8,7 +8,7 @@ import MatrixInstance.*
 class UpdateSuite extends munit.FunSuite:
 
   val simpleMat = FunFixture[Matrix[Double]](
-    setup = test =>
+    setup = _ =>
       val row1 = Array[Double](1.0, 2.0)
       Matrix.fromRows(
         row1,

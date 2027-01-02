@@ -59,9 +59,58 @@ class NDArrayBooleanOpsSuite extends FunSuite:
   }
 
   test("NDArray[Boolean] not! non-contiguous throws") {
-    val a = NDArray(Array(true, false, false, true), Array(2, 2))
-    val at = a.T
-    intercept[InvalidNDArray](at.`not!`)
+    def refused(view: NDArray[Boolean])(using munit.Location): Unit =
+      val before = view.data.toList
+      intercept[InvalidNDArray](view.`not!`)
+      assertEquals(view.data.toList, before)
+    end refused
+    val a = NDArray(Array(true, false, false, true, true, false), Array(2, 3))
+    refused(a.slice(0, 0, 1))
+    refused(a.slice(1, 0, 2))
+    refused(NDArray(Array(true, false), Array(2, 1)).broadcastTo(Array(2, 3)))
+    refused(NDArray(Array.fill(24)(true), Array(2, 3, 4)).transpose(Array(1, 0, 2)))
+  }
+
+  test("NDArray[Boolean] not! row-major") {
+    val a = NDArray(Array(true, false, false, false, true, false), Array(2, 3))
+    val t = a.T
+    assert(!t.isColMajor)
+    val want = t.not.toArray.toList
+    t.`not!`
+    assertEquals(t.toArray.toList, want)
+    assertEquals(a.data.toList, List(false, true, true, true, false, true))
+  }
+
+  test("NDArray[Boolean] && and || with a 0-d mask, on any layout") {
+    val a = NDArray(Array(true, false, false, false, true, false), Array(2, 3))
+    val views = List(a, a.T, a.slice(1, 1, 3), a.slice(0, 1, 2), a.slice(0, 0, 1).broadcastTo(Array(4, 3)))
+    for v <- views; s <- List(true, false) do
+      // Also a 0-d view with an offset, into a longer array.
+      val inside = NDArray(Array(!s, s, !s), Array[Int](), Array[Int](), 1)
+      for mask <- List(NDArray.scalar(s), inside) do
+        for (got, want) <- List(
+            (v && mask) -> v.toArray.map(_ && s),
+            (mask && v) -> v.toArray.map(_ && s),
+            (v || mask) -> v.toArray.map(_ || s),
+            (mask || v) -> v.toArray.map(_ || s)
+          )
+        do
+          assertEquals(got.shape.toList, v.shape.toList)
+          assertEquals(got.toArray.toList, want.toList)
+        end for
+      end for
+    end for
+  }
+
+  test("NDArray[Boolean] && and || of two 0-d masks") {
+    for x <- List(true, false); y <- List(true, false) do
+      val and = NDArray.scalar(x) && NDArray.scalar(y)
+      val or = NDArray.scalar(x) || NDArray.scalar(y)
+      assertEquals(and.ndim, 0)
+      assertEquals(or.ndim, 0)
+      assertEquals(and.scalar, x && y)
+      assertEquals(or.scalar, x || y)
+    end for
   }
 
   // ── Full reductions ────────────────────────────────────────────────────────

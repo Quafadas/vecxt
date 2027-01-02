@@ -8,23 +8,16 @@ import vecxt.annotations.Thin
 import vecxt.matrix.Matrix
 
 import dev.ludovic.netlib.blas.JavaBLAS.getInstance as blas
-import jdk.incubator.vector.ByteVector
 import jdk.incubator.vector.DoubleVector
-import jdk.incubator.vector.IntVector
 import jdk.incubator.vector.VectorMask
 import jdk.incubator.vector.VectorOperators
 
 object doublearrays:
 
-  final val spi = IntVector.SPECIES_PREFERRED
-  final val spd = DoubleVector.SPECIES_PREFERRED
-  final val spb = ByteVector.SPECIES_PREFERRED
+  private final val spd = DoubleVector.SPECIES_PREFERRED
+  private final val spdl = spd.length()
 
-  final val spdl = spd.length()
-  final val spbl = spb.length()
-  final val spil = spi.length()
-
-  final val iota: DoubleVector = DoubleVector.fromArray(spd, Array.tabulate(spdl)(_.toDouble), 0)
+  private final val iota: DoubleVector = DoubleVector.fromArray(spd, Array.tabulate(spdl)(_.toDouble), 0)
 
   /** Zero-allocation: fills a caller-owned buffer. */
   @HotPath
@@ -53,7 +46,7 @@ object doublearrays:
   end fillLinspace
 
   /** Generates a vector of linearly spaced values between a and b (inclusive). The returned vector will have length
-    * elements, defaulting to 100.
+    * elements, defaulting to 100. If length is 1, the only element is a.
     */
   @Thin
   def linspace(a: Double, b: Double, length: Int = 100): Array[Double] =
@@ -106,49 +99,6 @@ object doublearrays:
 
   extension (vec: Array[Double])
 
-    /** Apparently, left packing is hard problem in SIMD land.
-      * https://stackoverflow.com/questions/79025873/selecting-values-from-java-simd-doublevector
-      */
-
-    // inline def apply(index: Array[Boolean]): Array[Double] =
-    //   dimCheck(vec, index)
-    //   val newVec: Array[Double] = new Array[Double](index.length)
-    //   val out = new Array[Double](vec.length)
-    //   val sp = Matrix.doubleSpecies
-    //   val l = sp.length()
-
-    //   var i = 0
-    //   var j = 0
-    //   while i < sp.loopBound(vec.length) do
-    //     println(s"i: $i  || j: $j")
-    //     val mask = VectorMask.fromArray[java.lang.Double](sp, index, i)
-
-    //     val vals = DoubleVector
-    //       .fromArray(sp, vec, i)
-
-    //     // val selected = vals.selectFrom(vals, mask)
-
-    //     println(s"mask: ${mask.toArray().print}")
-    //     println(s"vals: ${vals.toArray().print}")
-    //     vals.intoArray(newVec, j, mask)
-    //     println(newVec.print)
-
-    //     i += l
-    //     j = j + mask.trueCount()
-
-    //   end while
-
-    //   while i < vec.length do
-    //     if index(i) then
-    //       newVec(j) = vec(i)
-    //       j += 1
-    //     end if
-    //     i += 1
-    //   end while
-
-    //   newVec
-
-    // end apply
     private inline def unaryOp(inline op: VectorOperators.Unary): Unit =
       var i = 0
       val bound = spd.loopBound(vec.length)
@@ -452,7 +402,8 @@ object doublearrays:
         out(i) = vec(i) - vec(i - 1)
         i = i + 1
       end while
-      out(0) = vec(0)
+      if vec.length > 0 then out(0) = vec(0)
+      end if
       out
     end increments
 
@@ -462,6 +413,9 @@ object doublearrays:
       * mean is large relative to the spread: at an offset of 1e6 it was wrong in the third digit, and at 1e8 the
       * variance term cancelled below zero and the result was NaN. The second pass keeps the three sums in two
       * independent sets (six dependency chains), so it is also faster than the scalar one-pass loop.
+      *
+      * Very large and very small values are rescaled, so they do not overflow or underflow. NaN if there are fewer than
+      * two elements, if either array is constant, or if any element is NaN or infinite.
       */
     def pearsonCorrelationCoefficient(thatVector: Array[Double]): Double =
       dimCheck(vec, thatVector)
@@ -508,7 +462,9 @@ object doublearrays:
         i += 1
       end while
 
-      sxy / Math.sqrt(sxx * syy)
+      if PearsonExtremes.inSafeRange(sxx) && PearsonExtremes.inSafeRange(syy) then sxy / Math.sqrt(sxx * syy)
+      else PearsonExtremes.rescaled(vec, thatVector)
+      end if
     end pearsonCorrelationCoefficient
 
     def spearmansRankCorrelation(thatVector: Array[Double]): Double =
@@ -525,7 +481,7 @@ object doublearrays:
 
     def elementRanks: Array[Double] = ElementRanks(vec)
 
-    def outer(other: Array[Double])(using ClassTag[Double]): Matrix[Double] =
+    def outer(other: Array[Double]): Matrix[Double] =
       val n = vec.length
       val m = other.length
       val out = new Array[Double](n * m)
@@ -616,82 +572,6 @@ object doublearrays:
     def meanAndVariance(mode: VarianceMode): MeanAndVariance =
       meanAndVarianceTwoPass(mode)
     end meanAndVariance
-
-    /** True SIMD-optimized Welford's algorithm for computing mean and variance.
-      *
-      * Each SIMD lane maintains independent Welford accumulators (n, mean, M2). Lanes process strided elements: lane 0
-      * gets [0,4,8,...], lane 1 gets [1,5,9,...], etc. At the end, all lanes are merged using the parallel Welford
-      * merge formula:
-      *
-      * δ = meanB - meanA n = nA + nB mean = meanA + δ * nB / n M2 = M2A + M2B + δ² * nA * nB / n
-      *
-      * This algorimth is crushed by the simple two pass SIMD version.
-      *
-      * 231] Benchmark (len) Mode Cnt Score Error Units 231] VarianceBenchmark.var_simd_twopass 1000 thrpt 3 1087302.435
-      * ± 16013.286 ops/s 231] VarianceBenchmark.var_simd_twopass 100000 thrpt 3 9578.869 ± 334.606 ops/s 231]
-      * VarianceBenchmark.var_simd_welford 1000 thrpt 3 436244.559 ± 6158.585 ops/s 231]
-      * VarianceBenchmark.var_simd_welford 100000 thrpt 3 4187.715 ± 203.266 ops/s
-      */
-    private def meanAndVarianceWelfordSIMD(mode: VarianceMode): MeanAndVariance =
-      if vec.length == 0 then MeanAndVariance(0.0, 0.0)
-      else
-        // Per-lane accumulators
-        var laneMeans = DoubleVector.zero(spd)
-        var delta = DoubleVector.zero(spd)
-        var delta2 = DoubleVector.zero(spd)
-        var laneM2 = DoubleVector.zero(spd)
-
-        var i = 0
-        var j: Double = 1
-        // ALl lanes will have processed J elements at the end of this loop
-        val bound = spd.loopBound(vec.length)
-        while i < bound do
-          j = j + 1
-          val values = DoubleVector.fromArray(spd, vec, i)
-          delta = values.sub(laneMeans) // Use current mean
-          laneMeans = laneMeans.add(delta.div(DoubleVector.broadcast(spd, j)))
-          delta2 = values.sub(laneMeans) // Use updated mean
-          laneM2 = laneM2.add(delta.mul(delta2))
-          i += spdl
-        end while
-
-        // val laneSumA = laneSum.toArray()
-        val laneMean = laneMeans.toArray()
-        val laneM2A = laneM2.toArray()
-        // Merge all lanes
-        var globalN = j
-        var globalMean = laneMean(0)
-        var globalM2 = laneM2A(0)
-
-        var lane = 1
-        while lane < spdl do
-          val delta = laneMean(lane) - globalMean
-          val newN = globalN + j
-          globalMean = globalMean + delta * j / newN
-          globalM2 = globalM2 + laneM2A(lane) + delta * delta * globalN * j / newN
-          globalN = newN
-
-          lane += 1
-        end while
-
-        // Process tail elements
-        while i < vec.length do
-          val n = globalN + 1
-          val delta = vec(i) - globalMean
-          globalMean += delta / n
-          val delta2 = vec(i) - globalMean
-          globalM2 += delta * delta2
-          globalN = n
-          i += 1
-        end while
-
-        val denom = mode match
-          case VarianceMode.Population => vec.length.toDouble
-          case VarianceMode.Sample     => (vec.length - 1).toDouble
-
-        MeanAndVariance(globalMean, globalM2 / denom)
-      end if
-    end meanAndVarianceWelfordSIMD
 
     /** Two-pass variance: the first pass computes the mean, the second the sum of squared deviations ([[sumSqDev]]).
       * This is the default behind [[meanAndVariance]]. `variance(mode)` calls the two passes itself rather than going
@@ -895,8 +775,10 @@ object doublearrays:
       val leftProducts = new Array[Double](n)
       val rightProducts = new Array[Double](n)
 
-      leftProducts(0) = 1.0
-      rightProducts(n - 1) = 1.0
+      if n > 0 then
+        leftProducts(0) = 1.0
+        rightProducts(n - 1) = 1.0
+      end if
 
       var i = 1
       var j = n - 2
@@ -981,29 +863,32 @@ object doublearrays:
       reduceOp(VectorOperators.MIN, Double.PositiveInfinity)
 
     private inline def `clampOp!`(inline op: VectorOperators.Comparison, inline initial: Double): Unit =
-      var i = 0
-      val vecAcc = DoubleVector.broadcast(spd, initial)
-      val n = vec.length
-      val bound = spd.loopBound(n)
+      // A NaN bound gives NaN, as in NumPy. The vector comparison is false for it, so it would ignore the bound.
+      if initial != initial then java.util.Arrays.fill(vec, Double.NaN)
+      else
+        var i = 0
+        val vecAcc = DoubleVector.broadcast(spd, initial)
+        val n = vec.length
+        val bound = spd.loopBound(n)
 
-      while i < bound do
-        val values = DoubleVector.fromArray(spd, vec, i)
-        val mask = values.compare(op, initial)
-        values.blend(vecAcc, mask).intoArray(vec, i)
-        i += spdl
-      end while
+        while i < bound do
+          val values = DoubleVector.fromArray(spd, vec, i)
+          val mask = values.compare(op, initial)
+          values.blend(vecAcc, mask).intoArray(vec, i)
+          i += spdl
+        end while
 
-      while i < n do
-        vec(i) = inline op match
-          case VectorOperators.LT => Math.max(initial, vec(i))
-          case VectorOperators.GT => Math.min(initial, vec(i))
-          case _                  => scala.compiletime.error("clampOp! supports LT and GT only")
-        i += 1
-      end while
-
+        while i < n do
+          vec(i) = inline op match
+            case VectorOperators.LT => Math.max(initial, vec(i))
+            case VectorOperators.GT => Math.min(initial, vec(i))
+            case _                  => scala.compiletime.error("clampOp! supports LT and GT only")
+          i += 1
+        end while
+      end if
     end `clampOp!`
 
-    /** Clamps the values in the array to a maximum value.
+    /** Clamps the values in the array to a maximum value. If it is NaN, every result is NaN.
       *
       * @param floor
       *   The maximum value to clamp to.
@@ -1032,7 +917,7 @@ object doublearrays:
     def `maxClamp!`(ceil: Double): Unit =
       vec.`clampOp!`(VectorOperators.GT, ceil)
 
-    /** Clamps the values in the array to a minimum value.
+    /** Clamps the values in the array to a minimum value. If it is NaN, every result is NaN.
       *
       * @param ceil
       *   The minimum value to clamp to.
@@ -1058,7 +943,7 @@ object doublearrays:
     def `minClamp!`(floor: Double): Unit =
       vec.`clampOp!`(VectorOperators.LT, floor)
 
-    /** Clamps the values in the array to a specified range.
+    /** Clamps the values in the array to a specified range. If either bound is NaN, every result is NaN.
       * @param ceil
       *   The maximum value to clamp to.
       * @param floor
@@ -1069,29 +954,33 @@ object doublearrays:
     @HotPath
     @AllocFree
     def `clamp!`(floor: Double, ceil: Double): Unit =
-      var i = 0
-      var vecCeil = DoubleVector.broadcast(spd, ceil)
-      var vecFloor = DoubleVector.broadcast(spd, floor)
-      val bound = spd.loopBound(vec.length)
+      // A NaN bound gives NaN, as in NumPy. The comparisons below are false for it, so they would ignore that bound.
+      if floor != floor || ceil != ceil then java.util.Arrays.fill(vec, Double.NaN)
+      else
+        var i = 0
+        val vecCeil = DoubleVector.broadcast(spd, ceil)
+        val vecFloor = DoubleVector.broadcast(spd, floor)
+        val bound = spd.loopBound(vec.length)
 
-      while i < bound do
-        val values = DoubleVector.fromArray(spd, vec, i)
-        val maskGt = values.compare(VectorOperators.GT, vecCeil)
-        val maskLt = values.compare(VectorOperators.LT, vecFloor)
-        // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
-        // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
-        values.blend(vecCeil, maskGt).blend(vecFloor, maskLt).intoArray(vec, i)
-        i += spdl
-      end while
+        while i < bound do
+          val values = DoubleVector.fromArray(spd, vec, i)
+          // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
+          val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
+          // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
+          // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
+          raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
+          i += spdl
+        end while
 
-      while i < vec.length do
-        vec(i) = if vec(i) > ceil then ceil else if vec(i) < floor then floor else vec(i)
-        i += 1
-      end while
-
+        while i < vec.length do
+          val raised = if vec(i) < floor then floor else vec(i)
+          vec(i) = if raised > ceil then ceil else raised
+          i += 1
+        end while
+      end if
     end `clamp!`
 
-    /** Clamps the values in the array to a specified range.
+    /** Clamps the values in the array to a specified range. If either bound is NaN, every result is NaN.
       * @param ceil
       *   The maximum value to clamp to.
       * @param floor
@@ -1114,28 +1003,35 @@ object doublearrays:
       * exponentials:
       *
       * logSumExp(x) = max(x) + log(sum(exp(x_i - max(x)))) for i = 1 to n
+      *
+      * It is positive infinity if any element is, negative infinity if every element is or the array is empty, and NaN
+      * if any element is NaN.
       */
     def logSumExp: Double =
       val maxVal = vec.max
-      var sumExpVec = DoubleVector.zero(spd)
-      var i = 0
-      val bound = spd.loopBound(vec.length)
+      // `inf - inf` is NaN, and the maximum is already the answer. A NaN maximum is not infinite, and propagates.
+      if maxVal.isInfinite then maxVal
+      else
+        var sumExpVec = DoubleVector.zero(spd)
+        var i = 0
+        val bound = spd.loopBound(vec.length)
 
-      while i < bound do
-        val vecSegment = DoubleVector.fromArray(spd, vec, i)
-        val expSegment = vecSegment.sub(maxVal).lanewise(VectorOperators.EXP)
-        sumExpVec = sumExpVec.add(expSegment)
-        i += spdl
-      end while
+        while i < bound do
+          val vecSegment = DoubleVector.fromArray(spd, vec, i)
+          val expSegment = vecSegment.sub(maxVal).lanewise(VectorOperators.EXP)
+          sumExpVec = sumExpVec.add(expSegment)
+          i += spdl
+        end while
 
-      var sumExp = sumExpVec.reduceLanes(VectorOperators.ADD)
+        var sumExp = sumExpVec.reduceLanes(VectorOperators.ADD)
 
-      while i < vec.length do
-        sumExp += Math.exp(vec(i) - maxVal)
-        i += 1
-      end while
+        while i < vec.length do
+          sumExp += Math.exp(vec(i) - maxVal)
+          i += 1
+        end while
 
-      maxVal + Math.log(sumExp)
+        maxVal + Math.log(sumExp)
+      end if
     end logSumExp
 
     /** The one kernel in this file whose `@AllocFree` does not depend on intrinsification.
@@ -1646,6 +1542,7 @@ object doublearrays:
       * reason given on [[sumSqDev]].
       */
     def covariance(thatVector: Array[Double]): Double =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spd
@@ -1687,7 +1584,7 @@ object doublearrays:
         i += 1
       end while
 
-      cv / (n - 1)
+      cv / VarianceMode.denominator(n, VarianceMode.Sample)
     end covariance
 
     /** Returns the index of the maximum element in the array using SIMD operations for performance.

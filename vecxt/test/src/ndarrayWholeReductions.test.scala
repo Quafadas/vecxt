@@ -114,6 +114,32 @@ class NDArrayWholeReductionsSuite extends FunSuite:
     }
   }
 
+  private def checkEmpty[A: scala.reflect.ClassTag](kind: String)(arg: NDArray[A] => (Int, Int)): Unit =
+    test(s"NDArray[$kind] argmax / argmin are -1 if there are no elements, in every layout") {
+      def array(shape: Int*): NDArray[A] = NDArray(Array.empty[A], shape.toArray)
+      val wrong = List(
+        ("vector", array(0)),
+        ("no rows", array(0, 3)),
+        ("no columns", array(3, 0)),
+        ("no rows, transposed", array(0, 3).T),
+        ("no columns, transposed", array(3, 0).T),
+        ("three axes, permuted", array(2, 0, 4).transpose(Array(2, 0, 1)))
+      ).map((name, a) => (name, arg(a))).filter(_._2 != (-1, -1))
+      assertEquals(wrong, Nil)
+    }
+  end checkEmpty
+
+  checkEmpty[Int]("Int")(a => (a.argmax, a.argmin))
+  checkEmpty[Double]("Double")(a => (a.argmax, a.argmin))
+  checkEmpty[Float]("Float")(a => (a.argmax, a.argmin))
+
+  test("NDArray[Int] argmax / argmin are 0 if every element is the extreme value they start from") {
+    val lowest = NDArray(Array.fill(6)(Int.MinValue), Array(2, 3))
+    val highest = NDArray(Array.fill(6)(Int.MaxValue), Array(2, 3))
+    assertEquals((lowest.argmax, lowest.T.argmax), (0, 0))
+    assertEquals((highest.argmin, highest.T.argmin), (0, 0))
+  }
+
   test("NDArray[Boolean]") {
     for (kind, f) <- List[(String, Int => Boolean)](
         ("mixed", _ % 3 == 0),
