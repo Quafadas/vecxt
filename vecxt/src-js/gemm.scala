@@ -61,7 +61,7 @@ private[vecxt] object JsGemm:
         end while
       end if
 
-      if alpha != 0.0 then
+      if alpha != 0.0 && inner > 0 then
         var k = 0
         while k < inner do
           bj(k) = b(bOffset + k * bRowStride + j * bColStride)
@@ -218,7 +218,7 @@ private[vecxt] object JsGemmF:
         end while
       end if
 
-      if alpha != 0.0f then
+      if alpha != 0.0f && inner > 0 then
         var k = 0
         while k < inner do
           bj(k) = b(bOffset + k * bRowStride + j * bColStride)
