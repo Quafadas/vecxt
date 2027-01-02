@@ -116,8 +116,8 @@ class ScenarrSuite extends FunSuite:
     ("heavy ties for stability", 1000, r => (1 + r.nextInt(3), 1 + r.nextInt(2))),
     ("extreme Int keys", 200, r => (if r.nextBoolean() then Int.MinValue else Int.MaxValue, r.nextInt(3))),
     ("two events", 2, r => (1 + r.nextInt(2), 1 + r.nextInt(2))),
-    ("one event", 1, r => (1, 1)),
-    ("no events", 0, r => (1, 1))
+    ("one event", 1, _ => (1, 1)),
+    ("no events", 0, _ => (1, 1))
   )
 
   test("sortPermutation and the merge-sort fallback match a stable sort by (iteration, day)") {

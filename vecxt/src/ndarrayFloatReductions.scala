@@ -2,6 +2,9 @@ package vecxt
 
 import scala.annotation.targetName
 
+import vecxt.MatrixNDArrayBridge.*
+import vecxt.broadcast.ShapeMismatchException
+import vecxt.matrix.Matrix
 import vecxt.ndarray.*
 
 /** `Array[Float]` methods whose names clash with the `NDArray` extensions below. */
@@ -15,6 +18,8 @@ private[vecxt] object NDArrayFloatReductionHelpers:
   def min(d: Array[Float]): Float = d.minSIMD
   def argmax(d: Array[Float]): Int = d.argmax
   def argmin(d: Array[Float]): Int = d.argmin
+  def dot(d1: Array[Float], d2: Array[Float]): Float = d1.dot(d2)
+  def matmul(m1: Matrix[Float], m2: Matrix[Float]): Matrix[Float] = vecxt.all.matmul(m1)(m2, 1.0f, 0.0f)
 
 end NDArrayFloatReductionHelpers
 
@@ -80,9 +85,8 @@ object NDArrayFloatReductions:
   /** Sums along `axis`, added up in `Double`, in the column-major order of the result. */
   private[NDArrayFloatReductions] def sumAxisInDouble(a: NDArray[Float], axis: Int): Array[Double] =
     val out = new Array[Double](shapeProduct(removeAxis(a.shape, axis)))
-    // Not `RunReductions.sum`, whose SIMD accumulates in `Float` and so stops growing at a large enough total.
     if NDArrayRuns.adjacentAlong(a, axis) || axis == 0 then
-      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => StridedReductions.sum(a.data, start, len, step))
+      NDArrayRuns.reduceEachRun(a, axis, out)((start, len, step) => RunReductions.sum(a.data, start, len, step))
     else NDArrayRuns.foldAxis(a, axis, out)(_ + _)
     end if
     out
@@ -101,6 +105,35 @@ object NDArrayFloatReductions:
     mkNDArray(out, outShape, colMajorStrides(outShape), 0)
   end scaledSumAxis
 
+  /** `f(sum of squared deviations, length)` of the elements along `axis`, for each element of the result. Deviations
+    * are from the element of `centres` in the same place, in column-major order. Added up in `Double`.
+    */
+  private inline def squaredDeviations(a: NDArray[Float], axis: Int, centres: Array[Double])(
+      inline f: (Double, Int) => Double
+  ): NDArray[Float] =
+    val outShape = removeAxis(a.shape, axis)
+    val out = new Array[Float](centres.length)
+    val len = a.shape(axis)
+    var r = 0
+    while r < out.length do
+      val start = NDArrayRuns.runStart(a, axis, r)
+      out(r) = f(RunReductions.sumSqDev(a.data, start, len, a.strides(axis), centres(r)), len).toFloat
+      r += 1
+    end while
+    mkNDArray(out, outShape, colMajorStrides(outShape), 0)
+  end squaredDeviations
+
+  /** Means along `axis`, not yet rounded to `Float`. */
+  private def meansInDouble(a: NDArray[Float], axis: Int): Array[Double] =
+    val means = sumAxisInDouble(a, axis)
+    var i = 0
+    while i < means.length do
+      means(i) /= a.shape(axis)
+      i += 1
+    end while
+    means
+  end meansInDouble
+
   /** Axis arg-reduction kernel: returns the index along `axis` of the extremum at each output position. */
   private[NDArrayFloatReductions] inline def argReduceAxis(
       a: NDArray[Float],
@@ -113,6 +146,9 @@ object NDArrayFloatReductions:
     val bestVals = new Array[Float](outN)
     java.util.Arrays.fill(bestVals, initial)
     val outIdx = new Array[Int](outN)
+    // There is no position to give. -1, as for `argmax` and `argmin` of a whole array with no elements.
+    if a.shape(axis) == 0 then java.util.Arrays.fill(outIdx, -1)
+    end if
 
     val n = a.numel
     val ndim = a.ndim
@@ -198,6 +234,10 @@ object NDArrayFloatReductions:
         val m = reduceRuns(a, 0.0, RunReductions.sum, _ + _) / a.numel
         (reduceRuns(a, 0.0, RunReductions.sumSqDev(_, _, _, _, m), _ + _) / a.numel).toFloat
 
+    /** Population standard deviation. */
+    @targetName("ndFloatStd")
+    def std: Float = Math.sqrt(a.variance).toFloat
+
     /** L2 (Euclidean) norm: √(Σ xᵢ²). */
     @targetName("ndFloatNorm")
     def norm: Float =
@@ -243,6 +283,30 @@ object NDArrayFloatReductions:
       scaledSumAxis(a, axis, a.shape(axis).toDouble)
     end mean
 
+    /** Population variance along axis `axis`. */
+    @targetName("ndFloatVarianceAxis")
+    def variance(axis: Int): NDArray[Float] =
+      if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
+      end if
+      squaredDeviations(a, axis, meansInDouble(a, axis))(_ / _)
+    end variance
+
+    /** Population standard deviation along axis `axis`. */
+    @targetName("ndFloatStdAxis")
+    def std(axis: Int): NDArray[Float] =
+      if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
+      end if
+      squaredDeviations(a, axis, meansInDouble(a, axis))((s, n) => Math.sqrt(s / n))
+    end std
+
+    /** L2 (Euclidean) norm along axis `axis`. */
+    @targetName("ndFloatNormAxis")
+    def norm(axis: Int): NDArray[Float] =
+      if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
+      end if
+      squaredDeviations(a, axis, new Array[Double](shapeProduct(removeAxis(a.shape, axis))))((s, _) => Math.sqrt(s))
+    end norm
+
     /** Min along axis `axis`. NaN wherever the elements reduced include a NaN. */
     @targetName("ndFloatMinAxis")
     def min(axis: Int): NDArray[Float] =
@@ -271,7 +335,7 @@ object NDArrayFloatReductions:
       mkNDArray(out, outShape, colMajorStrides(outShape), 0)
     end product
 
-    /** Argmax along axis `axis`. Returns NDArray[Int] of indices. */
+    /** Argmax along axis `axis`. Returns NDArray[Int] of indices. If `axis` has length 0, each is -1. */
     @targetName("ndFloatArgmaxAxis")
     def argmax(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
@@ -279,13 +343,55 @@ object NDArrayFloatReductions:
       argReduceAxis(a, axis, Float.NegativeInfinity, (x, best) => best == best && !(x <= best))
     end argmax
 
-    /** Argmin along axis `axis`. Returns NDArray[Int] of indices. */
+    /** Argmin along axis `axis`. Returns NDArray[Int] of indices. If `axis` has length 0, each is -1. */
     @targetName("ndFloatArgminAxis")
     def argmin(axis: Int): NDArray[Int] =
       if axis < 0 || axis >= a.ndim then throw InvalidNDArray(s"Axis $axis out of range [0, ${a.ndim})")
       end if
       argReduceAxis(a, axis, Float.PositiveInfinity, (x, best) => best == best && !(x >= best))
     end argmin
+
+    // ── Linear algebra ─────────────────────────────────────────────────────
+
+    /** Dot product of two 1-D NDArrays. */
+    @targetName("ndFloatDot")
+    def dot(b: NDArray[Float]): Float =
+      if a.ndim != 1 then throw InvalidNDArray(s"dot requires 1-D arrays, got ndim=${a.ndim}")
+      end if
+      if b.ndim != 1 then throw InvalidNDArray(s"dot requires 1-D arrays, got ndim=${b.ndim}")
+      end if
+      if a.shape(0) != b.shape(0) then
+        throw ShapeMismatchException(s"dot: length mismatch: ${a.shape(0)} vs ${b.shape(0)}")
+      end if
+
+      if a.isColMajor && b.isColMajor then NDArrayFloatReductionHelpers.dot(a.data, b.data)
+      else
+        var acc = 0.0
+        var i = 0
+        while i < a.shape(0) do
+          acc += a.data(a.offset + i * a.strides(0)).toDouble * b.data(b.offset + i * b.strides(0))
+          i += 1
+        end while
+        acc.toFloat
+      end if
+    end dot
+
+    /** Matrix multiply two 2-D NDArrays. Result shape: [a.shape(0), b.shape(1)]. */
+    @targetName("ndFloatMatmul")
+    def matmul(b: NDArray[Float]): NDArray[Float] =
+      if a.ndim != 2 then throw InvalidNDArray(s"matmul requires 2-D arrays, got ndim=${a.ndim}")
+      end if
+      if b.ndim != 2 then throw InvalidNDArray(s"matmul requires 2-D arrays, got ndim=${b.ndim}")
+      end if
+      if a.shape(1) != b.shape(0) then
+        throw ShapeMismatchException(s"matmul: inner dimension mismatch: ${a.shape(1)} vs ${b.shape(0)}")
+      end if
+      NDArrayFloatReductionHelpers.matmul(a.toMatrix, b.toMatrix).toNDArray
+    end matmul
+
+    /** Alias for matmul. */
+    @targetName("ndFloatMatmulOperator")
+    def @@(b: NDArray[Float]): NDArray[Float] = a.matmul(b)
 
   end extension
 
