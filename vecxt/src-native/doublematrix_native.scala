@@ -247,8 +247,11 @@ object NativeDoubleMatrix:
       * m.`matmulInPlace!`(m.T, c.T) // throws UnsupportedLayoutException
       * }}}
       *
-      * Caveat: `c` must not share storage with `m` or `b`. That is not checked, and gives a wrong answer. An operand or
-      * result with no elements can currently throw `ArrayIndexOutOfBoundsException`.
+      * If `m` or `b` has no elements, or `alpha` is zero, only `beta * c` is left: a 2 x 0 matrix times a 0 x 3 one is
+      * a 2 x 3 matrix of zeros. The elements of `m` and `b` are then not read, so a NaN or an infinity in them does not
+      * reach `c`.
+      *
+      * Caveat: `c` must not share storage with `m` or `b`. That is not checked, and gives a wrong answer.
       *
       * ==Why this uses `trans` where `*=` uses `order`==
       *
@@ -362,9 +365,10 @@ object NativeDoubleMatrix:
       * Offsets need no fallback here: `raw.at(offset)` is a pointer into the middle of the array, which is exactly what
       * CBLAS wants.
       *
-      * Caveats: `y` must not share storage with `m` or `vec`, which is not checked. When `alpha` is zero, BLAS skips
-      * `m` and `vec`, but the elementwise loop that a stepped view uses still multiplies, so a `NaN` or an infinity
-      * there currently gives `NaN`.
+      * If `m` has no elements, or `alpha` is zero, only `beta * y` is left. `m` and `vec` are then not read, whatever
+      * the layout, so a NaN or an infinity in them does not reach `y`.
+      *
+      * Caveat: `y` must not share storage with `m` or `vec`, which is not checked.
       *
       * @param vec
       *   the vector to multiply by; must have length `m.cols`
