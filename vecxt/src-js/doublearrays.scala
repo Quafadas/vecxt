@@ -30,6 +30,7 @@ object doublearrays:
     // end trues
 
     def &&(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
       val result = Array.ofDim[Boolean](vec.length)
       for i <- 0 until vec.length do result(i) = vec(i) && thatIdx(i)
       end for
@@ -37,6 +38,7 @@ object doublearrays:
     end &&
 
     def ||(thatIdx: Array[Boolean]): Array[Boolean] =
+      dimCheck(vec, thatIdx)
       val result = Array.ofDim[Boolean](vec.length)
       for i <- 0 until vec.length do result(i) = vec(i) || thatIdx(i)
       end for
@@ -279,6 +281,60 @@ object doublearrays:
     def `asin!`: Unit =
       applyUnaryOpInPlace(Math.asin)
 
+    def acos: Array[Double] =
+      applyUnaryOp(Math.acos)
+
+    def `acos!`: Unit =
+      applyUnaryOpInPlace(Math.acos)
+
+    def atan: Array[Double] =
+      applyUnaryOp(Math.atan)
+
+    def `atan!`: Unit =
+      applyUnaryOpInPlace(Math.atan)
+
+    def sinh: Array[Double] =
+      applyUnaryOp(Math.sinh)
+
+    def `sinh!`: Unit =
+      applyUnaryOpInPlace(Math.sinh)
+
+    def cosh: Array[Double] =
+      applyUnaryOp(Math.cosh)
+
+    def `cosh!`: Unit =
+      applyUnaryOpInPlace(Math.cosh)
+
+    def tanh: Array[Double] =
+      applyUnaryOp(Math.tanh)
+
+    def `tanh!`: Unit =
+      applyUnaryOpInPlace(Math.tanh)
+
+    def expm1: Array[Double] =
+      applyUnaryOp(Math.expm1)
+
+    def `expm1!`: Unit =
+      applyUnaryOpInPlace(Math.expm1)
+
+    def log10: Array[Double] =
+      applyUnaryOp(Math.log10)
+
+    def `log10!`: Unit =
+      applyUnaryOpInPlace(Math.log10)
+
+    def log1p: Array[Double] =
+      applyUnaryOp(Math.log1p)
+
+    def `log1p!`: Unit =
+      applyUnaryOpInPlace(Math.log1p)
+
+    def abs: Array[Double] =
+      applyUnaryOp(Math.abs)
+
+    def `abs!`: Unit =
+      applyUnaryOpInPlace(Math.abs)
+
     def - : Array[Double] =
       applyUnaryOp(-_)
 
@@ -412,6 +468,12 @@ object doublearrays:
 
     def *:*=(d: Array[Double]): Unit = vec.*=(d)
 
+    def =:=(num: Double): Array[Boolean] =
+      logicalIdx((a, b) => a == b, num)
+
+    def !:=(num: Double): Array[Boolean] =
+      logicalIdx((a, b) => a != b, num)
+
     def <(num: Double): Array[Boolean] =
       logicalIdx((a, b) => a < b, num)
 
@@ -441,20 +503,6 @@ object doublearrays:
     end logicalIdx
 
     def toFloat64 = Float64Array.from(js.Array(vec*))
-
-    def apply(index: Array[Boolean]): Array[Double] =
-      dimCheck(vec, index)
-      val trues = index.trues
-      val newVec = Array.ofDim[Double](trues)
-      var j = 0
-      for i <- 0 until index.length do
-        // println(s"i: $i  || j: $j || ${index(i)} ${vec(i)} ")
-        if index(i) then
-          newVec(j) = vec(i)
-          j = 1 + j
-      end for
-      newVec
-    end apply
 
     def minSIMD: Double = JsNativeReductions.min(vec)
 
@@ -710,7 +758,9 @@ object doublearrays:
       )
 
     def covariance(thatVector: Array[Double]): Double =
-      JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean) / (vec.length - 1)
+      dimCheck(vec, thatVector)
+      val cv = JsNativeReductions.sumCrossDev(vec, vec.mean, thatVector, thatVector.mean)
+      cv / VarianceMode.denominator(vec.length, VarianceMode.Sample)
     end covariance
 
     def maxElement: Double = vec.max

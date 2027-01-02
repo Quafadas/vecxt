@@ -178,17 +178,13 @@ object MatrixHelper:
 
     /** A matrix with ones on its main diagonal and zeros elsewhere, which need not be square.
       *
-      * Caveat: this works only if there are at least as many columns as rows. A matrix with more rows than columns
-      * currently throws, although it has a well-defined diagonal. `Matrix.eye[Double]((2, 3)).T` gives the 3 x 2 case.
-      *
       * {{{
       * Matrix.eye[Double]((2, 3)) // => [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
-      * Matrix.eye[Double]((2, 3)).T // => [[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]]
-      * Matrix.eye[Double]((3, 2)) // throws ArrayIndexOutOfBoundsException
+      * Matrix.eye[Double]((3, 2)) // => [[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]]
       * }}}
       *
       * @param dim
-      *   `(rows, cols)`, with `rows <= cols`
+      *   `(rows, cols)`
       */
     transparent inline def eye[A: ClassTag](dim: RowCol)(using inline onz: OneAndZero[A]): Matrix[A] =
       eyeOf(onz.one, dim)(onz.zero)
@@ -260,17 +256,15 @@ object MatrixHelper:
 
     /** A matrix with `singleton` on its main diagonal and `zero` elsewhere, which need not be square.
       *
-      * Caveat: like [[eye]], this currently throws if there are more rows than columns.
-      *
       * {{{
       * Matrix.eyeOf(3.0, (2, 3))(0.0) // => [[3.0, 0.0, 0.0], [0.0, 3.0, 0.0]]
-      * Matrix.eyeOf(3.0, (3, 2))(0.0) // throws ArrayIndexOutOfBoundsException
+      * Matrix.eyeOf(3.0, (3, 2))(0.0) // => [[3.0, 0.0], [0.0, 3.0], [0.0, 0.0]]
       * }}}
       *
       * @param singleton
       *   the value on the diagonal
       * @param row_col
-      *   `(rows, cols)`, with `rows <= cols`
+      *   `(rows, cols)`
       * @param zero
       *   the value everywhere else
       */
@@ -283,8 +277,9 @@ object MatrixHelper:
         j += 1
       end while
 
+      val diagonal = Math.min(row_col._1, row_col._2)
       var i = 0
-      while i < row_col._1 do
+      while i < diagonal do
         newArr(i * row_col._1 + i) = singleton
         i += 1
       end while

@@ -56,7 +56,7 @@ NDArray uses **0-based indexing**. Element at `(i₀, i₁, …, iₙ₋₁)` li
 
 ## Slicing and Views
 
-Slices, transposes and permutations return zero-copy views sharing the backing array — mutation is visible in the original. Gathering by an index array copies. Use `deepCopy` when you need an independent array.
+Slices, transposes and permutations return zero-copy views sharing the backing array — mutation is visible in the original. Gathering by an index array or a mask always copies, even if the indices are consecutive. Use `deepCopy` when you need an independent array.
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
@@ -111,17 +111,22 @@ Slices, transposes and permutations return zero-copy views sharing the backing a
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
-| Negation | `a.neg` | `-a` | `-a` |
+| Negation | `-a` or `a.neg` | `-a` | `-a` |
 | Absolute value | `a.abs` | `np.abs(a)` | `abs(a)` |
 | Exponential | `a.exp` | `np.exp(a)` | `exp(a)` |
 | Natural log | `a.log` | `np.log(a)` | `log(a)` |
 | Square root | `a.sqrt` | `np.sqrt(a)` | `sqrt(a)` |
 | Hyperbolic tangent | `a.tanh` | `np.tanh(a)` | `tanh(a)` |
 | Sigmoid | `a.sigmoid` | `1 / (1 + np.exp(-a))` | `1 ./ (1 + exp(-a))` |
+| Trigonometric | `a.sin`, `a.cos`, `a.tan`, `a.asin`, `a.acos`, `a.atan` | `np.sin(a)`, ..., `np.arctan(a)` | `sin(a)`, ..., `atan(a)` |
+| Hyperbolic | `a.sinh`, `a.cosh` | `np.sinh(a)`, `np.cosh(a)` | `sinh(a)`, `cosh(a)` |
+| Other logs and powers | `a.log10`, `a.log1p`, `a.expm1`, `a.cbrt` | `np.log10(a)`, `np.log1p(a)`, `np.expm1(a)`, `np.cbrt(a)` | `log10(a)`, `log1p(a)`, `expm1(a)`, `nthroot(a,3)` |
+| Clip | `a.clamp(lo, hi)` | `np.clip(a, lo, hi)` | `min(max(a, lo), hi)` |
+| Element-wise max / min | `a.maximum(b)`, `a.minimum(b)` | `np.maximum(a, b)`, `np.minimum(a, b)` | `max(a, b)`, `min(a, b)` |
 
 ## In-place Operations
 
-In-place ops mutate the array in-place. The array must be **contiguous**; shapes must match.
+In-place ops mutate the array in-place. The array must be **contiguous**, or they throw `InvalidNDArray`; shapes must match.
 
 | Operation | vecxt | NumPy | MATLAB |
 |-----------|-------|-------|--------|
@@ -131,6 +136,7 @@ In-place ops mutate the array in-place. The array must be **contiguous**; shapes
 | In-place divide | `a /= b` | `a /= b` | N/A |
 | In-place scalar add | `a += 2.0` | `a += 2.0` | N/A |
 | In-place scalar mul | `a *= 3.0` | `a *= 3.0` | N/A |
+| In-place function | ``a.`exp!` `` | `np.exp(a, out=a)` | N/A |
 
 ## Comparison Operations
 
@@ -146,6 +152,21 @@ Comparison ops return `NDArray[Boolean]` of the same shape.
 | Not equal | `a !:= 2.0` | `a != 2.0` | `a ~= 2` |
 | Greater than (array) | `a > b` | `a > b` | `a > b` |
 | Equal (array) | `a =:= b` | `a == b` | `a == b` |
+
+## Reductions
+
+Without an argument these reduce the whole array, and with one they reduce that axis. `axis` means what it does in NumPy. The whole-array `argmax` and `argmin` count in column-major order, where NumPy counts in row-major order.
+
+| Operation | vecxt | NumPy | MATLAB |
+|-----------|-------|-------|--------|
+| Sum, product | `a.sum(axis)`, `a.product(axis)` | `a.sum(axis)`, `a.prod(axis)` | `sum(a, axis+1)`, `prod(a, axis+1)` |
+| Mean | `a.mean(axis)` | `a.mean(axis)` | `mean(a, axis+1)` |
+| Variance, standard deviation (population) | `a.variance(axis)`, `a.std(axis)` | `a.var(axis)`, `a.std(axis)` | `var(a, 1, axis+1)`, `std(a, 1, axis+1)` |
+| L2 norm | `a.norm(axis)` | `np.linalg.norm(a, axis=axis)` | `vecnorm(a, 2, axis+1)` |
+| Max, min | `a.max(axis)`, `a.min(axis)` | `a.max(axis)`, `a.min(axis)` | `max(a, [], axis+1)`, `min(a, [], axis+1)` |
+| Argmax, argmin | `a.argmax(axis)`, `a.argmin(axis)` | `a.argmax(axis)`, `a.argmin(axis)` | N/A |
+| Matrix multiply (2D) | `a @@ b` | `a @ b` | `a * b` |
+| Dot product (1D) | `arr1.dot(arr2)` | `a @ b` | `dot(a, b)` |
 
 ## Broadcasting
 
