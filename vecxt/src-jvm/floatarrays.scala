@@ -805,8 +805,8 @@ object floatarrays:
       blas.sdot(vec.length, vec, 1, v1, 1)
     end dot
 
-    /** The Euclidean norm. The squares are added up in `Double`, so they do not overflow. BLAS's `snrm2` adds them up in
-      * `Float`. It is a few ns faster for short arrays, and takes twice as long for large ones.
+    /** The Euclidean norm. The squares are added up in `Double`, so they do not overflow. BLAS's `snrm2` adds them up
+      * in `Float`. It is a few ns faster for short arrays, and takes twice as long for large ones.
       */
     @Thin
     def norm: Float = Math.sqrt(RunReductions.sumSqDev(vec, 0, vec.length, 1, 0.0)).toFloat
