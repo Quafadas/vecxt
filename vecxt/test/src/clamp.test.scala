@@ -137,4 +137,31 @@ class ClampSuite extends munit.FunSuite:
     end for
   }
 
+  // As in NumPy. Lengths 1..40 cover every vector-body / scalar-tail split.
+  test("clamp with the floor above the ceiling gives the ceiling, wherever the element is") {
+    val pool = Array(-5.0, 2.0, 2.5, 3.0, 7.0, Double.NaN, Double.PositiveInfinity, Double.NegativeInfinity)
+    for n <- 1 to 40 do
+      val d = Array.tabulate(n)(i => pool((i * 3 + n) % pool.length))
+      val f = d.map(_.toFloat)
+      val want = d.map(x => if x.isNaN then x else 2.0).toList.map(_.toString)
+      val dIn = d.clone
+      dIn.`clamp!`(3.0, 2.0)
+      val fIn = f.clone
+      fIn.`clamp!`(3.0f, 2.0f)
+      val results = List(
+        "Array[Double]" -> d.clamp(3.0, 2.0),
+        "Array[Double] in place" -> dIn,
+        "Array[Float]" -> f.clamp(3.0f, 2.0f).map(_.toDouble),
+        "Array[Float] in place" -> fIn.map(_.toDouble),
+        "NDArray[Double]" -> NDArray(d, Array(n)).clamp(3.0, 2.0).toArray,
+        "NDArray[Float]" -> NDArray(f, Array(n)).clamp(3.0f, 2.0f).toArray.map(_.toDouble),
+        "Matrix[Double]" -> Matrix(d, n, 1).clamp(3.0, 2.0).raw,
+        "Matrix[Float]" -> Matrix(f, n, 1).clamp(3.0f, 2.0f).raw.map(_.toDouble)
+      )
+      // Compared as text, so that NaN equals NaN. JS writes 2.0 as "2", on both sides.
+      for (name, got) <- results do assertEquals(got.toList.map(_.toString), want, s"$name, n=$n")
+      end for
+    end for
+  }
+
 end ClampSuite

@@ -7,8 +7,8 @@ import vecxt.MatrixHelper.zeros
 import vecxt.matrix.*
 import vecxt.rangeExtender.*
 
-/** Indexing and slicing of a [[matrix.Matrix]]: `m(i, j)` reads an element, `m(rows, cols)` selects a part, and
-  * `m(i, j) = x` writes. It works for any element type and for any layout, views included.
+/** Indexing, updating and copying of a [[matrix.Matrix]]: `m(i, j)` reads an element, and `m(i, j) = x` and
+  * `m(rows, cols) = values` write. It works for any element type and for any layout, views included.
   *
   * Rows and columns count from 0. A selection is `::` for all of them, a `Range`, or an `Array[Int]`, and in `m(0, ::)`
   * and `m(::, 0)` a single `Int` may stand for one row or one column.
@@ -27,10 +27,60 @@ import vecxt.rangeExtender.*
   * m(m.rows - 1, m.cols - 1) // => 12
   * }}}
   *
-  * Caveat: a selection is often a view, which shares its elements with `m`. See [[submatrix]] for when, and use
-  * [[deepCopy]] to avoid it.
+  * Caveat: selecting with `::`, a `Range` or an `Int` gives a view, which shares its elements with `m`. Selecting with
+  * an `Array[Int]` gives a copy. Use [[deepCopy]] on a view to get an independent matrix.
   */
 object MatrixInstance:
+  export vecxt.MatrixWriteGuards.*
+
+  /** `m(rowRange, colRange)`: a view if both allow it, else a dense column-major copy. */
+  private[vecxt] def select[A](m: Matrix[A], rowRange: RangeExtender, colRange: RangeExtender): Matrix[A] =
+    selectionCheck(rowRange, m.rows)
+    selectionCheck(colRange, m.cols)
+    val nRows = selectedCount(rowRange, m.rows)
+    val nCols = selectedCount(colRange, m.cols)
+    val row = runStart(rowRange, m.rows)
+    val col = runStart(colRange, m.cols)
+
+    if row >= 0 && col >= 0 then
+      Matrix(
+        raw = m.raw,
+        rows = nRows,
+        cols = nCols,
+        rowStride = m.rowStride * runStep(rowRange),
+        colStride = m.colStride * runStep(colRange),
+        offset = m.layout.linearIndex(row, col)
+      )
+    else
+      val out = ClassTag[A](m.elementClass).newArray(nRows * nCols)
+      val rows = IndexedCopy.offsets(range(rowRange, m.rows), m.rowStride)
+      val cols = IndexedCopy.offsets(range(colRange, m.cols), m.colStride)
+      IndexedCopy(m.raw, m.offset, Array(rows, cols), out)
+      Matrix(out, (nRows, nCols))
+    end if
+  end select
+
+  /** `m(rowRange, colRange) = values`. Everything is checked before the first write. */
+  private[vecxt] def assignSelected[A](
+      m: Matrix[A],
+      rowRange: RangeExtender,
+      colRange: RangeExtender,
+      values: Matrix[A]
+  ): Unit =
+    selectionCheck(rowRange, m.rows)
+    selectionCheck(colRange, m.cols)
+    val nRows = selectedCount(rowRange, m.rows)
+    val nCols = selectedCount(colRange, m.cols)
+    if values.rows != nRows || values.cols != nCols then
+      throw MatrixDimensionMismatch(nCols, nRows, values.cols, values.rows)
+    end if
+    val dense = values.isDenseColMajor && values.hasSimpleContiguousMemoryLayout && !(values.raw eq m.raw)
+    val src = if dense then values.raw else values.deepCopy(using ClassTag(m.elementClass)).raw
+    val rows = IndexedCopy.offsets(range(rowRange, m.rows), m.rowStride)
+    val cols = IndexedCopy.offsets(range(colRange, m.cols), m.colStride)
+    IndexedCopy.scatter(src, m.raw, m.offset, Array(rows, cols))
+  end assignSelected
+
   extension [A](m: Matrix[A])
     /** Sets the element at `(row, col)`, with the position as a tuple.
       *
@@ -96,9 +146,12 @@ object MatrixInstance:
       *   true where the value should change, in the same shape as `m`
       * @throws vecxt.MatrixDimensionMismatch
       *   if the shapes differ
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` repeats a row or a column, as a broadcast matrix does
       */
     @targetName("updateIdx")
     inline def update(idx: Matrix[Boolean], value: A): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(idx, m)
       val fastPath =
         m.layout.sameElementOrderAs(
@@ -121,6 +174,49 @@ object MatrixInstance:
       end if
     end update
 
+    /** Sets the selected rows and columns to `values`, in place. `values` must have the shape of the selection; if it
+      * does not, nothing is changed.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6), Array(7, 8, 9))
+      * m(Array(2, 0), 0 to 1) = Matrix.fromRows(Array(70, 80), Array(10, 20))
+      * m // => [[10, 20, 3], [4, 5, 6], [70, 80, 9]]
+      * m(0 to 1, ::) = Matrix.zeros[Int]((3, 3)) // throws MatrixDimensionMismatch
+      * }}}
+      *
+      * @throws vecxt.MatrixDimensionMismatch
+      *   if the shapes differ
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if a selected position is outside the matrix
+      */
+    @targetName("updateSelected")
+    def update(rows: RangeExtender, cols: RangeExtender, values: Matrix[A]): Unit =
+      assignSelected(m, rows, cols, values)
+
+    /** Sets any rows of one column, in place. `values` must have one column.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m(::, 1) = Matrix.fromRows(Array(20), Array(50))
+      * m // => [[1, 20, 3], [4, 50, 6]]
+      * }}}
+      */
+    @targetName("updateSelectedColumn")
+    def update(rows: RangeExtender, col: Int, values: Matrix[A]): Unit =
+      assignSelected(m, rows, Array(col), values)
+
+    /** Sets any columns of one row, in place. `values` must have one row.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m(1, Array(2, 0)) = Matrix.fromRows(Array(60, 40))
+      * m // => [[1, 2, 3], [40, 5, 60]]
+      * }}}
+      */
+    @targetName("updateSelectedRow")
+    def update(row: Int, cols: RangeExtender, values: Matrix[A]): Unit =
+      assignSelected(m, Array(row), cols, values)
+
     /** Sets every element for which `fct` is true to `value`. Unlike a mask, this builds no intermediate matrix.
       *
       * {{{
@@ -131,9 +227,12 @@ object MatrixInstance:
       *
       * @param fct
       *   tested once on each element, in an order that depends on the layout
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` repeats a row or a column, as a broadcast matrix does
       */
     @targetName("updateFct")
     inline def update(inline fct: A => Boolean, value: A): Unit =
+      inPlaceMatCheck(m)
       m.layout.foreach2D { (i, j) =>
         if fct(m(i, j)) then m(i, j) = value
         end if
@@ -154,6 +253,8 @@ object MatrixInstance:
       * m.updateInPlace(0 to 1, 0 to 1, Array(0, 0)) // throws UnsupportedOperationException
       * }}}
       *
+      * To write a part of a row or column, or several of them, use `m(rows, cols) = values`.
+      *
       * Caveat: the length of `to` is not checked. Extra elements are ignored. If there are too few, it fails with an
       * index error after writing the ones it has, except on JS, where reading past the end of an array is undefined
       * behaviour.
@@ -169,12 +270,15 @@ object MatrixInstance:
       *   if a selected position is outside the matrix
       * @throws java.lang.UnsupportedOperationException
       *   if the selections are not one whole row or one whole column
+      * @throws vecxt.UnsupportedLayoutException
+      *   if `m` repeats a row or a column, as a broadcast matrix does
       */
     inline def updateInPlace(
         row: RangeExtender,
         col: RangeExtender,
         to: Array[A]
     ): Unit =
+      inPlaceMatCheck(m)
       selectionCheck(row, m.rows)
       selectionCheck(col, m.cols)
       val cols = range(col, m.cols)
@@ -201,55 +305,7 @@ object MatrixInstance:
       end match
     end updateInPlace
 
-    /** Selects one column, or some rows of it, as a matrix with one column. Use `m.col(i)` for an array.
-      *
-      * It follows the rules of [[submatrix]], so `m(::, 1)` is a view.
-      *
-      * {{{
-      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6), Array(7, 8, 9))
-      * m(::, 1) // => [[2], [5], [8]]
-      * m(1 to 2, 0) // => [[4], [7]]
-      * }}}
-      */
-    def apply(rowRange: RangeExtender, col: Int)(using ClassTag[A]): Matrix[A] =
-      apply(rowRange, Array(col))
-    end apply
-
-    /** Selects one row, or some columns of it, as a matrix with one row. Use `m.row(i)` for an array.
-      *
-      * It follows the rules of [[submatrix]], so `m(1, ::)` is a view.
-      *
-      * {{{
-      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
-      * m(1, ::) // => [[4, 5, 6]]
-      * m(1, Array(2, 0)) // => [[6, 4]]
-      * }}}
-      */
-    def apply(row: Int, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
-      apply(Array(row), colRange)
-    end apply
-
-    /** Selects arbitrary rows and columns — a gather, not a slice: either index array may be out of order, repeated or
-      * sparse. The same as [[submatrix]].
-      *
-      * Two paths. When both selections are `::`, a `Range` with any step, or consecutive indices, the result is a
-      * zero-copy [[submatrix]] view; otherwise the selected elements are gathered into a fresh dense column-major
-      * matrix.
-      *
-      * {{{
-      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6), Array(7, 8, 9))
-      * m(0 to 1, 1 to 2) // => [[2, 3], [5, 6]]
-      * m(0 to 2 by 2, ::) // => [[1, 2, 3], [7, 8, 9]]
-      * m(::, Array(2, 2, 0)) // => [[3, 3, 1], [6, 6, 4], [9, 9, 7]]
-      * }}}
-      */
-    def apply(rowRange: RangeExtender, colRange: RangeExtender)(using ClassTag[A]): Matrix[A] =
-      submatrix(rowRange, colRange)
-    end apply
-
     /** Returns a dense column-major copy, which shares nothing with this matrix.
-      *
-      * Caveat: this currently throws [[InvalidMatrix]] if the matrix has no rows or no columns.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
@@ -259,7 +315,7 @@ object MatrixInstance:
       * m // => [[1, 2, 3], [4, 5, 6]]
       * copy.raw // => [20, 5, 3, 6]
       *
-      * Matrix.zeros[Int]((0, 3)).deepCopy // throws InvalidMatrix
+      * Matrix.zeros[Int]((0, 3)).deepCopy.shape // => (0, 3)
       * }}}
       *
       * For a matrix of a mutable reference type, the elements themselves are shared.
@@ -268,7 +324,7 @@ object MatrixInstance:
       deepCopy(asRowMajor = false)
     end deepCopy
 
-    /** Returns a dense copy. Like the other version, it currently throws [[InvalidMatrix]] if the matrix is empty.
+    /** Returns a dense copy.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
@@ -305,22 +361,6 @@ object MatrixInstance:
       *
       * @throws java.lang.IndexOutOfBoundsException
       *   if the position is outside the matrix
-      */
-    /** Returns a matrix of the same dimension, all elements are zero except those selected by the index, which keep
-      * their value.
-      *
-      * This is not a way to collect the elements into an array: the result has the shape of `m`, and is always a dense
-      * copy.
-      *
-      * {{{
-      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
-      * m(Array((0, 1), (1, 2))) // => [[0, 2, 0], [0, 0, 6]]
-      * }}}
-      *
-      * @param indexes
-      *   the positions to keep, as `(row, col)`
-      * @throws java.lang.IndexOutOfBoundsException
-      *   if a position is outside the matrix
       */
     transparent inline def apply(b: RowCol): A =
       indexCheckMat(m, b)
@@ -375,12 +415,21 @@ object MatrixInstance:
       m.raw(m.layout.linearIndex(row, col))
     end apply
 
-    /** Returns a matrix of the same dimension, all elements are zero except those selected by the index
+    /** Returns a matrix of the same dimension, all elements are zero except those selected by the index, which keep
+      * their value.
+      *
+      * This is not a way to collect the elements into an array: the result has the shape of `m`, and is always a dense
+      * copy.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6))
+      * m(Array((0, 1), (1, 2))) // => [[0, 2, 0], [0, 0, 6]]
+      * }}}
       *
       * @param indexes
-      * @param boundsCheck
-      * @param ct
-      * @return
+      *   the positions to keep, as `(row, col)`
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if a position is outside the matrix
       */
     inline def apply(
         indexes: Array[RowCol]
@@ -395,60 +444,54 @@ object MatrixInstance:
       newMat
     end apply
 
-    /** The selected rows and columns: a zero-copy view when both are `::`, a `Range` with any step, or consecutive
-      * indices, else a dense column-major copy. Writing to a view changes `m`; use [[deepCopy]] to avoid that.
+    /** The selected rows and columns, as a zero-copy view. Writing to it changes `m`; use [[deepCopy]] to avoid that.
+      * An empty selection is a copy.
       *
       * `m(rowRange, colRange)` is the usual way to write it.
       *
       * {{{
       * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6), Array(7, 8, 9))
-      *
       * val view = m.submatrix(0 to 1, 1 to 2)
       * view // => [[2, 3], [5, 6]]
       * view(0, 0) = 20
       * m(0, 1) // => 20
       *
-      * val copy = m.submatrix(Array(2, 0), ::)
-      * copy // => [[7, 8, 9], [1, 20, 3]]
-      * copy(0, 0) = 70
-      * m(2, 0) // => 7
-      *
       * m.submatrix(2 to 0 by -1, 0 to 2 by 2) // => [[7, 9], [4, 6], [1, 3]]
       * m.submatrix(0 to 3, ::) // throws IndexOutOfBoundsException
       * }}}
       *
-      * Caveats: whether an `Array[Int]` gives a view depends on its *values*: `Array(0, 1)` and `Array(1)` do,
-      * `Array(0, 2)` does not. So do not rely on a write reaching `m`, or on it not doing so, unless the indices are
-      * fixed. An empty selection gives an empty copy. A view keeps the whole array of `m` in memory.
+      * Caveat: a view keeps the whole array of `m` in memory.
       *
       * @throws java.lang.IndexOutOfBoundsException
       *   if any selected position is outside the matrix
       */
-    def submatrix(rowRange: RangeExtender, colRange: RangeExtender)(using ct: ClassTag[A]): Matrix[A] =
-      selectionCheck(rowRange, m.rows)
-      selectionCheck(colRange, m.cols)
-      val nRows = selectedCount(rowRange, m.rows)
-      val nCols = selectedCount(colRange, m.cols)
-      val row = runStart(rowRange, m.rows)
-      val col = runStart(colRange, m.cols)
+    @targetName("submatrixSlice")
+    def submatrix(rowRange: SliceExtender, colRange: SliceExtender): Matrix[A] = select(m, rowRange, colRange)
 
-      if row >= 0 && col >= 0 then
-        Matrix(
-          raw = m.raw,
-          rows = nRows,
-          cols = nCols,
-          rowStride = m.rowStride * runStep(rowRange),
-          colStride = m.colStride * runStep(colRange),
-          offset = m.layout.linearIndex(row, col)
-        )
-      else
-        val out = Array.ofDim[A](nRows * nCols)
-        val rows = IndexedCopy.offsets(range(rowRange, m.rows), m.rowStride)
-        val cols = IndexedCopy.offsets(range(colRange, m.cols), m.colStride)
-        IndexedCopy(m.raw, m.offset, Array(rows, cols), out)
-        Matrix(out, (nRows, nCols))
-      end if
-    end submatrix
+    /** The selected rows and columns, where an `Array[Int]` picks any positions in any order. The result is a dense
+      * column-major copy, even if the indices are consecutive.
+      *
+      * {{{
+      * val m = Matrix.fromRows(Array(1, 2, 3), Array(4, 5, 6), Array(7, 8, 9))
+      * val copy = m.submatrix(Array(2, 0), ::)
+      * copy // => [[7, 8, 9], [1, 2, 3]]
+      * copy(0, 0) = 70
+      * m(2, 0) // => 7
+      *
+      * m.submatrix(::, Array(2, 2, 0)) // => [[3, 3, 1], [6, 6, 4], [9, 9, 7]]
+      * }}}
+      *
+      * In-place operators and methods, such as `+=`, do not compile on the result, as they would change only the copy:
+      * see [[SelectedMatrix]].
+      *
+      * Caveat: if a selection has the static type `RangeExtender`, and both turn out to be a `Range` or `::`, the
+      * result is a view.
+      *
+      * @throws java.lang.IndexOutOfBoundsException
+      *   if any selected position is outside the matrix
+      */
+    def submatrix(rowRange: RangeExtender, colRange: RangeExtender): SelectedMatrix[A] =
+      SelectedMatrix(select(m, rowRange, colRange))
 
   end extension
 

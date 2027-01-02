@@ -1,8 +1,22 @@
 package vecxt
 
+/** Selection and sum for `Array[Long]`, as extension methods. Import `vecxt.all.*` to use them. */
 object LongArrays:
 
   extension (arr: Array[Long])
+    /** Gathers the elements at the given positions: element `i` of the result is `arr(indicies(i))`.
+      *
+      * The positions may be in any order and may repeat, and the result has one element for each of them. They are not
+      * checked first. On the JVM and Native a position out of range, which includes a negative one, throws an
+      * `ArrayIndexOutOfBoundsException`. On JS it is undefined behaviour.
+      *
+      * {{{
+      * Array(10L, 20L, 30L).select(Array(2, 0, 0)) // => [30, 10, 10]
+      * }}}
+      *
+      * @param indicies
+      *   the positions to read, in the order of the result
+      */
     def select(indicies: Array[Int]): Array[Long] =
       val len = indicies.length
       val out = Array.ofDim[Long](len)
@@ -14,7 +28,17 @@ object LongArrays:
       out
     end select
 
-    /** No SIMD vector API is available on JS/Native, so this is a plain scalar sum. Kept as `sumSIMD` to match the name
+    /** The sum of the elements, as a `Long`. Zero for an empty array.
+      *
+      * Caveat: a total too large for a `Long` wraps, without an error.
+      *
+      * {{{
+      * Array(1L, 2L, 3L).sumSIMD // => 6
+      * Array(Int.MaxValue.toLong, 1L).sumSIMD // => 2147483648
+      * Array(Long.MaxValue, 1L).sumSIMD == Long.MinValue // => true
+      * }}}
+      *
+      * No SIMD vector API is available on JS/Native, so this is a plain scalar sum. Kept as `sumSIMD` to match the name
       * used by the JVM implementation (backed by `jdk.incubator.vector`).
       */
     def sumSIMD: Long =

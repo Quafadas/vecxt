@@ -312,6 +312,21 @@ class SolveSuite extends FunSuite:
     }
   }
 
+  test("NaN outside a view does not affect solve, NaN inside it is rejected") {
+    val nan = Double.NaN
+    val parent = Matrix[Double](Array(2.0, 0.0, nan, 0.0, 4.0, nan, nan, nan, nan), 3, 3)
+    val A = parent(0 until 2, 0 until 2)
+    val bParent = Matrix[Double](Array(2.0, 4.0, nan), 3, 1)
+    val b = bParent(0 until 2, ::)
+
+    val x = solve(A, b)
+    assertEqualsDouble(x(0, 0), 1.0, epsilon)
+    assertEqualsDouble(x(1, 0), 1.0, epsilon)
+
+    intercept[IllegalArgumentException](solve(parent(1 until 3, 1 until 3), b))
+    intercept[IllegalArgumentException](solve(A, bParent(1 until 3, ::)))
+  }
+
   test("Scaled identity gives scaled inverse solution") {
     val scale = 2.5
     val A = Matrix.eye[Double](3)

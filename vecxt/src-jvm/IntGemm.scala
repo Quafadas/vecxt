@@ -14,7 +14,10 @@ import jdk.incubator.vector.IntVector
   */
 private[vecxt] object IntGemm:
 
+  /** The preferred `Int` vector species of this machine. */
   private final val spi = IntVector.SPECIES_PREFERRED
+
+  /** The number of `Int` lanes in [[spi]]. */
   private final val spil = spi.length()
 
   // Three vectors by four columns is twelve accumulators. With three registers for A and one for B that is sixteen, all
@@ -31,6 +34,19 @@ private[vecxt] object IntGemm:
   /** Below this many multiplications, packing costs more than it saves. Measured: break-even is near 8 x 8 x 8. */
   private final val PACKING_THRESHOLD = 500L
 
+  /** `C += alpha * A * B`. It adds to `C`, so the caller clears or scales `C` first.
+    *
+    * A small product, or one with a single column, goes to [[IntGemmLoops]]. Both give the same answer, because `Int`
+    * arithmetic wraps modulo 2^32 in whichever order it is done. It allocates the two packing buffers, whose size is
+    * bounded by the block sizes.
+    *
+    * @param rows
+    *   the rows of `A` and of `C`, which is also the leading dimension of `C`
+    * @param cols
+    *   the columns of `B` and of `C`
+    * @param inner
+    *   the columns of `A`, equal to the rows of `B`
+    */
   def apply(
       rows: Int,
       cols: Int,
@@ -91,6 +107,7 @@ private[vecxt] object IntGemm:
     end if
   end apply
 
+  /** The smallest multiple of `multiple` that is at least `n`, for `n >= 0`. */
   private def roundUp(n: Int, multiple: Int): Int = (n + multiple - 1) / multiple * multiple
 
   /** Panels of `MR` rows, each stored column by column. */
