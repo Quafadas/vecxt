@@ -5,6 +5,7 @@ import vecxt.broadcast.*
 import vecxt.ndarray.*
 
 object NDArrayBooleanOps:
+  export vecxt.NDArrayBooleanGuards.*
 
   // ── Loops for views, one method for each operation (see `NDArrayElementwise`) ──
 

@@ -9,10 +9,21 @@ import scala.scalanative.unsafe.*
   */
 private[vecxt] object BooleanWords:
 
+  /** `a && b`, element by element, as a new array as long as `a`.
+    *
+    * @throws java.lang.ArrayIndexOutOfBoundsException
+    *   if `b` is shorter than `a`. Extra elements of a longer `b` are ignored.
+    */
   def and(a: Array[Boolean], b: Array[Boolean]): Array[Boolean] = combine(a, b)(_ & _, _ & _)
 
+  /** `a || b`, element by element, as a new array as long as `a`.
+    *
+    * @throws java.lang.ArrayIndexOutOfBoundsException
+    *   if `b` is shorter than `a`. Extra elements of a longer `b` are ignored.
+    */
   def or(a: Array[Boolean], b: Array[Boolean]): Array[Boolean] = combine(a, b)(_ | _, _ | _)
 
+  /** Applies `words` to eight elements at a time, then `elements` to each of the rest. The two must agree. */
   private inline def combine(a: Array[Boolean], b: Array[Boolean])(
       inline words: (Long, Long) => Long,
       inline elements: (Boolean, Boolean) => Boolean

@@ -481,16 +481,17 @@ object floatarrays:
       val bound = spf.loopBound(vec.length)
       while i < bound do
         val values = FloatVector.fromArray(spf, vec, i)
-        val maskGt = values.compare(VectorOperators.GT, vecCeil)
-        val maskLt = values.compare(VectorOperators.LT, vecFloor)
+        // The ceiling is compared with the raised values, so that it wins if `floor` is above it, as in NumPy.
+        val raised = values.blend(vecFloor, values.compare(VectorOperators.LT, vecFloor))
         // Blend in registers and store once. Masked stores have no NEON instruction: on aarch64 C2 fell back to the
         // Java implementation, allocating every iteration (~86 KB/op on the D1 audit's array).
-        values.blend(vecCeil, maskGt).blend(vecFloor, maskLt).intoArray(vec, i)
+        raised.blend(vecCeil, raised.compare(VectorOperators.GT, vecCeil)).intoArray(vec, i)
         i += spfl
       end while
 
       while i < vec.length do
-        vec(i) = if vec(i) > ceil then ceil else if vec(i) < floor then floor else vec(i)
+        val raised = if vec(i) < floor then floor else vec(i)
+        vec(i) = if raised > ceil then ceil else raised
         i += 1
       end while
 
@@ -1212,6 +1213,7 @@ object floatarrays:
 
     /** Sample covariance, two-pass, with four independent FMA accumulators in the cross-product pass. */
     def covariance(thatVector: Array[Float]): Float =
+      dimCheck(vec, thatVector)
       val μThis = vec.mean
       val μThat = thatVector.mean
       val sp = spf
@@ -1250,7 +1252,7 @@ object floatarrays:
         i += 1
       end while
 
-      (cv / (n - 1)).toFloat
+      (cv / VarianceMode.denominator(n, VarianceMode.Sample)).toFloat
     end covariance
 
     /** Pearson's r, two-pass, in `Double`; see the `doublearrays` twin for why two-pass.

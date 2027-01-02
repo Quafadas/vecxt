@@ -449,7 +449,7 @@ object CheatsheetTest:
     println(s"matmul with alpha/beta shape: ${fm1.matmul(fm2, 1.0f, 0.0f).shape}")
     println(s"scaled: ${(fm1 * 2.0f).printMat}")
     println(s"plus scalar: ${(fm1 + 1.0f).printMat}")
-    println(s"colSums: ${fm1.colSums.mkString(", ")}")
+    println(s"column sums: ${fm1.sum(Dimension.Cols).raw.mkString(", ")}")
     println(s"sum along rows shape: ${fm1.sum(Dimension.Rows).shape}")
     println(s"max along cols shape: ${fm1.max(Dimension.Cols).shape}")
     println(s"ge mask: ${(fm1 >= 2.0f).printMat}")

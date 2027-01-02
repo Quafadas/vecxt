@@ -2,7 +2,6 @@ package vecxt
 
 import scala.annotation.targetName
 
-import vecxt.MatrixInstance.*
 import vecxt.MatrixNDArrayBridge.*
 import vecxt.dimensionExtender.DimensionExtender.*
 import vecxt.matrix.*
@@ -35,6 +34,8 @@ private[vecxt] object MatrixForwarding:
 end MatrixForwarding
 
 object DoubleMatrixElementwise:
+  export vecxt.DoubleMatrixElementwiseGuards.*
+
   import MatrixForwarding.*
 
   // In place on a view: work out the result first, as the operands may overlap, then write it back.
@@ -45,6 +46,7 @@ object DoubleMatrixElementwise:
     def abs: Matrix[Double] = NDArrayDoubleOps.abs(m.toNDArray).toMatrix
 
     def `abs!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`abs!`(a) else assignAll(m, m.abs)
       end if
@@ -53,6 +55,7 @@ object DoubleMatrixElementwise:
     def expm1: Matrix[Double] = NDArrayDoubleMath.expm1(m.toNDArray).toMatrix
 
     def `expm1!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`expm1!`(a) else assignAll(m, m.expm1)
       end if
@@ -61,6 +64,7 @@ object DoubleMatrixElementwise:
     def log10: Matrix[Double] = NDArrayDoubleMath.log10(m.toNDArray).toMatrix
 
     def `log10!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`log10!`(a) else assignAll(m, m.log10)
       end if
@@ -69,6 +73,7 @@ object DoubleMatrixElementwise:
     def log1p: Matrix[Double] = NDArrayDoubleMath.log1p(m.toNDArray).toMatrix
 
     def `log1p!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`log1p!`(a) else assignAll(m, m.log1p)
       end if
@@ -77,6 +82,7 @@ object DoubleMatrixElementwise:
     def cbrt: Matrix[Double] = NDArrayDoubleMath.cbrt(m.toNDArray).toMatrix
 
     def `cbrt!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`cbrt!`(a) else assignAll(m, m.cbrt)
       end if
@@ -85,6 +91,7 @@ object DoubleMatrixElementwise:
     def asin: Matrix[Double] = NDArrayDoubleMath.asin(m.toNDArray).toMatrix
 
     def `asin!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`asin!`(a) else assignAll(m, m.asin)
       end if
@@ -93,6 +100,7 @@ object DoubleMatrixElementwise:
     def acos: Matrix[Double] = NDArrayDoubleMath.acos(m.toNDArray).toMatrix
 
     def `acos!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`acos!`(a) else assignAll(m, m.acos)
       end if
@@ -101,6 +109,7 @@ object DoubleMatrixElementwise:
     def atan: Matrix[Double] = NDArrayDoubleMath.atan(m.toNDArray).toMatrix
 
     def `atan!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`atan!`(a) else assignAll(m, m.atan)
       end if
@@ -109,6 +118,7 @@ object DoubleMatrixElementwise:
     def sinh: Matrix[Double] = NDArrayDoubleMath.sinh(m.toNDArray).toMatrix
 
     def `sinh!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`sinh!`(a) else assignAll(m, m.sinh)
       end if
@@ -117,6 +127,7 @@ object DoubleMatrixElementwise:
     def cosh: Matrix[Double] = NDArrayDoubleMath.cosh(m.toNDArray).toMatrix
 
     def `cosh!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`cosh!`(a) else assignAll(m, m.cosh)
       end if
@@ -125,6 +136,7 @@ object DoubleMatrixElementwise:
     def tanh: Matrix[Double] = NDArrayDoubleOps.tanh(m.toNDArray).toMatrix
 
     def `tanh!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`tanh!`(a) else assignAll(m, m.tanh)
       end if
@@ -133,6 +145,7 @@ object DoubleMatrixElementwise:
     def sigmoid: Matrix[Double] = NDArrayDoubleOps.sigmoid(m.toNDArray).toMatrix
 
     def `sigmoid!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`sigmoid!`(a) else assignAll(m, m.sigmoid)
       end if
@@ -142,6 +155,7 @@ object DoubleMatrixElementwise:
     def clamp(floor: Double, ceil: Double): Matrix[Double] = NDArrayDoubleMath.clamp(m.toNDArray)(floor, ceil).toMatrix
 
     def `clamp!`(floor: Double, ceil: Double): Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayDoubleMath.`clamp!`(a)(floor, ceil) else assignAll(m, m.clamp(floor, ceil))
       end if
@@ -158,6 +172,7 @@ object DoubleMatrixElementwise:
 
     /** Elementwise, in place. */
     def +=(other: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then vecxt.doublearrays.+=(m.raw)(other.raw)
       else assignAll(m, DoubleMatrix.+:+(m)(other))
@@ -166,6 +181,7 @@ object DoubleMatrixElementwise:
 
     /** Elementwise, in place. */
     def -=(other: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then vecxt.doublearrays.-=(m.raw)(other.raw)
       else assignAll(m, DoubleMatrix.-:-(m)(other))
@@ -174,6 +190,7 @@ object DoubleMatrixElementwise:
 
     /** Elementwise, in place. */
     def *=(other: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then vecxt.doublearrays.*=(m.raw)(other.raw)
       else assignAll(m, DoubleMatrix.hadamard(m)(other))
@@ -182,6 +199,7 @@ object DoubleMatrixElementwise:
 
     /** Elementwise, in place. */
     def /=(other: Matrix[Double]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then ArrayElementwise./=(m.raw)(other.raw)
       else assignAll(m, DoubleMatrix./:/(m)(other))
@@ -268,6 +286,8 @@ object DoubleMatrixElementwise:
 end DoubleMatrixElementwise
 
 object FloatMatrixElementwise:
+  export vecxt.FloatMatrixElementwiseGuards.*
+
   import MatrixForwarding.*
 
   // In place on a view: work out the result first, as the operands may overlap, then write it back.
@@ -280,6 +300,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixAbsInPlace")
     def `abs!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`abs!`(a) else assignAll(m, m.abs)
       end if
@@ -290,6 +311,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixExpm1InPlace")
     def `expm1!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`expm1!`(a) else assignAll(m, m.expm1)
       end if
@@ -300,6 +322,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixLog10InPlace")
     def `log10!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`log10!`(a) else assignAll(m, m.log10)
       end if
@@ -310,6 +333,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixLog1pInPlace")
     def `log1p!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`log1p!`(a) else assignAll(m, m.log1p)
       end if
@@ -320,6 +344,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixCbrtInPlace")
     def `cbrt!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`cbrt!`(a) else assignAll(m, m.cbrt)
       end if
@@ -330,6 +355,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixAsinInPlace")
     def `asin!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`asin!`(a) else assignAll(m, m.asin)
       end if
@@ -340,6 +366,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixAcosInPlace")
     def `acos!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`acos!`(a) else assignAll(m, m.acos)
       end if
@@ -350,6 +377,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixAtanInPlace")
     def `atan!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`atan!`(a) else assignAll(m, m.atan)
       end if
@@ -360,6 +388,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixSinhInPlace")
     def `sinh!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`sinh!`(a) else assignAll(m, m.sinh)
       end if
@@ -370,6 +399,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixCoshInPlace")
     def `cosh!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`cosh!`(a) else assignAll(m, m.cosh)
       end if
@@ -380,6 +410,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixTanhInPlace")
     def `tanh!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`tanh!`(a) else assignAll(m, m.tanh)
       end if
@@ -390,6 +421,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixSigmoidInPlace")
     def `sigmoid!`: Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`sigmoid!`(a) else assignAll(m, m.sigmoid)
       end if
@@ -401,6 +433,7 @@ object FloatMatrixElementwise:
 
     @targetName("floatMatrixClampInPlace")
     def `clamp!`(floor: Float, ceil: Float): Unit =
+      inPlaceMatCheck(m)
       val a = m.toNDArray
       if a.isContiguous then NDArrayFloatMath.`clamp!`(a)(floor, ceil) else assignAll(m, m.clamp(floor, ceil))
       end if
@@ -420,6 +453,7 @@ object FloatMatrixElementwise:
     /** Elementwise, in place. */
     @targetName("floatMatrixAddAssignMatrix")
     def +=(other: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then vecxt.floatarrays.+=(m.raw)(other.raw)
       else assignAll(m, FloatMatrix.+:+(m)(other))
@@ -429,6 +463,7 @@ object FloatMatrixElementwise:
     /** Elementwise, in place. */
     @targetName("floatMatrixSubtractAssignMatrix")
     def -=(other: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then vecxt.floatarrays.-=(m.raw)(other.raw)
       else assignAll(m, FloatMatrix.-:-(m)(other))
@@ -438,6 +473,7 @@ object FloatMatrixElementwise:
     /** Elementwise, in place. */
     @targetName("floatMatrixMultiplyAssignMatrix")
     def *=(other: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then vecxt.floatarrays.*=(m.raw)(other.raw)
       else assignAll(m, FloatMatrix.hadamard(m)(other))
@@ -447,6 +483,7 @@ object FloatMatrixElementwise:
     /** Elementwise, in place. */
     @targetName("floatMatrixDivideAssignMatrix")
     def /=(other: Matrix[Float]): Unit =
+      inPlaceMatCheck(m)
       sameDimMatCheck(m, other)
       if sameDenseElementWiseMemoryLayoutCheck(m, other) then vecxt.floatarrays./=(m.raw)(other.raw)
       else assignAll(m, FloatMatrix./:/(m)(other))

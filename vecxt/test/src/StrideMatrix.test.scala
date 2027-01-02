@@ -33,6 +33,14 @@ class StrideMatInstantiateCheckTest extends FunSuite:
     intercept[InvalidMatrix]:
       strideMatInstantiateCheck[Double](data, 3, -1, 1, 3, 0)
 
+  test("strideMatInstantiateCheck - an empty matrix needs an empty array"):
+    val empty = Array.empty[Double]
+    strideMatInstantiateCheck[Double](empty, 3, 0, 1, 3, 0)
+    strideMatInstantiateCheck[Double](empty, 0, 4, 1, 0, 0)
+    intercept[InvalidMatrix](strideMatInstantiateCheck[Double](Array(1.0), 3, 0, 1, 3, 0))
+    intercept[InvalidMatrix](strideMatInstantiateCheck[Double](empty, -1, 0, 1, 3, 0))
+    intercept[IndexOutOfBoundsException](strideMatInstantiateCheck[Double](empty, 1, 1, 1, 1, 0))
+
   test("strideMatInstantiateCheck - invalid offset should fail"):
     val data = Array.tabulate(12)(_.toDouble)
 
@@ -95,6 +103,30 @@ class StrideMatInstantiateCheckTest extends FunSuite:
     // Empty data should fail
     intercept[IndexOutOfBoundsException]:
       strideMatInstantiateCheck[Double](emptyData, 1, 1, 1, 1, 0)
+
+  test("strideMatInstantiateCheck - positions that overflow an Int should fail"):
+    val one = Array(1.0)
+    // In Int arithmetic these positions wrap to 0, which is inside the array.
+    intercept[IndexOutOfBoundsException](Matrix(one, 65537, 1, 65536, 1, 0))
+    intercept[IndexOutOfBoundsException](Matrix(one, 1, 65537, 1, 65536, 0))
+    intercept[IndexOutOfBoundsException](Matrix(one, 65537, 1, -65536, 1, 0))
+    // Here each axis fits in an Int, but their sum wraps.
+    intercept[IndexOutOfBoundsException](Matrix(one, 2, 2, Int.MaxValue, Int.MaxValue, 0))
+    intercept[IndexOutOfBoundsException](Matrix(one, 2, 2, Int.MinValue, Int.MinValue, 0))
+    // The furthest positions that any arguments can ask for.
+    intercept[IndexOutOfBoundsException](Matrix(one, Int.MaxValue, Int.MaxValue, Int.MaxValue, Int.MaxValue, 0))
+    intercept[IndexOutOfBoundsException](Matrix(one, Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue, 0))
+
+    // Every element type has its own overload.
+    intercept[IndexOutOfBoundsException](Matrix(Array(1.0f), 65537, 1, 65536, 1, 0))
+    intercept[IndexOutOfBoundsException](Matrix(Array(1), 65537, 1, 65536, 1, 0))
+    intercept[IndexOutOfBoundsException](Matrix(Array(1L), 65537, 1, 65536, 1, 0))
+    intercept[IndexOutOfBoundsException](Matrix(Array(true), 65537, 1, 65536, 1, 0))
+    intercept[IndexOutOfBoundsException](Matrix(Array("a"), 65537, 1, 65536, 1, 0))
+
+  test("strideMatInstantiateCheck - a large broadcast of one element is valid"):
+    strideMatInstantiateCheck(Array(1.0), Int.MaxValue, 1, 0, 1, 0)
+    strideMatInstantiateCheck(Array(1.0), 1, Int.MaxValue, Int.MaxValue, 0, 0)
 
   test("strideMatInstantiateCheck - realistic linear algebra scenarios"):
     val data = Array.tabulate(20)(_.toDouble)

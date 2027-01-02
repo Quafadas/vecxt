@@ -12,6 +12,7 @@ import vecxt.matrixUtil.*
   * extension method clashes on the JVM target.
   */
 object FloatMatrix:
+  export vecxt.FloatMatrixGuards.*
 
   extension (m: Matrix[Float])
 
@@ -41,6 +42,7 @@ object FloatMatrix:
     end maximum
 
     def /=(n: Float): Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays./=(m.raw)(n)
       else
         m.layout.foreach2D { (i, j) =>
@@ -201,21 +203,27 @@ object FloatMatrix:
 
     @targetName("floatMatrixExpInPlace")
     def `exp!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`exp!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.exp(m.raw(idx)).toFloat
         }
+      end if
+    end `exp!`
 
     @targetName("floatMatrixLogInPlace")
     def `log!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`log!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
           val idx = m.layout.linearIndex(i, j)
           m.raw(idx) = Math.log(m.raw(idx)).toFloat
         }
+      end if
+    end `log!`
 
     @targetName("floatMatrixExp")
     def exp: Matrix[Float] =
@@ -241,6 +249,7 @@ object FloatMatrix:
 
     @targetName("floatMatrixSqrtInPlace")
     def `sqrt!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`sqrt!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -274,6 +283,7 @@ object FloatMatrix:
 
     @targetName("floatMatrixSinInPlace")
     def `sin!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`sin!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -296,6 +306,7 @@ object FloatMatrix:
 
     @targetName("floatMatrixCosInPlace")
     def `cos!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`cos!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
@@ -318,6 +329,7 @@ object FloatMatrix:
 
     @targetName("floatMatrixTanInPlace")
     def `tan!`: Unit =
+      inPlaceMatCheck(m)
       if m.hasSimpleContiguousMemoryLayout then vecxt.floatarrays.`tan!`(m.raw)
       else
         m.layout.foreach2D { (i, j) =>
