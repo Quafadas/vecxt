@@ -24,12 +24,25 @@ import vecxt.ndarrayOps.deepCopy
   *
   * a.`sqrt!`
   * a // => [[1.0, 3.0], [2.0, 4.0]]
-  * a.slice(1, 0, 1).`sqrt!` // throws UnsupportedOperationException
+  * a.slice(1, 0, 1).`sqrt!` // throws InvalidNDArray
   * }}}
   *
-  * A mask makes a copy, so `a(mask)` followed by an in-place method changes only the copy and leaves `a` as it was.
+  * Selecting with a mask or an index array makes a copy, so an in-place method directly on `a(mask)` does not compile:
+  * it would leave `a` as it was. To change the selected elements of `a`, assign to them. To change only the copy, give
+  * it the type `NDArray`.
+  *
+  * {{{
+  * val a = NDArray(Array(1.0f, 4.0f, 9.0f), Array(3))
+  * a(a > 2.0f) = a(a > 2.0f).sqrt
+  * a // => [1.0, 2.0, 3.0]
+  *
+  * val s: NDArray[Float] = a(a > 1.0f)
+  * s.`exp!` // changes s, not a
+  * a // => [1.0, 2.0, 3.0]
+  * }}}
   */
 object NDArrayFloatMath:
+  export vecxt.NDArrayFloatMathGuards.*
 
   // One method for each operation, so that each has loops of its own (see `NDArrayElementwise`).
   private def tanView(a: NDArray[Float]): NDArray[Float] = map(a)(x => Math.tan(x).toFloat)
@@ -48,7 +61,7 @@ object NDArrayFloatMath:
 
   /** Throws unless `a` is contiguous. An in-place method then works on all of `a.data`, in whatever order it is. */
   private def checkContiguous(a: NDArray[Float]): Unit =
-    if !a.isContiguous then throw new UnsupportedOperationException("In-place ops require a contiguous NDArray")
+    if !a.isContiguous then throw InvalidNDArray("In-place ops require a contiguous NDArray")
 
   /** Throws unless the shapes are the same. `op` names the operation in the message. */
   private def checkSameShape(op: String, a: NDArray[Float], b: NDArray[Float]): Unit =
@@ -199,8 +212,8 @@ object NDArrayFloatMath:
       * NDArray(Array(-1.0f, 0.5f, Float.NaN, 3.0f), Array(4)).clamp(0.0f, 1.0f) // => [0.0, 0.5, NaN, 1.0]
       * }}}
       *
-      * NaN stays NaN. `floor` must not be above `ceil`: this is not checked, and the result then differs between
-      * platforms. On the JVM it even depends on the position of the element.
+      * NaN stays NaN. If `floor` is above `ceil`, every other element becomes `ceil`, and if either is NaN, so is every
+      * element. Both are as in NumPy.
       */
     @targetName("ndFloatClamp")
     def clamp(floor: Float, ceil: Float): NDArray[Float] =
@@ -261,7 +274,7 @@ object NDArrayFloatMath:
       * a // => [1.5, 2.5]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatAbsInPlace")
@@ -278,7 +291,7 @@ object NDArrayFloatMath:
       * a // => [1.0, 0.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatExpInPlace")
@@ -295,7 +308,7 @@ object NDArrayFloatMath:
       * a // => [0.0, -Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatLogInPlace")
@@ -312,7 +325,7 @@ object NDArrayFloatMath:
       * a // => [2.0, 1.5]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatSqrtInPlace")
@@ -329,7 +342,7 @@ object NDArrayFloatMath:
       * a // => [0.0, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatTanhInPlace")
@@ -346,7 +359,7 @@ object NDArrayFloatMath:
       * a // => [0.5, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatSigmoidInPlace")
@@ -363,7 +376,7 @@ object NDArrayFloatMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatSinInPlace")
@@ -380,7 +393,7 @@ object NDArrayFloatMath:
       * a // => [1.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatCosInPlace")
@@ -397,7 +410,7 @@ object NDArrayFloatMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatTanInPlace")
@@ -414,7 +427,7 @@ object NDArrayFloatMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatAsinInPlace")
@@ -431,7 +444,7 @@ object NDArrayFloatMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatAcosInPlace")
@@ -448,7 +461,7 @@ object NDArrayFloatMath:
       * a // => [0.0, NaN]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatAtanInPlace")
@@ -465,7 +478,7 @@ object NDArrayFloatMath:
       * a // => [0.0, Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatSinhInPlace")
@@ -482,7 +495,7 @@ object NDArrayFloatMath:
       * a // => [1.0, Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatCoshInPlace")
@@ -499,7 +512,7 @@ object NDArrayFloatMath:
       * a // => [0.0, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatCbrtInPlace")
@@ -516,7 +529,7 @@ object NDArrayFloatMath:
       * a // => [0.0, -1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatExpm1InPlace")
@@ -533,7 +546,7 @@ object NDArrayFloatMath:
       * a // => [0.0, -Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatLog10InPlace")
@@ -550,7 +563,7 @@ object NDArrayFloatMath:
       * a // => [0.0, -Infinity]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatLog1pInPlace")
@@ -559,7 +572,8 @@ object NDArrayFloatMath:
       vecxt.floatarrays.`log1p!`(a.data)
     end `log1p!`
 
-    /** Limits every element to the range `floor` to `ceil`, in place. `floor` must not be above `ceil`, as for `clamp`.
+    /** Limits every element to the range `floor` to `ceil`, in place. If `floor` is above `ceil`, `ceil` wins, as for
+      * `clamp`.
       *
       * {{{
       * val a = NDArray(Array(-1.0f, 0.5f, 3.0f), Array(3))
@@ -567,7 +581,7 @@ object NDArrayFloatMath:
       * a // => [0.0, 0.5, 1.0]
       * }}}
       *
-      * @throws java.lang.UnsupportedOperationException
+      * @throws vecxt.InvalidNDArray
       *   if this array is not contiguous, as most slices are not
       */
     @targetName("ndFloatClampInPlace")
